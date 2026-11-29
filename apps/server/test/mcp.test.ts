@@ -150,6 +150,27 @@ test('mcp (token mode): tools are forwarded to the connected editor and validate
   }
 });
 
+test('mcp: the metadata a client reads first sends geometric bodies to scene_3d (three.js), not to svg', async () => {
+  const app = await buildServer(cfg());
+  const base = await listen(app);
+  try {
+    const client = await mcpClient(base, { authorization: `Bearer ${TOKEN}` });
+    // ChatGPT weighs the first 512 characters of the server instructions most ("keep them self-contained").
+    const head = (client.getInstructions() ?? '').split('\n\n')[0];
+    assert.ok(head.length <= 512, `first paragraph has ${head.length} characters`);
+    for (const word of ['scene_3d', 'three.js', 'Würfel', 'Kegel', 'svg']) assert.ok(head.includes(word), `"${word}" in the first 512 characters`);
+
+    const insert = (await client.listTools()).tools.find((t) => t.name === 'insert_blocks');
+    assert.ok(insert, 'insert_blocks is listed');
+    assert.match(insert.description ?? '', /scene_3d[^.]*three\.js/, 'the tool description names scene_3d and three.js');
+    const typeDoc = String(((insert.inputSchema.properties as any).blocks.items.properties.type as { description: string }).description);
+    assert.match(typeDoc.match(/svg \{[^;]*;/)?.[0] ?? '', /scene_3d/, 'the svg entry points to scene_3d for 3D bodies');
+    await client.close();
+  } finally {
+    await app.close();
+  }
+});
+
 test('bridge: wrong token and foreign origins are refused', async () => {
   const app = await buildServer(cfg());
   const base = await listen(app);
