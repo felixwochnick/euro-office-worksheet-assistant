@@ -14,11 +14,17 @@ import type { ImageService } from './images.js';
 import { checkToolCall, CLIENT_TOOLS, runServerTool, SERVER_TOOLS, toolDefinitions } from './tools.js';
 import type { DocumentContext, ToolDefinition } from './types.js';
 
+/**
+ * Clients weigh the start of the instructions most (ChatGPT: "keep the first 512 characters self-contained"), so the
+ * first paragraph stays under 512 characters and names the rule clients get wrong most: pictures of geometric bodies
+ * are scene_3d blocks, not svg or the client's own image generator (test/mcp.test.ts checks it).
+ */
 export const MCP_INSTRUCTIONS =
-  `This server edits the document that the user has open in Euro-Office (also called Nextcloud Office) through the ` +
-  `"Arbeitsblatt-Assistent" (worksheet assistant) plugin. Start with get_document_outline; if the user has several ` +
-  `documents open, use list_open_documents and pass document_id. Changes are applied immediately – the user sees ` +
-  `them in the editor and can undo them there (Ctrl+Z).\n\n` +
+  `Edits the document open in Euro-Office (Nextcloud Office) via the Arbeitsblatt-Assistent (worksheet assistant) ` +
+  `plugin. Start with get_document_outline; with several documents open use list_open_documents and pass document_id. ` +
+  `Changes apply at once (undo with Ctrl+Z). Pictures of geometric bodies (Würfel, Quader, Kugel, ` +
+  `Zylinder, Kegel, Pyramide, Prisma – also a town or colouring picture built from them): insert_blocks with a ` +
+  `scene_3d block, rendered with three.js – never svg or a generated image.\n\n` +
   BASE_SYSTEM_PROMPT.replace(
     '- The current document outline is given below.',
     '- Get the current document outline with get_document_outline (again after edits).',

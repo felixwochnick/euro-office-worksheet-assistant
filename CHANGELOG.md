@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **MCP clients find the 3D scenes:** ChatGPT drew a town of geometric bodies as `svg` and answered that it saw no
+  three.js function. The first paragraph of the MCP server instructions – the part clients weigh most – now sends
+  pictures of geometric bodies to `scene_3d` and names three.js; the `insert_blocks` description and the `svg` block
+  point there too.
+
 ## 0.9.0 – 3D scenes of geometric bodies
 
 - **3D scenes for worksheets on geometric bodies:** a new block `scene_3d`. The AI describes the scene, the
