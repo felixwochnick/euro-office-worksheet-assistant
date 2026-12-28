@@ -353,7 +353,7 @@
     if (name === 'boxed' || name === 'fbox') return { nodes: [xml('<m:borderBox>' + el('e', this.argument(style)) + '</m:borderBox>')] };
     if (name === 'cancel' || name === 'bcancel' || name === 'xcancel') {
       return { nodes: [xml('<m:borderBox><m:borderBoxPr>' + val('hideTop', '1') + val('hideBot', '1') + val('hideLeft', '1') + val('hideRight', '1') +
-        (name !== 'cancel' ? val('strikeTLBR', '1') : '') + (name !== 'bcancel' ? val('strikeBLTR', '1') : '') + '</m:borderBoxPr>' + el('e', this.argument(style)) + '</m:borderBox>')] };
+        (name !== 'bcancel' ? val('strikeBLTR', '1') : '') + (name !== 'cancel' ? val('strikeTLBR', '1') : '') + '</m:borderBoxPr>' + el('e', this.argument(style)) + '</m:borderBox>')] };
     }
     if (name === 'phantom' || name === 'hphantom' || name === 'vphantom') return { nodes: [xml('<m:phant><m:phantPr>' + val('show', '0') + '</m:phantPr>' + el('e', this.argument(style)) + '</m:phant>')] };
     if (name === 'not') {

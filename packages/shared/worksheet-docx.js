@@ -195,7 +195,9 @@
       if (e.description) x += '<w:tblDescription w:val="' + escAttr(e.description) + '"/>';
       x += '</w:tblPr><w:tblGrid>' + widths.map(function (w) { return '<w:gridCol w:w="' + w + '"/>'; }).join('') + '</w:tblGrid>';
       rows.forEach(function (row) {
-        x += '<w:tr>' + (row.height ? '<w:trPr><w:trHeight w:val="' + int(row.height) + '" w:hRule="atLeast"/></w:trPr>' : '');
+        // A row stays on one page (a box is a row as well), and the header is repeated on the next page.
+        var trPr = (row.split ? '' : '<w:cantSplit/>') + (row.height ? '<w:trHeight w:val="' + int(row.height) + '" w:hRule="atLeast"/>' : '') + (row.header ? '<w:tblHeader/>' : '');
+        x += '<w:tr>' + (trPr ? '<w:trPr>' + trPr + '</w:trPr>' : '');
         for (var c = 0; c < cols; c++) {
           var cl = (row.cells || [])[c] || { content: [] };
           x += '<w:tc><w:tcPr><w:tcW w:w="' + widths[c] + '" w:type="dxa"/>';

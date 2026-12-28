@@ -293,3 +293,13 @@ test('scene_3d: validate mode checks the scene without drawing it', () => {
   assert.match(im.alt, /^3D-Szene: 1 Würfel, 1 Quader/);
   assert.throws(() => layout.compose([{ type: 'scene_3d', bodies: [{ shape: 'cone', lying: true }] }], { validate: true }), /bodies\[0\]: only a cylinder or a triangular_prism can be "lying"/);
 });
+
+test('centred tables: the first column too, unless it names the rows', () => {
+  const columns = (block) => {
+    const table = layout.compose([{ type: 'table', align: 'center', rows: [['1', '2'], ['3', '4']], ...block }], { lang: 'de', textWidthMm: 170 }).elements.find((e) => e.t === 'table');
+    return table.rows.at(-1).cells.map((c) => c.content[0].jc === 'center');
+  };
+  assert.deepEqual(columns({ header: false }), [true, true]);
+  assert.deepEqual(columns({}), [false, true]);
+  assert.deepEqual(columns({ header: false, header_column: true }), [false, true]);
+});
