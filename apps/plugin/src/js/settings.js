@@ -1,5 +1,7 @@
 /*
  * Settings persisted in localStorage (per browser and document server origin).
+ * local-config.js may preset the server: the desktop app writes its address and token, the administrator of a
+ * Document Server only the address (scripts/install-aio.sh --server, scripts/build.sh --server).
  * Every access is wrapped in try/catch: storage may be blocked (private mode,
  * third-party iframe restrictions) – the plugin then works with in-memory values.
  */
@@ -17,6 +19,10 @@
     language: 'de',
     // Let MCP clients edit this document through the proxy's plugin bridge (bridge.js).
     mcpEnabled: false,
+    // The user switched that access off: signing in does not switch it on again.
+    accessOff: false,
+    // The user entered another server than the administrator's (settings, "Erweitert").
+    ownServer: false,
     // Display name of the Nextcloud user (AUTH_MODE=nextcloud; the token is then a sign-in token).
     userName: '',
     // House style: design of new worksheets, school name and logo (PNG data URL) for the page header.
@@ -29,8 +35,28 @@
 
   var memory = null;
   var persistent = true;
-  // Written by the companion app into local-config.js (desktop app): its local server and token.
-  var LOCAL = window.WORKSHEET_LOCAL && window.WORKSHEET_LOCAL.proxyUrl ? window.WORKSHEET_LOCAL : null;
+
+  /**
+   * An address as people type it: without https://, with a slash or the path /mcp at the end.
+   * '' = nothing entered, null = not an address of a server.
+   */
+  function normalizeUrl(text) {
+    var s = String(text || '').trim();
+    if (!s) return '';
+    var local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(s);
+    if (local || !/^[a-z][a-z0-9+.-]*:/i.test(s) || /^[^/:\s]+:\d+(\/|$)/.test(s)) s = (local ? 'http://' : 'https://') + s;
+    if (/\s/.test(s)) return null;
+    var u;
+    try { u = new URL(s); } catch (e) { return null; }
+    if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname) return null;
+    return u.origin + u.pathname.replace(/\/+$/, '').replace(/\/mcp$/, '');
+  }
+
+  var config = window.WORKSHEET_LOCAL && typeof window.WORKSHEET_LOCAL.proxyUrl === 'string' ? window.WORKSHEET_LOCAL : null;
+  // The desktop app on this computer: its server and token
+  var LOCAL = config && config.companion && config.proxyUrl ? config : null;
+  // The server the administrator chose
+  var MANAGED = (config && !LOCAL && normalizeUrl(config.proxyUrl)) || '';
 
   function isLoopback(url) {
     return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(url || '');
@@ -58,6 +84,11 @@
       }
       if (src.mcpEnabled === undefined) s.mcpEnabled = true;
     }
+    if (MANAGED && !s.ownServer && s.proxyUrl !== MANAGED) {
+      s.proxyUrl = MANAGED;
+      s.token = ''; // belongs to another server
+      s.userName = '';
+    }
     return s;
   }
 
@@ -68,7 +99,10 @@
     });
     s.widthCm = Math.min(19, Math.max(3, Number(s.widthCm) || DEFAULTS.widthCm));
     s.dpi = Math.min(600, Math.max(96, Number(s.dpi) || DEFAULTS.dpi));
-    s.proxyUrl = String(s.proxyUrl || '').trim().replace(/\/+$/, '');
+    s.proxyUrl = normalizeUrl(s.proxyUrl) || '';
+    s.ownServer = !!(MANAGED && s.proxyUrl && s.proxyUrl !== MANAGED);
+    if (!s.proxyUrl) s.proxyUrl = LOCAL ? LOCAL.proxyUrl : MANAGED;
+    if (LOCAL && s.proxyUrl === LOCAL.proxyUrl) s.token = LOCAL.token;
     if (['classic', 'modern', 'primary'].indexOf(s.theme) === -1) s.theme = DEFAULTS.theme;
     s.school = String(s.school || '').trim().slice(0, 120);
     s.font = String(s.font || '').replace(/[^\w .\-äöüÄÖÜß]/g, '').trim().slice(0, 60);
@@ -88,6 +122,12 @@
     load: load,
     save: save,
     isPersistent: function () { return persistent; },
-    local: function () { return LOCAL; }
+    normalizeUrl: normalizeUrl,
+    /** The desktop app's configuration, or null. */
+    local: function () { return LOCAL; },
+    /** The address preset by the administrator, or ''. */
+    managedUrl: function () { return MANAGED; },
+    /** The address that is used without an own one: the app's or the administrator's, or ''. */
+    presetUrl: function () { return LOCAL ? LOCAL.proxyUrl : MANAGED; }
   };
 })(window);

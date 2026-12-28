@@ -2,6 +2,8 @@
 # Build the Euro-Office plugin: apps/plugin/src + the shared modules (packages/shared) + vendor/.
 #
 #   scripts/build.sh                  build dist/worksheet-assistant/ and dist/worksheet-assistant.plugin
+#   scripts/build.sh --server URL     the same, and preset the worksheet server's address in the plugin folder: teachers
+#                                     only click "Mit Nextcloud anmelden" (the archives stay without an address)
 #   scripts/build.sh --update-vendor  re-download abcjs, qrcode-generator, dagre and the ONLYOFFICE v1 SDK files
 #                                     into vendor/ (versions below), then build
 #
@@ -59,9 +61,20 @@ update_vendor() {
   cat "$VENDOR/SHA256SUMS"
 }
 
-if [[ "${1:-}" == "--update-vendor" ]]; then
-  update_vendor
-fi
+SERVER=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --update-vendor) update_vendor; shift ;;
+    --server)
+      SERVER="$(node -e '
+        const u = new URL(process.argv[1]);
+        if (!/^https?:$/.test(u.protocol)) throw new Error("not http(s)");
+        console.log(u.origin + u.pathname.replace(/\/+$/, ""));
+      ' "${2:-}" 2>/dev/null)" || { echo "--server needs an address like https://worksheets.example.org" >&2; exit 1; }
+      shift 2 ;;
+    *) echo "unknown option: $1" >&2; exit 1 ;;
+  esac
+done
 
 echo "==> Verifying vendor checksums"
 (cd "$VENDOR" && sha256sum --quiet -c SHA256SUMS)
@@ -137,6 +150,11 @@ with zipfile.ZipFile(os.path.join(dist, name + ".zip"), "w", zipfile.ZIP_DEFLATE
             full = os.path.join(base, f)
             z.write(full, os.path.relpath(full, dist))
 PY
+
+if [[ -n "$SERVER" ]]; then
+  node -e 'console.log(`window.WORKSHEET_LOCAL = ${JSON.stringify({ proxyUrl: process.argv[1] })};`)' "$SERVER" > "$OUT/local-config.js"
+  echo "==> Worksheet server: $SERVER (dist/$NAME/local-config.js)"
+fi
 
 echo "==> Done"
 du -sh "$OUT" "$ROOT/dist/$NAME.plugin" "$ROOT/dist/$NAME.tar.gz" "$ROOT/dist/$NAME.zip"

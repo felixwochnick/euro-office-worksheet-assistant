@@ -48,19 +48,29 @@
     });
   }
 
+  /** The requests with a changing query (here and in load-config.js) were cached by the service worker – remove them. */
+  function forgetQueries(folderUrl) {
+    if (!window.caches || !window.caches.keys) return Promise.resolve();
+    return window.caches.keys().then(function (names) {
+      return Promise.all(names.filter(function (n) { return n.indexOf(CACHE_PREFIX) === 0; }).map(function (n) {
+        return window.caches.open(n).then(function (cache) {
+          return cache.keys().then(function (reqs) {
+            return Promise.all(reqs.filter(function (r) {
+              return r.url.indexOf(folderUrl) === 0 && r.url.indexOf('update-check=') !== -1;
+            }).map(function (r) { return cache['delete'](r); }));
+          });
+        });
+      }));
+    });
+  }
+
   function check() {
     var folder = window.location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
     var fresh = folder + 'config.json?update-check=' + Date.now();
     return Promise.all([readConfig(folder + 'config.json'), readConfig(fresh)]).then(function (r) {
       var cached = r[0].version || '';
       var current = r[1].version || '';
-      // the cache-busting request itself was cached by the service worker – remove it again
-      var cleanup = window.caches && window.caches.keys ? window.caches.keys().then(function (names) {
-        return Promise.all(names.map(function (n) {
-          return window.caches.open(n).then(function (c) { return c['delete'](fresh); });
-        }));
-      }) : Promise.resolve();
-      return cleanup.then(function () {
+      return forgetQueries(folder).then(function () {
         if (!current || cached === current) return { updated: false, version: current };
         return purge(folder).then(function (n) { return { updated: true, from: cached, to: current, purged: n }; });
       });
