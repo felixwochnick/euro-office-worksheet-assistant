@@ -217,7 +217,7 @@ const fr: SiteContent = {
       { title: 'Uniquement vos documents', description: 'Avec la connexion Nextcloud, un assistant n’accède qu’aux documents de son utilisateur.' },
       {
         title: 'Vous gardez le contrôle',
-        description: 'Le document n’est connecté que si vous activez « MCP-Zugriff erlauben » (autoriser l’accès MCP) dans le plugin. Vous révoquez l’accès dans Nextcloud.'
+        description: 'Votre assistant n’accède à un document que tant que le plugin y est ouvert. Vous y désactivez l’accès IA à tout moment et révoquez la connexion dans Nextcloud.'
       }
     ],
     clientsTitle: 'Testé',
@@ -229,16 +229,16 @@ const fr: SiteContent = {
     title: 'L’application Worksheet Assistant pour votre ordinateur',
     description:
       'Les applications de bureau Euro-Office et Nextcloud Office n’ont ni gestionnaire de plugins ni serveur. L’application Worksheet Assistant se charge des deux : installez-la comme n’importe quelle application, lancez-la une fois – ensuite, elle travaille de façon invisible en arrière-plan. Ni terminal, ni navigateur.',
-    imageAlt: 'Fenêtre de l’application Worksheet Assistant, page « Übersicht » (vue d’ensemble) : les trois étapes sont terminées – plugin dans l’application de bureau, chat IA dans le plugin, Claude connecté',
+    imageAlt: 'Fenêtre de l’application Worksheet Assistant, page « Übersicht » (vue d’ensemble) : les deux étapes sont terminées – plugin dans l’application de bureau, IA connectée',
     items: [
       { title: 'Plugin configuré automatiquement', description: 'Installe le plugin dans Euro-Office et Nextcloud Office, le connecte et le maintient à jour – aucun réglage dans l’éditeur.' },
       {
-        title: 'Votre IA, vos images',
-        description: 'Mistral, OpenAI, Anthropic, Ollama ou toute API compatible OpenAI – la clé reste sur votre ordinateur. En plus, un dossier d’images à vous.'
+        title: 'Votre IA en un clic',
+        description: 'Connecte Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code et LM Studio – sans clé API. Tout autre programme d’IA avec MCP utilise l’adresse affichée.'
       },
       {
-        title: 'Claude en un clic',
-        description: 'Connecte Claude Desktop ou Claude Code. L’application installe les nouvelles versions en un clic et démarre avec votre ordinateur si vous le souhaitez. Notarisée par Apple sous macOS.'
+        title: 'Images et mises à jour',
+        description: 'Un dossier à vous pour vos photos et illustrations. L’application installe les nouvelles versions en un clic et démarre avec votre ordinateur si vous le souhaitez. Notarisée par Apple sous macOS.'
       }
     ]
   },
@@ -258,7 +258,7 @@ const fr: SiteContent = {
         title: 'Sur votre ordinateur',
         badge: 'Windows · macOS · Linux',
         description: 'L’application de bureau Euro-Office ou Nextcloud Office avec l’application Worksheet Assistant – à installer comme n’importe quelle application, sans serveur à vous.',
-        bullets: ['Installe et met à jour elle-même le plugin', 'Votre propre clé API ou un modèle local', 'Claude Desktop connecté en un clic'],
+        bullets: ['Installe et met à jour elle-même le plugin', 'Claude, ChatGPT, Antigravity et d’autres connectés en un clic', 'Sans clé API'],
         link: 'Télécharger l’application'
       },
       {
@@ -312,7 +312,7 @@ const fr: SiteContent = {
   parts: {
     headline: 'Ce qui tourne, et où',
     title: 'Un plugin, un petit serveur – et l’IA de votre choix',
-    description: 'Le plugin n’a pas besoin de son propre serveur. Pour le chat IA, les images et MCP, un petit service s’ajoute – sur le serveur ou dans l’application Worksheet Assistant sur votre ordinateur.',
+    description: 'Le plugin n’a pas besoin de son propre serveur. Pour le chat IA, les images et MCP, un petit service s’ajoute – sur le serveur ou dans l’application Worksheet Assistant sur votre ordinateur (là, avec votre propre programme d’IA à la place du chat).',
     items: [
       {
         title: 'Plugin',
@@ -341,18 +341,18 @@ const fr: SiteContent = {
     tabs: { nextcloud: 'Nextcloud AIO', desktop: 'Application de bureau', docker: 'Votre serveur', mcp: 'Assistant IA (MCP)' },
     nextcloud: [
       {
-        title: 'Installer le plugin',
-        description: 'À exécuter sur le serveur AIO. Le script copie le plugin dans le conteneur Euro-Office ; avec `--watch`, il réinstalle automatiquement le plugin après chaque mise à jour d’AIO.',
-        codeLabel: 'Shell (serveur AIO)'
-      },
-      {
         title: 'Démarrer le serveur',
         description: 'Il conserve la clé d’IA, cherche les images et fournit le point d’accès MCP. Rendez-le accessible en HTTPS, p. ex. à l’adresse `https://worksheets.your-school.org`. Avec `AUTH_MODE=nextcloud`, chaque enseignant se connecte avec son compte Nextcloud.',
         codeLabel: 'Shell'
       },
       {
+        title: 'Installer le plugin',
+        description: 'À exécuter sur le serveur AIO. Le script copie le plugin dans le conteneur Euro-Office ; avec `--watch`, il réinstalle automatiquement le plugin après chaque mise à jour d’AIO. Avec `--server`, vous indiquez l’adresse de l’étape 1 : aucun enseignant n’a besoin de la connaître.',
+        codeLabel: 'Shell (serveur AIO)'
+      },
+      {
         title: 'Se connecter dans l’éditeur',
-        description: 'Ouvrez un document → **Plugins** → **Assistant fiches de travail** → **Einstellungen** (paramètres) : saisissez l’adresse du serveur et cliquez sur **Mit Nextcloud anmelden** (se connecter avec Nextcloud). C’est tout. Vos propres images vont dans le dossier `Arbeitsblatt-Bilder` de votre Nextcloud.'
+        description: 'Ouvrez un document → **Plugins** → **Assistant fiches de travail** → **Mit Nextcloud anmelden** (se connecter avec Nextcloud) et autorisez l’accès dans la fenêtre. C’est tout. L’onglet **Eigene KI** (votre IA) explique pas à pas comment connecter Claude, ChatGPT ou Le Chat. Vos propres images vont dans le dossier `Arbeitsblatt-Bilder` de votre Nextcloud.'
       }
     ],
     desktop: [
@@ -363,7 +363,7 @@ const fr: SiteContent = {
       },
       {
         title: 'Choisir votre IA',
-        description: 'Dans l’application, sur la page **KI-Chat** (chat IA), indiquez le fournisseur et la clé API – ou un modèle local via Ollama, ou seulement MCP. Sur la page **Bilder** (images), choisissez votre propre dossier d’images. Ouvrez ensuite un document dans Euro-Office : **Plugins → Assistant fiches de travail**. Vous pouvez fermer la fenêtre – l’application continue de tourner dans la zone de notification (macOS : barre des menus).'
+        description: 'Dans l’application, sur la page **KI verbinden** (connecter l’IA), cliquez sur **Verbinden** à côté de votre programme d’IA – aucune clé API n’est nécessaire. Sur la page **Bilder** (images), choisissez votre propre dossier d’images. Ouvrez ensuite un document dans Euro-Office : **Plugins → Assistant fiches de travail**. Vous pouvez fermer la fenêtre – l’application continue de tourner dans la zone de notification (macOS : barre des menus).'
       }
     ],
     docker: [
@@ -375,17 +375,17 @@ const fr: SiteContent = {
       },
       {
         title: 'Configurer l’éditeur',
-        description: 'Dans les **Einstellungen** (paramètres) du plugin, saisissez l’adresse du serveur et le jeton (ou connectez-vous avec Nextcloud), puis cliquez sur « Verbindung testen » (tester la connexion).'
+        description: 'Ouvrez un document → **Plugins** → **Assistant fiches de travail** → **Mit Nextcloud anmelden** (se connecter avec Nextcloud). Sans Nextcloud, le plugin demande une seule fois le code d’accès (`PROXY_TOKEN`).'
       }
     ],
     mcp: [
       {
         title: 'Connecter le document',
-        description: 'Dans le document ouvert, activez **Plugins → Assistant fiches de travail → Einstellungen → MCP-Zugriff erlauben** (autoriser l’accès MCP ; déjà activé avec l’application Worksheet Assistant). Le panneau affiche l’adresse MCP.'
+        description: 'Dans le document ouvert, ouvrez **Plugins → Assistant fiches de travail**. Après la connexion, l’accès IA est activé ; l’onglet **Eigene KI** (votre IA ; sans chat IA : **KI**) affiche l’adresse et un guide.'
       },
       {
         title: 'Connecter votre assistant IA',
-        description: 'Ajoutez l’adresse MCP : dans Claude, ChatGPT ou Le Chat comme connecteur personnalisé (connexion via Nextcloud), dans Claude Code avec une commande. L’application Worksheet Assistant connecte Claude Desktop et Claude Code en un clic (page **Claude & MCP**).',
+        description: 'Ajoutez l’adresse MCP : dans Claude, ChatGPT ou Le Chat comme connecteur personnalisé (connexion via Nextcloud), dans Claude Code avec une commande. L’application Worksheet Assistant connecte Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code et LM Studio en un clic (page **KI verbinden**).',
         codeLabel: 'Claude Code'
       },
       { title: 'C’est parti', description: '« Crée dans le document ouvert une fiche d’exercices sur les fractions pour la 6e » – les modifications apparaissent aussitôt dans l’éditeur.' }
@@ -399,7 +399,7 @@ const fr: SiteContent = {
       {
         label: 'Le plugin a-t-il besoin de son propre serveur ?',
         content:
-          'Le plugin lui-même, non – ce ne sont que des fichiers servis par Euro-Office. Le chat IA, la recherche d’images et MCP ont besoin du petit serveur ; sur votre propre ordinateur, c’est l’application Worksheet Assistant qui joue ce rôle. L’onglet musique fonctionne sans aucun serveur.'
+          'Le plugin lui-même, non – ce ne sont que des fichiers servis par Euro-Office. Le chat IA, la recherche d’images et MCP ont besoin du petit serveur ; sur votre propre ordinateur, c’est l’application Worksheet Assistant qui joue ce rôle, avec votre propre programme d’IA à la place du chat. L’onglet musique fonctionne sans aucun serveur.'
       },
       {
         label: 'Quelle IA est utilisée ?',
@@ -458,7 +458,7 @@ const fr: SiteContent = {
       {
         label: 'Est-ce open source ?',
         content:
-          'Oui, sous licence MIT. Il inclut abcjs, dagre, qrcode-generator et three.js (tous MIT) et les fichiers de plugin ONLYOFFICE (AGPL-3.0) ; l’application Worksheet Assistant contient Node.js et des paquets npm – tous avec leurs textes de licence.'
+          'Oui, sous licence MIT. Il inclut abcjs, dagre et qrcode-generator (tous MIT) et les fichiers de plugin ONLYOFFICE (AGPL-3.0) ; l’application Worksheet Assistant contient Node.js et des paquets npm – tous avec leurs textes de licence.'
       }
     ]
   },
@@ -470,7 +470,7 @@ const fr: SiteContent = {
   },
   footer: {
     license: 'Worksheet Assistant · licence MIT',
-    uses: 'utilise abcjs, dagre, qrcode-generator et three.js (MIT) et le SDK de plugins ONLYOFFICE (AGPL-3.0) · Pictogrammes : Sergio Palao, ARASAAC (CC BY-NC-SA)',
+    uses: 'utilise abcjs, dagre et qrcode-generator (MIT) et le SDK de plugins ONLYOFFICE (AGPL-3.0) · Pictogrammes : Sergio Palao, ARASAAC (CC BY-NC-SA)',
     copy: 'Copier',
     copied: 'Copié',
     zoom: 'Ouvrir l’image en taille réelle'

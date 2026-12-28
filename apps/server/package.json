@@ -1,6 +1,6 @@
 {
   "name": "@worksheet-assistant/server",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Server for the Euro-Office worksheet assistant: AI chat proxy (keeps API keys server-side, runs the tool-calling agent loop) and MCP endpoint.",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "@worksheet-assistant/shared": "workspace:*",
     "fastify": "^5.6.0",
+    "smol-toml": "^1.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

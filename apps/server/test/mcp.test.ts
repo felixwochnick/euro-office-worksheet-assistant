@@ -101,7 +101,7 @@ test('mcp (token mode): tools are forwarded to the connected editor and validate
     // no editor connected yet: explanatory error
     const none = await client.callTool({ name: 'get_document_outline', arguments: {} });
     assert.equal(none.isError, true);
-    assert.match(textOf(none), /MCP-Zugriff erlauben/);
+    assert.match(textOf(none), /KI-Zugriff/);
 
     // server-side tools work without an editor
     const conv = await client.callTool({ name: 'convert_german_notes', arguments: { notes: 'c d e f g' } });
@@ -378,6 +378,45 @@ test('nextcloud mode: plugin sign-in with Login Flow v2, app passwords for MCP',
     const after = await app.inject({ method: 'GET', url: '/v1/info', headers: { authorization: `Bearer ${pluginToken}` } });
     assert.equal(after.statusCode, 401);
     editor.close();
+  } finally {
+    await app.close();
+    await nc.close();
+  }
+});
+
+test('nextcloud mode: a school behind one IP – limits count per person, the panels can always ask what the server offers', async () => {
+  const nc = await fakeNextcloud();
+  const app = await buildServer({ ...ncCfg(nc), rateLimitMax: 3 }, { store: new AuthStore(null) });
+  try {
+    const signIn = async () => {
+      const start = (await app.inject({ method: 'POST', url: '/v1/auth/login' })).json();
+      nc.grantLoginFlow();
+      return (await app.inject({ method: 'POST', url: '/v1/auth/login/poll', payload: { flow_id: start.flow_id } })).json().token as string;
+    };
+    const token = await signIn();
+    const info = (t: string) => app.inject({ method: 'GET', url: '/v1/info', headers: { authorization: `Bearer ${t}` } });
+    for (let i = 0; i < 3; i++) assert.equal((await info(token)).statusCode, 200);
+    assert.equal((await info(token)).statusCode, 429);
+    assert.equal((await info(await signIn())).statusCode, 429, 'a second sign-in of the same person counts for the same limit');
+    // without a valid sign-in the IP counts, whatever token is sent
+    for (let i = 0; i < 3; i++) assert.equal((await info(`wrong-${i}`)).statusCode, 401);
+    assert.equal((await info('wrong-3')).statusCode, 429);
+    for (let i = 0; i < 40; i++) assert.equal((await app.inject({ method: 'GET', url: '/v1/meta' })).statusCode, 200);
+
+    // several people wait for the confirmation of their sign-in at the same time
+    const poll = async (id: string) => (await app.inject({ method: 'POST', url: '/v1/auth/login/poll', payload: { flow_id: id } })).statusCode;
+    const flows: string[] = [];
+    for (let i = 0; i < 3; i++) flows.push((await app.inject({ method: 'POST', url: '/v1/auth/login' })).json().flow_id);
+    for (const id of flows) for (let i = 0; i < 40; i++) assert.equal(await poll(id), 200);
+    assert.equal(await poll(flows[0]), 429, 'one sign-in has a limit');
+    // made-up ids count per IP
+    const guessed: number[] = [];
+    for (let i = 0; i < 41; i++) guessed.push(await poll(`guess-${i}`));
+    assert.deepEqual([...new Set(guessed)], [404, 429]);
+    assert.equal(guessed.indexOf(429), 40);
+    assert.equal(await poll(flows[1]), 429);
+    const next = (await app.inject({ method: 'POST', url: '/v1/auth/login' })).json().flow_id;
+    assert.equal(await poll(next), 200, 'a new sign-in is not affected');
   } finally {
     await app.close();
     await nc.close();
@@ -684,7 +723,7 @@ test('review fixes: double hello, failed sign-ins, CORS on /mcp, trusted proxies
   // TRUST_PROXY with presets: the client IP behind a reverse proxy in a private network
   const behind = await buildServer(cfg({ TRUST_PROXY: 'loopback,uniquelocal', RATE_LIMIT_MAX: '1' }));
   try {
-    const get = (ip: string) => behind.inject({ method: 'GET', url: '/v1/meta', headers: { 'x-forwarded-for': ip } });
+    const get = (ip: string) => behind.inject({ method: 'GET', url: '/v1/info', headers: { 'x-forwarded-for': ip, authorization: `Bearer ${TOKEN}` } });
     assert.equal((await get('203.0.113.1')).statusCode, 200);
     assert.equal((await get('203.0.113.2')).statusCode, 200, 'different clients are counted separately');
     assert.equal((await get('203.0.113.1')).statusCode, 429);

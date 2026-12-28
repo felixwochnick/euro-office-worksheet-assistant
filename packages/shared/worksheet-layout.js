@@ -27,7 +27,7 @@
  *           { dataUrl, wEmu, hEmu, widthMm, heightMm, alt, kind: 'picture' } when the plugin loaded them
  *           (block.picture_data), otherwise without dataUrl (layout check in the proxy).
  *           3D scenes (block scene_3d): { svg, widthMm, heightMm, alt, kind: 'scene_3d', scene3d? } – scene3d (the
- *           camera and bodies from worksheet-3d.js) only for style "colored": the plugin fills the bodies with three.js
+ *           camera and bodies from worksheet-3d.js) only for style "colored": the plugin fills the bodies (worksheet-3d-fill.js)
  *           under the vector lines.
  */
 (function (root, factory) {
@@ -412,10 +412,11 @@
     if (style === 'plain') {
       var spacing = b.spacing_cm != null ? clamp(num(b.spacing_cm, 0.9), 0.6, 2) * 10 : t.writingLineMm;
       for (var i = 0; i < count; i++) {
-        // Alternating border spacing keeps the editor from merging the lines into one bordered group.
+        // Paragraphs with the same borders form one group, with a line only below the last one: "between" draws the
+        // others. (Different border spacings do not help: a small spacing is lost when the document is saved.)
         out.push(para([], {
           line: { value: tw(spacing), rule: 'exact' }, before: 0, after: 0,
-          borders: { bottom: border(4, t.colors.line || '#000000', i % 2) }, keepNext: i < count - 1 && count <= 12
+          borders: { bottom: border(4, t.colors.line || '#000000'), between: border(4, t.colors.line || '#000000') }, keepNext: i < count - 1 && count <= 12
         }));
       }
       out.push(para([], { after: 0, line: { value: tw(3), rule: 'exact' } }));
@@ -975,7 +976,7 @@
 
   /**
    * 3D scene of geometric bodies (worksheet-3d.js): a line drawing (colouring picture, Schrägbild) or, with
-   * style "colored", the same drawing filled by the plugin (three.js). Problems the model cannot see in the picture
+   * style "colored", the same drawing filled by the plugin (worksheet-3d-fill.js). Problems the model cannot see in the picture
    * (hidden bodies, invisible labels) are warnings.
    */
   builders.scene_3d = function (b, c) {

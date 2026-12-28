@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
  * Browser check of the 3D scenes (block scene_3d) with the built plugin files: the line drawing, the coloured
- * version (three.js/WebGL) and the fallback without WebGL. No editor and no proxy needed.
+ * version (WebGL switched off, as in the desktop editors on Linux) and the fallback when the fill
+ * fails. No editor and no proxy needed.
  *
  * Prerequisites: pnpm install, bash scripts/build.sh, a Chromium/Chrome binary (CHROMIUM_PATH, default /usr/bin/chromium).
  *
@@ -17,8 +18,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const dist = path.join(root, 'dist', 'worksheet-assistant');
 const shots = process.argv[2];
-const SCRIPTS = ['vendor/three.min.js', 'js/worksheet-themes.js', 'js/worksheet-generators.js', 'js/worksheet-svg.js', 'js/worksheet-diagrams.js',
-  'js/worksheet-3d.js', 'js/german-syllables.js', 'js/worksheet-layout.js', 'js/renderer.js', 'js/scene3d.js', 'js/blocks.js'];
+const SCRIPTS = ['js/worksheet-themes.js', 'js/worksheet-generators.js', 'js/worksheet-svg.js', 'js/worksheet-diagrams.js',
+  'js/worksheet-3d.js', 'js/worksheet-3d-fill.js', 'js/german-syllables.js', 'js/worksheet-layout.js', 'js/renderer.js', 'js/scene3d.js', 'js/blocks.js'];
 for (const s of SCRIPTS) if (!fs.existsSync(path.join(dist, s))) throw new Error(`dist/worksheet-assistant/${s} is missing – run bash scripts/build.sh`);
 
 const page = `<!doctype html><meta charset="utf-8"><body>${SCRIPTS.map((s) => `<script src="/${s}"></script>`).join('')}</body>`;
@@ -76,19 +77,20 @@ async function run(block) {
   return { colored: colored / (c.width * c.height), dark: dark / (c.width * c.height), width: c.width, height: c.height, warnings, dataUrl: img.dataUrl };
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-gpu', '--disable-3d-apis'] });
 let failed = false;
 try {
   const p = await browser.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base);
-  await p.waitForFunction(() => window.WorksheetDoc && window.Scene3dRenderer && window.THREE);
+  await p.waitForFunction(() => window.WorksheetDoc && window.Scene3dRenderer && window.Worksheet3dFill);
+  assert.equal(await p.evaluate(() => !document.createElement('canvas').getContext('webgl')), true, 'this check runs without WebGL');
 
   const outline = await p.evaluate(run, SCENE);
   const colored = await p.evaluate(run, { ...SCENE, style: 'colored' });
-  // fallback: WebGL is not available
-  await p.evaluate(() => { window.Scene3dRenderer.available = () => false; });
+  // fallback: the fill fails
+  await p.evaluate(() => { window.Scene3dRenderer.renderColored = () => { throw new Error('test'); }; });
   const fallback = await p.evaluate(run, { ...SCENE, style: 'colored' });
 
   if (shots) {
@@ -108,7 +110,7 @@ try {
   assert.deepEqual(colored.warnings, []);
   assert.equal(colored.width, outline.width);
   assert.equal(fallback.colored, 0, 'fallback: the line drawing');
-  assert.match(fallback.warnings.join('\n'), /needs WebGL/);
+  assert.match(fallback.warnings.join('\n'), /could not be drawn/);
   assert.deepEqual(errors, []);
   console.log('scene3d check passed');
 } catch (e) {

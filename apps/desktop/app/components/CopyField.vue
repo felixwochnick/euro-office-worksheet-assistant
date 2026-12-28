@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/** Text to copy (a command, an address) with a copy button. */
-const props = defineProps<{ value: string, multiline?: boolean }>()
+/** Text to copy (a command, an address, with `prose` a sentence) with a copy button. */
+const props = defineProps<{ value: string, multiline?: boolean, prose?: boolean }>()
 const copied = ref(false)
 
 async function copy() {
@@ -23,8 +23,8 @@ async function copy() {
 <template>
   <div class="flex items-start gap-2 rounded-md border border-default bg-elevated/50 p-2 ps-3">
     <pre
-      class="selectable min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs text-default"
-      :class="multiline ? 'whitespace-pre' : 'whitespace-nowrap'"
+      class="selectable min-w-0 flex-1 overflow-x-auto py-1 text-default"
+      :class="prose ? 'whitespace-pre-wrap font-sans text-sm' : multiline ? 'whitespace-pre font-mono text-xs' : 'whitespace-nowrap font-mono text-xs'"
     >{{ value }}</pre>
     <UButton
       color="neutral"

@@ -406,8 +406,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     description:
       'Insert worksheet content in a consistent design: title, name line, numbered tasks, texts, cloze texts with word bank, lists, tables, ' +
       'multiple choice, true/false, matching, crossword, word search, reading texts with line numbers, formulas, number lines, coordinate ' +
-      'systems, charts, mind maps, QR codes, own SVG drawings, 3D scenes of geometric bodies (scene_3d, rendered with three.js – also ' +
-      'colouring pictures such as a town of bodies), computer science diagrams (UML class, object, sequence, state, activity and ' +
+      'systems, charts, mind maps, QR codes, own SVG drawings, 3D scenes of geometric bodies (scene_3d, also when three.js is asked for and ' +
+      'for colouring pictures such as a town of bodies), computer science diagrams (UML class, object, sequence, state, activity and ' +
       'use case diagrams, finite automata, structograms, flowcharts, ER diagrams – also to fill in), writing lines and lineatures, info boxes, hint cards, self-assessment, ' +
       'grade key, columns, music staves, page breaks. Use it to create a whole worksheet in one call (in reading order) or to add parts. ' +
       'Returns the index range of the new elements.',

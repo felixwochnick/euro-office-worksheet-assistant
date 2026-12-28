@@ -1,11 +1,11 @@
 /*
- * MCP bridge (client side): while "MCP-Zugriff erlauben" is switched on, the panel keeps a WebSocket to the
+ * MCP bridge (client side): while "KI-Zugriff erlauben" is switched on, the panel keeps a WebSocket to the
  * proxy (GET /v1/bridge). AI clients connected to the proxy's MCP endpoint (Claude, ChatGPT, Le Chat …) send
  * tool calls through it; the panel executes them with the same code as chat tool calls (agent.js) and sends
  * the result back. Calls are executed one after the other.
  *
  * Changes from MCP clients are applied without a preview (the AI client asks the user before calling tools;
- * the editor's undo works as usual). Every call is logged in the chat.
+ * the editor's undo works as usual). Every call is logged in the panel.
  */
 (function (window) {
   'use strict';
@@ -20,6 +20,7 @@
    *   executor: object with executeTool(call) -> Promise<result> (a ChatAgent)
    *   onStatus(status, detail): 'off' | 'connecting' | 'connected' | 'auth' | 'origin' | 'error'
    *   onCall(call, result): a tool call was executed
+   *   maxRetryMs(): longest time between two attempts (the app on this computer may be asked more often)
    */
   function Bridge(opts) {
     this.opts = opts;
@@ -54,7 +55,7 @@
   /** (Re)connect according to the current settings. */
   Bridge.prototype.update = function () {
     var s = this.opts.getSettings();
-    var want = !!(s.mcpEnabled && s.proxyUrl && /^https?:\/\//i.test(s.proxyUrl) && typeof window.WebSocket === 'function');
+    var want = !!(s.mcpEnabled && s.token && s.proxyUrl && /^https?:\/\//i.test(s.proxyUrl) && typeof window.WebSocket === 'function');
     var key = want ? s.proxyUrl + '|' + s.token : '';
     if (this.wanted && key === this.key && this.ws) return;
     this.stop();
@@ -89,7 +90,7 @@
     this.ws = ws;
     this.setStatus('connecting');
     ws.onopen = function () {
-      ws.send(JSON.stringify({ type: 'hello', token: s.token, document: { title: documentTitle() }, client: { version: '0.9.0' } }));
+      ws.send(JSON.stringify({ type: 'hello', token: s.token, document: { title: documentTitle() }, client: { version: '0.11.0' } }));
     };
     ws.onmessage = function (ev) {
       var msg;
@@ -115,7 +116,7 @@
       if (!self.wanted) return;
       self.setStatus('error', self.lastError || (ev.code ? 'code ' + ev.code : ''));
       self.retryTimer = setTimeout(function () { if (self.wanted) self.connect(); }, self.retryMs);
-      self.retryMs = Math.min(MAX_RETRY_MS, self.retryMs * 2);
+      self.retryMs = Math.min(self.opts.maxRetryMs ? self.opts.maxRetryMs() : MAX_RETRY_MS, self.retryMs * 2);
     };
     ws.onerror = function () { /* onclose follows */ };
   };

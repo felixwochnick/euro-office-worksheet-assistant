@@ -3,8 +3,8 @@
 //!
 //! Command line:
 //!   worksheet-assistant-app                 open the window
-//!   worksheet-assistant-app --background    start in the tray only (autostart, started by Claude Desktop)
-//!   worksheet-assistant-app mcp-stdio       MCP over stdin/stdout for Claude Desktop (no window)
+//!   worksheet-assistant-app --background    start in the tray only (autostart, started by an AI assistant)
+//!   worksheet-assistant-app mcp-stdio       MCP over stdin/stdout for AI assistants (no window)
 
 mod sidecar;
 mod tray;
@@ -179,7 +179,7 @@ pub fn run() {
     let background = args.iter().any(|a| a == "--background");
 
     let mut builder = tauri::Builder::default()
-        // A second start shows the window of the running app (but not when Claude Desktop or the autostart
+        // A second start shows the window of the running app (but not when an assistant or the autostart
         // only make sure the app runs).
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if !argv.iter().any(|a| a == "--background") {
@@ -219,7 +219,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the window keeps the app (and the server for the plugin and Claude) running: hidden in the tray,
+            // Closing the window keeps the app (and the server for the plugin and the AI) running: hidden in the tray,
             // or minimized where there is no tray.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();

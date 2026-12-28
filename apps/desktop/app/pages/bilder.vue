@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Pictures on worksheets: free pictures from the internet (ARASAAC pictograms, Wikimedia Commons) and the
- * teacher's own picture folder on this computer. Changes restart the server (like the AI settings).
+ * teacher's own picture folder on this computer. Changes restart the server.
  */
 import type { PicturesStatus } from '~/utils/types'
 
@@ -28,7 +28,7 @@ async function save(body: { online?: boolean, folder?: string }, done: string) {
   try {
     const r = await companion<{ ok: boolean, pictures: PicturesStatus }>('pictures', body)
     pictures.value = r.pictures
-    toast.add({ title: done, description: 'Gilt ab der nächsten Nachricht im KI-Chat (und für Claude).', color: 'success', icon: 'i-lucide-circle-check' })
+    toast.add({ title: done, description: 'Gilt ab der nächsten Anfrage an deine KI.', color: 'success', icon: 'i-lucide-circle-check' })
     // The server restarts with the new settings.
     setTimeout(refresh, 1500)
   } catch (err) {

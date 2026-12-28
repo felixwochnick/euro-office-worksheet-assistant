@@ -21,7 +21,7 @@ const ready = computed(() => !props.needsServer || (server.value.state === 'runn
         variant="subtle"
         icon="i-lucide-triangle-alert"
         title="Bitte zuerst installieren"
-        description="Die App läuft noch aus dem Download. Ziehe den Arbeitsblatt-Assistenten in den Ordner „Programme“, wirf das Disk-Image aus und starte ihn von dort. Erst dann funktionieren Autostart, Claude und Updates."
+        description="Die App läuft noch aus dem Download. Ziehe den Arbeitsblatt-Assistenten in den Ordner „Programme“, wirf das Disk-Image aus und starte ihn von dort. Erst dann funktionieren Autostart, die Verbindung zu deiner KI und Updates."
       />
       <UpdateNotice />
       <template v-if="ready">

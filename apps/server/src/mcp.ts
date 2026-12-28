@@ -24,7 +24,7 @@ export const MCP_INSTRUCTIONS =
   `plugin. Start with get_document_outline; with several documents open use list_open_documents and pass document_id. ` +
   `Changes apply at once (undo with Ctrl+Z). Pictures of geometric bodies (Würfel, Quader, Kugel, ` +
   `Zylinder, Kegel, Pyramide, Prisma – also a town or colouring picture built from them): insert_blocks with a ` +
-  `scene_3d block, rendered with three.js – never svg or a generated image.\n\n` +
+  `scene_3d block, also when three.js is asked for – never svg or a generated image.\n\n` +
   BASE_SYSTEM_PROMPT.replace(
     '- The current document outline is given below.',
     '- Get the current document outline with get_document_outline (again after edits).',
@@ -118,7 +118,7 @@ export function buildMcpServer(identity: Identity, opts: McpOptions): McpServer 
     {
       title: TITLES.list_open_documents,
       description:
-        'Documents the user currently has open in Euro-Office with the Arbeitsblatt-Assistent panel and MCP access ' +
+        'Documents the user currently has open in Euro-Office with the Arbeitsblatt-Assistent panel and AI access ' +
         'switched on. The first one is the most recently used (the default for all other tools).',
       inputSchema: jsonSchema({ type: 'object', properties: {} }),
       annotations: { readOnlyHint: true, openWorldHint: false },

@@ -3,7 +3,7 @@
 //!
 //! Contract with the companion (apps/server/src/companion/main.ts):
 //! - started as `worksheet-assistant --app` with `WORKSHEET_ASSISTANT_UI_SECRET` (secret for /companion/api/*)
-//!   and `WORKSHEET_ASSISTANT_APP` (this app's executable, used for autostart and Claude Desktop's MCP entry);
+//!   and `WORKSHEET_ASSISTANT_APP` (this app's executable, used for autostart and the entries in AI assistants);
 //! - stdout carries one JSON event per line: `ready` (with the URL), `error` (with a code), `quit`;
 //! - it stops when its stdin is closed, so it never outlives this app;
 //! - exit codes: 3 = another companion is running, 4 = the port is used by another program.
@@ -40,8 +40,6 @@ pub struct ServerStatus {
     /// `already_running`, `port_in_use`, `failed`, `crashed` or `missing` when `state` is `error`.
     pub code: Option<String>,
     pub message: Option<String>,
-    /// The server runs, but the AI chat is off (e.g. a provider without API key).
-    pub chat_error: Option<String>,
 }
 
 impl ServerStatus {
@@ -52,7 +50,6 @@ impl ServerStatus {
             version: None,
             code: None,
             message: None,
-            chat_error: None,
         }
     }
 
@@ -73,8 +70,6 @@ pub enum Event {
         url: String,
         #[serde(default)]
         version: String,
-        #[serde(default)]
-        chat_error: String,
     },
     Error {
         code: String,
@@ -139,7 +134,7 @@ pub fn app_launch_path() -> PathBuf {
 }
 
 /// Does `path` lie in a place that is gone later? macOS: the mounted disk image (`/Volumes/…`) or App Translocation
-/// (an app started from Downloads without moving it to Programme). Autostart and Claude entries must not point there.
+/// (an app started from Downloads without moving it to Programme). Autostart and the assistants must not point there.
 pub fn is_temporary_location(path: &Path) -> bool {
     let p = path.to_string_lossy();
     cfg!(target_os = "macos") && (p.starts_with("/Volumes/") || p.contains("/AppTranslocation/"))
@@ -165,10 +160,10 @@ fn hide_console(cmd: &mut Command) {
     let _ = cmd;
 }
 
-/// `worksheet-assistant-app mcp-stdio`: Claude Desktop starts this app as an MCP server. Run the companion's
+/// `worksheet-assistant-app mcp-stdio`: AI assistants start this app as an MCP server. Run the companion's
 /// `mcp-stdio` with our stdin/stdout and return its exit code (no window, no tray).
 ///
-/// The companion must not outlive this process: Claude Desktop stops its MCP servers by ending this process, and a
+/// The companion must not outlive this process: the assistants stop their MCP servers by ending this process, and a
 /// left-over companion would keep its executable locked (Windows installer) and run on. Unix: this process becomes
 /// the companion (exec). Windows: the companion runs in a job object that is killed when this process ends.
 pub fn run_passthrough(args: &[OsString]) -> i32 {
@@ -337,15 +332,10 @@ impl Sidecar {
                 let mut last_error: Option<(String, String)> = None;
                 for line in BufReader::new(stdout).lines().map_while(Result::ok) {
                     match parse_event(&line) {
-                        Some(Event::Ready {
-                            url,
-                            version,
-                            chat_error,
-                        }) => {
+                        Some(Event::Ready { url, version }) => {
                             let status = ServerStatus {
                                 url: Some(url),
                                 version: (!version.is_empty()).then_some(version),
-                                chat_error: (!chat_error.is_empty()).then_some(chat_error),
                                 ..ServerStatus::new(ServerState::Running)
                             };
                             if sidecar.is_current(generation) {
@@ -471,11 +461,10 @@ mod tests {
     #[test]
     fn parses_events() {
         assert_eq!(
-            parse_event(r#"{"event":"ready","url":"http://127.0.0.1:8787","version":"0.6.0","chat_error":""}"#),
+            parse_event(r#"{"event":"ready","url":"http://127.0.0.1:8787","version":"0.6.0"}"#),
             Some(Event::Ready {
                 url: "http://127.0.0.1:8787".into(),
-                version: "0.6.0".into(),
-                chat_error: String::new()
+                version: "0.6.0".into()
             })
         );
         assert_eq!(

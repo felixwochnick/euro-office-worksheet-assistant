@@ -2,9 +2,10 @@
 # Build the Euro-Office plugin: apps/plugin/src + the shared modules (packages/shared) + vendor/.
 #
 #   scripts/build.sh                  build dist/worksheet-assistant/ and dist/worksheet-assistant.plugin
+#   scripts/build.sh --server URL     the same, and preset the worksheet server's address in the plugin folder: teachers
+#                                     only click "Mit Nextcloud anmelden" (the archives stay without an address)
 #   scripts/build.sh --update-vendor  re-download abcjs, qrcode-generator, dagre and the ONLYOFFICE v1 SDK files
-#                                     into vendor/ (versions below), rebuild the three.js subset
-#                                     (scripts/build-three.mjs, version from the root package.json), then build
+#                                     into vendor/ (versions below), then build
 #
 # Output:
 #   dist/worksheet-assistant/          plugin folder – copy into .../documentserver/sdkjs-plugins/
@@ -54,17 +55,26 @@ update_vendor() {
   mkdir -p "$tmp/dagre"
   curl -fsSL "$(pnpm view "@dagrejs/dagre@$DAGRE_VERSION" dist.tarball)" | tar xz -C "$tmp/dagre"
   cp "$tmp/dagre/package/dist/dagre.min.js" "$tmp/dagre/package/LICENSE" "$VENDOR/dagre/"
-  # three.js: a subset bundled from the npm package (root devDependency "three") – global THREE
-  (cd "$ROOT" && pnpm install --frozen-lockfile >/dev/null && node scripts/build-three.mjs)
   (cd "$VENDOR" && sha256sum onlyoffice/plugins.js onlyoffice/plugins-ui.js abcjs/abcjs-basic-min.js \
-    qrcode-generator/qrcode.js dagre/dagre.min.js three/three.min.js > SHA256SUMS)
+    qrcode-generator/qrcode.js dagre/dagre.min.js > SHA256SUMS)
   echo "    Updated vendor/SHA256SUMS – also update the table in vendor/SOURCES.md:"
   cat "$VENDOR/SHA256SUMS"
 }
 
-if [[ "${1:-}" == "--update-vendor" ]]; then
-  update_vendor
-fi
+SERVER=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --update-vendor) update_vendor; shift ;;
+    --server)
+      SERVER="$(node -e '
+        const u = new URL(process.argv[1]);
+        if (!/^https?:$/.test(u.protocol)) throw new Error("not http(s)");
+        console.log(u.origin + u.pathname.replace(/\/+$/, ""));
+      ' "${2:-}" 2>/dev/null)" || { echo "--server needs an address like https://worksheets.example.org" >&2; exit 1; }
+      shift 2 ;;
+    *) echo "unknown option: $1" >&2; exit 1 ;;
+  esac
+done
 
 echo "==> Verifying vendor checksums"
 (cd "$VENDOR" && sha256sum --quiet -c SHA256SUMS)
@@ -99,12 +109,10 @@ cp "$VENDOR/onlyoffice/plugins.js" "$VENDOR/onlyoffice/plugins-ui.js" "$OUT/vend
 cp "$VENDOR/abcjs/abcjs-basic-min.js" "$OUT/vendor/"
 cp "$VENDOR/qrcode-generator/qrcode.js" "$OUT/vendor/qrcode.js"
 cp "$VENDOR/dagre/dagre.min.js" "$OUT/vendor/dagre.min.js"
-cp "$VENDOR/three/three.min.js" "$OUT/vendor/three.min.js"
 cp "$ROOT/LICENSE" "$OUT/licenses/LICENSE-worksheet-assistant.txt"
 cp "$VENDOR/abcjs/LICENSE.md" "$OUT/licenses/LICENSE-abcjs.txt"
 cp "$VENDOR/qrcode-generator/LICENSE" "$OUT/licenses/LICENSE-qrcode-generator.txt"
 cp "$VENDOR/dagre/LICENSE" "$OUT/licenses/LICENSE-dagre.txt"
-cp "$VENDOR/three/LICENSE" "$OUT/licenses/LICENSE-three.txt"
 cp "$VENDOR/onlyoffice/LICENSE" "$OUT/licenses/LICENSE-onlyoffice-plugin-sdk-AGPL-3.0.txt"
 cp "$VENDOR/SOURCES.md" "$OUT/licenses/THIRD-PARTY.md"
 
@@ -142,6 +150,11 @@ with zipfile.ZipFile(os.path.join(dist, name + ".zip"), "w", zipfile.ZIP_DEFLATE
             full = os.path.join(base, f)
             z.write(full, os.path.relpath(full, dist))
 PY
+
+if [[ -n "$SERVER" ]]; then
+  node -e 'console.log(`window.WORKSHEET_LOCAL = ${JSON.stringify({ proxyUrl: process.argv[1] })};`)' "$SERVER" > "$OUT/local-config.js"
+  echo "==> Worksheet server: $SERVER (dist/$NAME/local-config.js)"
+fi
 
 echo "==> Done"
 du -sh "$OUT" "$ROOT/dist/$NAME.plugin" "$ROOT/dist/$NAME.tar.gz" "$ROOT/dist/$NAME.zip"

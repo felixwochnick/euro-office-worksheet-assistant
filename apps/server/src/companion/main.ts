@@ -3,9 +3,9 @@
  *
  *   worksheet-assistant                 start (installs/updates the plugin, opens the settings page)
  *   worksheet-assistant --background    start without opening the browser (autostart)
- *   worksheet-assistant mcp-stdio       MCP over stdin/stdout (Claude Desktop); starts the companion if needed
+ *   worksheet-assistant mcp-stdio       MCP over stdin/stdout (Claude Desktop, ChatGPT, …); starts the companion if needed
  *   worksheet-assistant install-plugin [--force]
- *   worksheet-assistant uninstall       remove the plugin from the desktop apps and the autostart entry
+ *   worksheet-assistant uninstall       remove the plugin from the desktop apps, the autostart entry and our entries in AI assistants
  *   worksheet-assistant autostart on|off
  *   worksheet-assistant status | version | help
  *
@@ -18,8 +18,8 @@
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { VERSION } from '../version.js';
-import { repairAutostart, setAutostart, stdioCommand } from './autostart.js';
-import { repairDesktopEntry, setDesktopEntry } from './claude.js';
+import { repairAutostart, setAutostart } from './autostart.js';
+import { removeClients, repairClients } from './clients.js';
 import { Companion, type CompanionOptions } from './companion.js';
 import { uninstallPlugin } from './install.js';
 import fs from 'node:fs';
@@ -27,13 +27,13 @@ import { configDir, desktopApps } from './paths.js';
 import { settingsFile } from './settings-store.js';
 import { runStdio } from './stdio.js';
 
-const HELP = `Arbeitsblatt-Assistent ${VERSION} – Server-Programm der App (KI-Chat und MCP für die Euro-Office-Desktop-App)
+const HELP = `Arbeitsblatt-Assistent ${VERSION} – Server-Programm der App (verbindet KI-Assistenten mit der Euro-Office-Desktop-App)
 
   worksheet-assistant                 starten (installiert das Plugin, öffnet die Einstellungen)
   worksheet-assistant --background    im Hintergrund starten (ohne Browser)
-  worksheet-assistant mcp-stdio       MCP über stdin/stdout (z. B. für Claude Desktop)
+  worksheet-assistant mcp-stdio       MCP über stdin/stdout (so starten es Claude, ChatGPT und andere)
   worksheet-assistant install-plugin [--force]   Plugin in die Desktop-Apps installieren
-  worksheet-assistant uninstall       Plugin und Autostart entfernen
+  worksheet-assistant uninstall       Plugin, Autostart und die Einträge in den KI-Programmen entfernen
   worksheet-assistant autostart on|off
   worksheet-assistant status | version | help
 
@@ -166,7 +166,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     app,
     temporary: app && !!process.env.WORKSHEET_ASSISTANT_TEMPORARY,
     logStream: app ? process.stderr : undefined,
-    onListening: () => void emit({ event: 'ready', url: companion.url, version: VERSION, chat_error: companion.chatError }),
+    onListening: () => void emit({ event: 'ready', url: companion.url, version: VERSION }),
     onRestartError: (err) => {
       const e = appError(err);
       process.stderr.write(`Neustart fehlgeschlagen: ${err.message}\n`);
@@ -198,11 +198,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     case 'uninstall': {
       for (const a of desktopApps(companion.env)) if (uninstallPlugin(a)) log(`Plugin entfernt: ${a.name}`);
       setAutostart(false, companion.configDir, companion.env);
-      try {
-        if (setDesktopEntry(false, stdioCommand(companion.env), companion.env).registered === false) log('Eintrag in Claude Desktop entfernt.');
-      } catch {
-        /* no Claude Desktop or an unreadable config: leave it */
-      }
+      for (const name of await removeClients(companion.clientsContext())) log(`Verbindung entfernt: ${name}`);
       log(`Autostart entfernt. Einstellungen liegen noch in ${companion.configDir}`);
       return 0;
     }
@@ -238,11 +234,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       } catch (err) {
         log(`Autostart konnte nicht aktualisiert werden: ${(err as Error).message}`);
       }
-      try {
-        if (repairDesktopEntry(stdioCommand(companion.env), companion.env)) log('Eintrag in Claude Desktop aktualisiert.');
-      } catch (err) {
-        log(`Eintrag in Claude Desktop konnte nicht aktualisiert werden: ${(err as Error).message}`);
-      }
+      for (const name of repairClients(companion.clientsContext())) log(`Verbindung aktualisiert: ${name}`);
     }
   }
 
@@ -288,7 +280,6 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   log(`Arbeitsblatt-Assistent ${VERSION} läuft.`);
   log(`  Einstellungen: ${companion.url}/`);
   log(`  MCP:           ${companion.url}/mcp`);
-  if (companion.chatError) log(`  KI-Chat aus:   ${companion.chatError}`);
   if (!app) log('Dieses Fenster offen lassen (oder in den Einstellungen den Autostart einschalten). Beenden mit Strg+C.');
   if (openPage) openBrowser(`${companion.url}/`);
   process.on('SIGINT', () => void shutdown());

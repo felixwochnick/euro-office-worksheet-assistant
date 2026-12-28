@@ -13,10 +13,42 @@
 </head>
 <body>
   <nav class="tabs" role="tablist">
+    <!-- The chat needs a model on the server, "KI" is for the user's own AI program (see updateMode in app.js). -->
     <button class="tab active" role="tab" data-tab="chat" data-i18n="tab.chat">KI-Chat</button>
+    <button class="tab hidden" role="tab" data-tab="ai" data-i18n="tab.ai">KI</button>
     <button class="tab" role="tab" data-tab="manual" data-i18n="tab.manual">Noten</button>
     <button class="tab" role="tab" data-tab="settings" data-i18n="tab.settings">Einstellungen</button>
   </nav>
+
+  <!-- ===================== Sign-in (js/sign-in.js), in front of the chat and "KI" ===================== -->
+  <section id="sign-in" class="view sign-in" data-state="hidden">
+    <h1 data-i18n="signin.title">Willkommen beim Arbeitsblatt-Assistenten</h1>
+    <div id="si-notice" class="message warn hidden"></div>
+    <p id="si-text" aria-live="polite"></p>
+    <button id="si-login" class="primary big hidden" data-i18n="signin.login">Mit Nextcloud anmelden</button>
+    <ol id="si-steps" class="hidden">
+      <li data-i18n="signin.step1"></li>
+      <li data-i18n="signin.step2"></li>
+      <li data-i18n="signin.step3"></li>
+    </ol>
+    <div id="si-wait" class="hidden">
+      <div class="loading"><span class="dots"><i></i><i></i><i></i></span><span data-i18n="signin.waiting">Warte auf deine Bestätigung …</span></div>
+      <p><a id="si-link" target="_blank" rel="noopener" data-i18n="signin.openAgain">Fenster noch einmal öffnen</a>
+        <button id="si-cancel" class="link" data-i18n="signin.cancel">Abbrechen</button></p>
+    </div>
+    <button id="si-retry" class="primary hidden" data-i18n="signin.retry">Erneut versuchen</button>
+    <form id="si-form" class="hidden" novalidate>
+      <label class="field"><span id="si-label"></span>
+        <input id="si-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <button id="si-next" class="primary" data-i18n="signin.next">Weiter</button>
+    </form>
+    <div id="si-error" class="message error hidden" role="alert"></div>
+    <details id="si-admin" class="hidden">
+      <summary data-i18n="signin.admin">Für die Person, die den Server betreut</summary>
+      <p id="si-admin-text"></p>
+    </details>
+    <p id="si-notes" class="hint" data-i18n="signin.notes">Den Tab „Noten“ kannst du auch ohne Anmeldung benutzen.</p>
+  </section>
 
   <!-- ===================== Chat ===================== -->
   <section id="view-chat" class="view active" role="tabpanel">
@@ -31,6 +63,40 @@
         <button id="chat-new" class="secondary" data-i18n="chat.new">Neuer Chat</button>
         <button id="chat-send" class="primary" data-i18n="chat.send">Senden</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ===================== The user's own AI program (js/ai-view.js) ===================== -->
+  <section id="view-ai" class="view" role="tabpanel">
+    <div id="ai-notice" class="message error hidden"></div>
+    <div id="ai-state" class="ai-state" data-state="off" aria-live="polite">
+      <strong id="ai-title"></strong>
+      <span id="ai-text"></span>
+      <div class="row">
+        <button id="ai-action" class="primary hidden"></button>
+        <span id="ai-activity" class="hint grow"></span>
+        <button id="ai-off" class="link hidden" data-i18n="ai.disable">Ausschalten</button>
+      </div>
+    </div>
+    <div id="ai-connect" class="ai-section">
+      <h2 id="ai-connect-title" data-i18n="ai.connect">Deine KI verbinden</h2>
+      <p id="ai-connect-text"></p>
+      <div id="ai-url-row" class="row hidden">
+        <code id="ai-url" class="grow"></code>
+        <button id="ai-url-copy" class="secondary" data-i18n="ai.copy">Kopieren</button>
+      </div>
+      <div id="ai-url-copied" class="copied" aria-live="polite"></div>
+      <div id="ai-guide" class="ai-guide hidden"></div>
+    </div>
+    <div class="ai-section">
+      <h2 data-i18n="ai.examples">Das kannst du deiner KI schreiben</h2>
+      <p data-i18n="ai.examplesHint">Anklicken kopiert den Text – dann in dein KI-Programm einfügen.</p>
+      <div id="ai-examples" class="ai-examples"></div>
+    </div>
+    <div id="ai-changes" class="ai-section">
+      <h2 data-i18n="ai.changes">Letzte Änderungen</h2>
+      <p id="ai-empty" data-i18n="ai.noChanges">Noch keine Änderungen.</p>
+      <ul id="ai-list" class="ai-list" aria-live="polite"></ul>
     </div>
   </section>
 
@@ -99,43 +165,20 @@
 
   <!-- ===================== Settings ===================== -->
   <section id="view-settings" class="view" role="tabpanel">
-    <label class="field"><span data-i18n="settings.proxyUrl">Proxy-URL</span>
-      <input id="s-url" type="url" placeholder="https://worksheets.example.org" autocomplete="off"></label>
-    <div id="s-nc" class="hidden">
-      <small class="hint" data-i18n="settings.ncHint"></small>
+    <div id="s-nc" class="box hidden">
       <div class="row">
         <span id="s-nc-user" class="grow"></span>
-        <button id="s-nc-login" class="secondary" data-i18n="settings.ncLogin">Mit Nextcloud anmelden</button>
+        <button id="s-nc-login" class="primary" data-i18n="signin.login">Mit Nextcloud anmelden</button>
         <button id="s-nc-logout" class="secondary hidden" data-i18n="settings.ncLogout">Abmelden</button>
       </div>
-      <div id="s-nc-status" class="message hidden"></div>
     </div>
     <small class="hint hidden" id="s-companion" data-i18n="settings.companion"></small>
-    <label class="field" id="s-token-field"><span data-i18n="settings.token">Zugangs-Token</span>
-      <input id="s-token" type="password" autocomplete="off"></label>
-    <small class="hint" id="s-origin-hint"><span data-i18n="settings.originHint">Im Proxy unter CORS_ORIGINS eintragen:</span> <code id="s-origin"></code></small>
-    <label class="check"><input id="s-auto" type="checkbox"> <span data-i18n="settings.autoInsert">automatisch einfügen</span></label>
+    <label class="check" id="s-auto-field"><input id="s-auto" type="checkbox"> <span data-i18n="settings.autoInsert">automatisch einfügen</span></label>
     <div class="mcp-box">
-      <label class="check"><input id="s-mcp" type="checkbox"> <span data-i18n="settings.mcp">MCP-Zugriff erlauben</span></label>
+      <label class="check"><input id="s-mcp" type="checkbox"> <span data-i18n="settings.mcp">KI-Zugriff erlauben</span></label>
       <small class="hint" data-i18n="settings.mcpHint"></small>
-      <small class="hint"><span data-i18n="settings.mcpUrl">MCP-Adresse:</span> <code id="s-mcp-url"></code></small>
       <div id="s-mcp-status" class="hint"></div>
     </div>
-    <div class="row">
-      <label class="field small"><span data-i18n="settings.width">Standardbreite (cm)</span>
-        <input id="s-width" type="number" min="3" max="19" step="0.5"></label>
-      <label class="field small"><span data-i18n="settings.dpi">Auflösung (dpi)</span>
-        <input id="s-dpi" type="number" min="96" max="600" step="1"></label>
-    </div>
-    <label class="field"><span data-i18n="settings.method">Einfügemethode</span>
-      <select id="s-method">
-        <option value="auto" data-i18n="settings.method.auto">Automatisch</option>
-        <option value="api" data-i18n="settings.method.api">Builder-API</option>
-        <option value="imageData" data-i18n="settings.method.imageData">PutImageDataToSelection</option>
-        <option value="html" data-i18n="settings.method.html">PasteHtml</option>
-      </select>
-      <small class="hint" data-i18n="settings.methodHint"></small>
-    </label>
     <fieldset class="style-box">
       <legend data-i18n="settings.style">Hausstil für neue Arbeitsblätter</legend>
       <label class="field"><span data-i18n="settings.theme">Design</span>
@@ -163,29 +206,55 @@
         <option value="en">English</option>
         <option value="auto">Auto (Editor)</option>
       </select></label>
+    <details id="s-advanced">
+      <summary data-i18n="settings.advanced">Erweitert</summary>
+      <label class="field"><span data-i18n="settings.proxyUrl">Serveradresse</span>
+        <input id="s-url" type="text" inputmode="url" placeholder="https://worksheets.example.org" autocomplete="off" spellcheck="false"></label>
+      <label class="field" id="s-token-field"><span data-i18n="settings.token">Zugangs-Token</span>
+        <input id="s-token" type="password" autocomplete="off"></label>
+      <small class="hint" id="s-origin-hint"><span data-i18n="settings.originHint"></span> <code id="s-origin"></code></small>
+      <small class="hint"><span data-i18n="settings.mcpUrl">Adresse für KI-Programme (MCP):</span> <code id="s-mcp-url"></code></small>
+      <div class="row">
+        <button id="s-test" class="secondary" data-i18n="settings.test">Verbindung testen</button>
+      </div>
+      <div class="row">
+        <label class="field small"><span data-i18n="settings.width">Standardbreite (cm)</span>
+          <input id="s-width" type="number" min="3" max="19" step="0.5"></label>
+        <label class="field small"><span data-i18n="settings.dpi">Auflösung (dpi)</span>
+          <input id="s-dpi" type="number" min="96" max="600" step="1"></label>
+      </div>
+      <label class="field"><span data-i18n="settings.method">Einfügemethode</span>
+        <select id="s-method">
+          <option value="auto" data-i18n="settings.method.auto">Automatisch</option>
+          <option value="api" data-i18n="settings.method.api">Builder-API</option>
+          <option value="imageData" data-i18n="settings.method.imageData">PutImageDataToSelection</option>
+          <option value="html" data-i18n="settings.method.html">PasteHtml</option>
+        </select>
+        <small class="hint" data-i18n="settings.methodHint"></small>
+      </label>
+    </details>
     <div class="row">
       <button id="s-save" class="primary" data-i18n="settings.save">Speichern</button>
-      <button id="s-test" class="secondary" data-i18n="settings.test">Verbindung testen</button>
     </div>
     <div id="s-status" class="message hidden"></div>
-    <p class="about">Arbeitsblatt-Assistent 0.9.0 · MIT · abcjs (MIT) · qrcode-generator (MIT) · dagre (MIT) · three.js (MIT) · ONLYOFFICE plugin SDK (AGPL-3.0)</p>
+    <p class="about">Arbeitsblatt-Assistent 0.11.0 · MIT · abcjs (MIT) · qrcode-generator (MIT) · dagre (MIT) · ONLYOFFICE plugin SDK (AGPL-3.0)</p>
   </section>
 
   <!-- QR codes: qrcode-generator (MIT) -->
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/dagre.min.js"></script>
-  <script src="vendor/three.min.js"></script>
   <script src="js/abc-tools.js"></script>
   <script src="js/worksheet-themes.js"></script>
   <script src="js/worksheet-generators.js"></script>
   <script src="js/worksheet-svg.js"></script>
   <script src="js/worksheet-diagrams.js"></script>
   <script src="js/worksheet-3d.js"></script>
+  <script src="js/worksheet-3d-fill.js"></script>
   <script src="js/german-syllables.js"></script>
   <script src="js/worksheet-check.js"></script>
   <script src="js/worksheet-layout.js"></script>
   <script src="js/i18n.js"></script>
-  <script src="local-config.js"></script>
+  <script src="js/load-config.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/scene3d.js"></script>
@@ -193,6 +262,8 @@
   <script src="js/blocks.js"></script>
   <script src="js/agent.js"></script>
   <script src="js/bridge.js"></script>
+  <script src="js/sign-in.js"></script>
+  <script src="js/ai-view.js"></script>
   <script src="js/update-check.js"></script>
   <script src="js/app.js"></script>
 </body>

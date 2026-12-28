@@ -28,7 +28,7 @@ async function install() {
           Lade die neue Version von der Download-Seite und installiere sie wie beim ersten Mal.
         </p>
         <p v-else class="text-sm text-muted">
-          Das Update dauert etwa eine Minute. Ein gerade laufender KI-Chat im Editor wird dabei kurz unterbrochen.
+          Das Update dauert etwa eine Minute. Die Verbindung deiner KI zum Dokument wird dabei kurz unterbrochen.
         </p>
         <UProgress v-if="update.state === 'downloading'" :model-value="percent" class="mt-3" size="sm" />
       </div>

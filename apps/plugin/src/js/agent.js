@@ -169,7 +169,8 @@
     // new array, so late results of an aborted run cannot corrupt the new chat.
     var msgs = this.messages;
     this._closeOpenCalls('aborted by user', msgs);
-    msgs.push({ role: 'user', content: text });
+    var question = { role: 'user', content: text };
+    msgs.push(question);
     var rounds = 0;
     function current() { return self.messages === msgs && !signal.aborted; }
 
@@ -209,6 +210,8 @@
     }, function (err) {
       self.busy = false;
       self._closeOpenCalls(err && err.kind === 'aborted' ? 'aborted by user' : 'client error', msgs);
+      // Refused before anything happened: it can be sent again after signing in.
+      if (err && err.kind === 'auth' && msgs[msgs.length - 1] === question) { msgs.pop(); err.unsent = true; }
       throw err;
     });
   };

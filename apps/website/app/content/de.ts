@@ -175,7 +175,7 @@ const de: SiteContent = {
     items: [
       { title: 'Dieselben Werkzeuge', description: 'Alle Bausteine, Bilder, Diagramme, Seitenlayout, Prüfung, Bearbeiten und Notenzeilen – geprüft, bevor etwas ins Dokument kommt.' },
       { title: 'Nur deine Dokumente', description: 'Mit der Nextcloud-Anmeldung erreicht jeder Assistent nur die Dokumente seiner Nutzerin oder seines Nutzers.' },
-      { title: 'Du behältst die Kontrolle', description: 'Erst „MCP-Zugriff erlauben“ im Plugin verbindet das Dokument. Den Zugriff widerrufst du in Nextcloud.' }
+      { title: 'Du behältst die Kontrolle', description: 'Dein Assistent erreicht ein Dokument nur, solange das Plugin darin geöffnet ist. Den KI-Zugriff schaltest du dort jederzeit aus, die Anmeldung widerrufst du in Nextcloud.' }
     ],
     clientsTitle: 'Getestet',
     clientsText: 'Mit dem MCP-TypeScript-SDK (Protokoll 2026-07-28) und 2025er-Anfragen, über HTTP und stdio. Gehostete Assistenten wie claude.ai, ChatGPT und Le Chat wurden noch nicht gegen eine öffentliche Installation getestet.'
@@ -185,11 +185,11 @@ const de: SiteContent = {
     title: 'Die App Arbeitsblatt-Assistent für deinen Computer',
     description:
       'Die Desktop-Apps von Euro-Office und Nextcloud Office haben keinen Plugin-Manager und keinen Server. Die App Arbeitsblatt-Assistent erledigt beides: installieren wie jede andere App, einmal starten – danach arbeitet sie unsichtbar im Hintergrund. Kein Terminal, kein Browser.',
-    imageAlt: 'Fenster der App Arbeitsblatt-Assistent, Seite „Übersicht“: alle drei Schritte erledigt – Plugin in der Desktop-App, KI-Chat im Plugin, Claude verbunden',
+    imageAlt: 'Fenster der App Arbeitsblatt-Assistent, Seite „Übersicht“: beide Schritte erledigt – Plugin in der Desktop-App, KI verbunden',
     items: [
       { title: 'Plugin automatisch', description: 'Installiert das Plugin in Euro-Office und Nextcloud Office, verbindet es und hält es aktuell – keine Einstellungen im Editor.' },
-      { title: 'Deine KI, deine Bilder', description: 'Mistral, OpenAI, Anthropic, Ollama oder jede OpenAI-kompatible API – der Schlüssel bleibt auf deinem Computer. Dazu ein eigener Bilderordner.' },
-      { title: 'Claude mit einem Klick', description: 'Verbindet Claude Desktop oder Claude Code. Neue Versionen installiert die App mit einem Klick; auf Wunsch startet sie mit dem Computer. Unter macOS von Apple beglaubigt.' }
+      { title: 'Deine KI mit einem Klick', description: 'Verbindet Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code und LM Studio – ohne API-Schlüssel. Jedes andere KI-Programm mit MCP nutzt die angezeigte Adresse.' },
+      { title: 'Bilder und Updates', description: 'Ein eigener Bilderordner für deine Fotos und Grafiken. Neue Versionen installiert die App mit einem Klick; auf Wunsch startet sie mit dem Computer. Unter macOS von Apple beglaubigt.' }
     ]
   },
   ways: {
@@ -208,7 +208,7 @@ const de: SiteContent = {
         title: 'Auf dem Computer',
         badge: 'Windows · macOS · Linux',
         description: 'Die Desktop-App von Euro-Office bzw. Nextcloud Office mit der App Arbeitsblatt-Assistent – installieren wie jede andere App, ohne eigenen Server.',
-        bullets: ['Installiert und aktualisiert das Plugin selbst', 'Eigener API-Schlüssel oder lokales Modell', 'Claude Desktop mit einem Klick verbinden'],
+        bullets: ['Installiert und aktualisiert das Plugin selbst', 'Claude, ChatGPT, Antigravity und andere mit einem Klick verbinden', 'Ohne API-Schlüssel'],
         link: 'App herunterladen'
       },
       {
@@ -262,7 +262,7 @@ const de: SiteContent = {
   parts: {
     headline: 'Was läuft wo',
     title: 'Ein Plugin, ein kleiner Server – und die KI deiner Wahl',
-    description: 'Das Plugin braucht keinen eigenen Server. Für KI-Chat, Bilder und MCP kommt ein kleiner Dienst dazu – auf dem Server oder in der App Arbeitsblatt-Assistent auf deinem Computer.',
+    description: 'Das Plugin braucht keinen eigenen Server. Für KI-Chat, Bilder und MCP kommt ein kleiner Dienst dazu – auf dem Server oder in der App Arbeitsblatt-Assistent auf deinem Computer (dort mit deinem eigenen KI-Programm statt des Chats).',
     items: [
       {
         title: 'Plugin',
@@ -291,18 +291,18 @@ const de: SiteContent = {
     tabs: { nextcloud: 'Nextcloud AIO', desktop: 'Desktop-App', docker: 'Eigener Server', mcp: 'KI-Assistent (MCP)' },
     nextcloud: [
       {
-        title: 'Plugin installieren',
-        description: 'Auf dem AIO-Server ausführen. Das Skript kopiert das Plugin in den Euro-Office-Container; mit `--watch` spielt es das Plugin nach jedem AIO-Update automatisch wieder ein.',
-        codeLabel: 'Shell (AIO-Server)'
-      },
-      {
         title: 'Server starten',
         description: 'Er hält den KI-Schlüssel, sucht Bilder und bietet den MCP-Endpunkt. Per HTTPS erreichbar machen, z. B. als `https://arbeitsblatt.deine-schule.de`. Mit `AUTH_MODE=nextcloud` meldet sich jede Lehrkraft mit ihrem Nextcloud-Konto an.',
         codeLabel: 'Shell'
       },
       {
+        title: 'Plugin installieren',
+        description: 'Auf dem AIO-Server ausführen. Das Skript kopiert das Plugin in den Euro-Office-Container; mit `--watch` spielt es das Plugin nach jedem AIO-Update automatisch wieder ein. Mit `--server` trägst du die Adresse aus Schritt 1 ein, dann muss sie keine Lehrkraft kennen.',
+        codeLabel: 'Shell (AIO-Server)'
+      },
+      {
         title: 'Im Editor anmelden',
-        description: 'Dokument öffnen → **Plugins** → **Arbeitsblatt-Assistent** → **Einstellungen**: Server-Adresse eintragen und **Mit Nextcloud anmelden**. Fertig. Eigene Bilder legst du im Ordner `Arbeitsblatt-Bilder` deiner Nextcloud ab.'
+        description: 'Dokument öffnen → **Plugins** → **Arbeitsblatt-Assistent** → **Mit Nextcloud anmelden**, im Fenster den Zugriff erlauben. Fertig. Im Tab **Eigene KI** steht Schritt für Schritt, wie du Claude, ChatGPT oder Le Chat verbindest. Eigene Bilder legst du im Ordner `Arbeitsblatt-Bilder` deiner Nextcloud ab.'
       }
     ],
     desktop: [
@@ -313,7 +313,7 @@ const de: SiteContent = {
       },
       {
         title: 'KI wählen',
-        description: 'In der App auf der Seite **KI-Chat** Anbieter und API-Schlüssel eintragen – oder ein lokales Modell über Ollama, oder nur MCP. Auf der Seite **Bilder** wählst du einen eigenen Bilderordner. Dann in Euro-Office ein Dokument öffnen: **Plugins → Arbeitsblatt-Assistent**. Das Fenster darfst du schließen – die App läuft im Infobereich (macOS: in der Menüleiste) weiter.'
+        description: 'In der App auf der Seite **KI verbinden** bei deinem KI-Programm auf **Verbinden** klicken – ein API-Schlüssel ist nicht nötig. Auf der Seite **Bilder** wählst du einen eigenen Bilderordner. Dann in Euro-Office ein Dokument öffnen: **Plugins → Arbeitsblatt-Assistent**. Das Fenster darfst du schließen – die App läuft im Infobereich (macOS: in der Menüleiste) weiter.'
       }
     ],
     docker: [
@@ -323,16 +323,16 @@ const de: SiteContent = {
         description: '`deploy/` startet Euro-Office mit dem Plugin als Volume und den Server dazu. Nextcloud nutzt den Document Server dann als externen Server.',
         codeLabel: 'Shell'
       },
-      { title: 'Im Editor einrichten', description: 'Im Plugin unter **Einstellungen** die Server-Adresse und das Token eintragen (oder mit Nextcloud anmelden) und „Verbindung testen“.' }
+      { title: 'Im Editor einrichten', description: 'Dokument öffnen → **Plugins** → **Arbeitsblatt-Assistent** → **Mit Nextcloud anmelden**. Ohne Nextcloud fragt das Plugin einmal nach dem Zugangscode (`PROXY_TOKEN`).' }
     ],
     mcp: [
       {
         title: 'Dokument verbinden',
-        description: 'Im geöffneten Dokument **Plugins → Arbeitsblatt-Assistent → Einstellungen → MCP-Zugriff erlauben** einschalten (mit der App Arbeitsblatt-Assistent schon an). Das Panel zeigt die MCP-Adresse.'
+        description: 'Im geöffneten Dokument **Plugins → Arbeitsblatt-Assistent** öffnen. Nach der Anmeldung ist der KI-Zugriff an; der Tab **Eigene KI** (ohne KI-Chat: **KI**) zeigt die Adresse und eine Anleitung.'
       },
       {
         title: 'KI-Assistent verbinden',
-        description: 'Die MCP-Adresse eintragen: bei Claude, ChatGPT oder Le Chat als eigenen Connector (Anmeldung über Nextcloud), in Claude Code per Befehl. Mit der App Arbeitsblatt-Assistent verbindest du Claude Desktop und Claude Code mit einem Klick (Seite **Claude & MCP**).',
+        description: 'Die MCP-Adresse eintragen: bei Claude, ChatGPT oder Le Chat als eigenen Connector (Anmeldung über Nextcloud), in Claude Code per Befehl. Die App Arbeitsblatt-Assistent verbindet Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code und LM Studio mit einem Klick (Seite **KI verbinden**).',
         codeLabel: 'Claude Code'
       },
       { title: 'Loslegen', description: '„Erstelle im geöffneten Dokument ein Arbeitsblatt zu Brüchen für Klasse 6“ – die Änderungen erscheinen sofort im Editor.' }
@@ -346,7 +346,7 @@ const de: SiteContent = {
       {
         label: 'Braucht das Plugin einen eigenen Server?',
         content:
-          'Das Plugin selbst nicht – es besteht nur aus Dateien, die Euro-Office ausliefert. KI-Chat, Bildersuche und MCP brauchen den kleinen Server; auf dem eigenen Computer übernimmt die App Arbeitsblatt-Assistent diese Rolle. Der Noten-Tab funktioniert ganz ohne Server.'
+          'Das Plugin selbst nicht – es besteht nur aus Dateien, die Euro-Office ausliefert. KI-Chat, Bildersuche und MCP brauchen den kleinen Server; auf dem eigenen Computer übernimmt die App Arbeitsblatt-Assistent diese Rolle – mit deinem eigenen KI-Programm statt des Chats. Der Noten-Tab funktioniert ganz ohne Server.'
       },
       {
         label: 'Welche KI wird verwendet?',
@@ -406,7 +406,7 @@ const de: SiteContent = {
       {
         label: 'Ist das Open Source?',
         content:
-          'Ja, unter MIT-Lizenz. Mitgeliefert werden abcjs, dagre, qrcode-generator und three.js (alle MIT) und die ONLYOFFICE-Plugin-Dateien (AGPL-3.0); die App Arbeitsblatt-Assistent enthält Node.js und npm-Pakete – alle mit ihren Lizenztexten.'
+          'Ja, unter MIT-Lizenz. Mitgeliefert werden abcjs, dagre und qrcode-generator (alle MIT) und die ONLYOFFICE-Plugin-Dateien (AGPL-3.0); die App Arbeitsblatt-Assistent enthält Node.js und npm-Pakete – alle mit ihren Lizenztexten.'
       }
     ]
   },
@@ -418,7 +418,7 @@ const de: SiteContent = {
   },
   footer: {
     license: 'Arbeitsblatt-Assistent · MIT-Lizenz',
-    uses: 'nutzt abcjs, dagre, qrcode-generator und three.js (MIT) und das ONLYOFFICE-Plugin-SDK (AGPL-3.0) · Piktogramme: Sergio Palao, ARASAAC (CC BY-NC-SA)',
+    uses: 'nutzt abcjs, dagre und qrcode-generator (MIT) und das ONLYOFFICE-Plugin-SDK (AGPL-3.0) · Piktogramme: Sergio Palao, ARASAAC (CC BY-NC-SA)',
     copy: 'Kopieren',
     copied: 'Kopiert',
     zoom: 'Bild in voller Größe öffnen'

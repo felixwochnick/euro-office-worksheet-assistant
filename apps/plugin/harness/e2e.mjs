@@ -40,14 +40,19 @@ let d0;
 const doc = () => page.evaluate(() => window.HarnessMock.state.elements.map((e) => ({ text: e.text, alts: e.drawings.map((d) => d.descr) })));
 
 try {
-  await page.goto(BASE);
   if (process.env.PROXY_URL) {
-    // Point the plugin at another proxy (e.g. a mock instance next to a real one).
-    await page.locator('#h-url').fill(process.env.PROXY_URL);
-    await page.locator('#h-apply').click();
+    // Point the plugin at another proxy (e.g. a mock instance next to a real one) before it asks the default one.
+    await page.addInitScript((proxyUrl) => {
+      const key = 'music-notation-plugin.settings.v1';
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ proxyUrl, token: 'dev-token-change-me-0123' }));
+    }, process.env.PROXY_URL);
   }
+  await page.goto(BASE);
   const frame = page.frameLocator('#panel');
   await frame.locator('#chat-text').waitFor();
+  // The server has a model: the chat is the first tab, the tab "KI" (e2e-ai.mjs) is not shown.
+  assert.equal(await frame.locator('.tab:visible').first().textContent(), 'KI-Chat');
+  assert.equal(await frame.locator('.tab[data-tab=ai]').isVisible(), false);
 
   // 0) "Neuer Chat" while a preview is waiting must not block the chat (regression)
   await frame.locator('#chat-text').fill('Füge eine Notenzeile mit c – d – e ein');
@@ -234,7 +239,7 @@ try {
   assert.equal(uml[0].wMm, uml[1].wMm, 'same layout');
   console.log('ok - class diagram to fill in and its solution');
 
-  // 1i) 3D scene of geometric bodies: colouring picture and coloured solution (three.js/WebGL in the panel)
+  // 1i) 3D scene of geometric bodies: colouring picture and coloured solution (filled in the panel)
   const cardsBefore3d = await frame.locator('.card').count();
   await frame.locator('#chat-text').fill('Füge eine Körper-Stadt zum Ausmalen mit farbiger Lösung ein');
   await frame.locator('#chat-send').click();

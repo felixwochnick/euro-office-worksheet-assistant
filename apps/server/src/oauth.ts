@@ -154,7 +154,7 @@ const TEXT = {
     named: (name: string) => `Sie nennt sich „${name}“.`,
     unverified: 'Der Name wird von der Anwendung selbst angegeben und ist nicht geprüft. Erlaube den Zugriff nur, wenn du die Anmeldung gerade selbst in deinem KI-Assistenten gestartet hast.',
     detail:
-      'Die Anwendung kann Dokumente lesen und ändern, solange du sie mit dem Arbeitsblatt-Assistenten geöffnet und „MCP-Zugriff erlauben“ eingeschaltet hast.',
+      'Die Anwendung kann Dokumente lesen und ändern, solange du sie mit dem Arbeitsblatt-Assistenten geöffnet und „KI-Zugriff“ eingeschaltet hast.',
     redirect: 'Weiterleitung nach der Anmeldung an:',
     allow: 'Erlauben',
     deny: 'Ablehnen',
@@ -170,7 +170,7 @@ const TEXT = {
     named: (name: string) => `It calls itself "${name}".`,
     unverified: 'The name is given by the application itself and is not verified. Only allow the access if you just started the sign-in in your AI assistant yourself.',
     detail:
-      'The application can read and change documents while they are open with the worksheet assistant and "MCP access" is switched on.',
+      'The application can read and change documents while they are open with the worksheet assistant and "AI access" is switched on.',
     redirect: 'After signing in you will be sent to:',
     allow: 'Allow',
     deny: 'Deny',

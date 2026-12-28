@@ -114,10 +114,6 @@ export interface ServerDeps {
   auth?: AuthService;
   /** Extra routes (the companion app's settings page). */
   extend?: (app: FastifyInstance) => void | Promise<void>;
-  /** Shown to users when the chat is switched off (e.g. the companion's settings page). */
-  settingsUrl?: string;
-  /** The chat is set up in the desktop app's window (no page to link to). */
-  settingsInApp?: boolean;
   /** Where the log goes (default stdout; the companion's app mode keeps stdout for its handshake with the app). */
   logStream?: { write(msg: string): void };
   /** Picture search (tests); default: built from the configuration. null = pictures off. */
@@ -212,6 +208,11 @@ export async function buildServer(cfg: Config, deps: ServerDeps = {}): Promise<F
   await app.register(rateLimit, {
     max: cfg.rateLimitMax,
     timeWindow: cfg.rateLimitWindow,
+    // Per person where people sign in: a whole school often shares one IP.
+    keyGenerator: (req) => {
+      const user = auth.pluginUser(pluginToken(req));
+      return user === undefined ? req.ip : `user:${user}`;
+    },
     // Health checks are not rate limited; MCP requests are counted per user below.
     allowList: (req) => req.url === '/healthz',
   });
@@ -241,13 +242,14 @@ export async function buildServer(cfg: Config, deps: ServerDeps = {}): Promise<F
 
   app.get('/healthz', async () => ({ ok: true }));
 
-  app.get('/v1/meta', async () => ({
+  // What every open panel asks before anybody is signed in, so it is counted per IP.
+  const openPanels = { config: { rateLimit: { max: cfg.rateLimitMax * 20, timeWindow: cfg.rateLimitWindow, keyGenerator: (req: FastifyRequest) => req.ip } } };
+
+  app.get('/v1/meta', openPanels, async () => ({
     ok: true,
     version: VERSION,
     auth_mode: cfg.authMode,
     chat: provider.name !== 'none',
-    settings_url: deps.settingsUrl ?? null,
-    settings_in_app: !!deps.settingsInApp,
     mcp: cfg.mcpEnabled
       ? {
           url: cfg.publicUrl ? `${cfg.publicUrl}/mcp` : null,
@@ -329,7 +331,7 @@ export async function buildServer(cfg: Config, deps: ServerDeps = {}): Promise<F
       reply.log.warn({ err: (err as Error).message }, 'nextcloud sign-in failed');
       return reply.code(502).send({ error: 'nextcloud', message: (err as Error).message });
     };
-    app.post('/v1/auth/login', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    app.post('/v1/auth/login', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
       try {
         const r = await auth.loginStart(req.ip);
         return { flow_id: r.flowId, login_url: r.loginUrl };
@@ -340,8 +342,17 @@ export async function buildServer(cfg: Config, deps: ServerDeps = {}): Promise<F
     app.post(
       '/v1/auth/login/poll',
       {
-        // Keyed by flow id: several users behind one IP (school network) poll at the same time.
-        config: { rateLimit: { max: 40, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => 'poll:' + String((req.body as { flow_id?: string } | undefined)?.flow_id ?? req.ip) } },
+        // Counted per sign-in: many people behind one IP (school network) wait for their confirmation at the same time.
+        // Unknown ids count per IP. preHandler: the body with the id is only read then.
+        config: {
+          rateLimit: {
+            max: 40, timeWindow: '1 minute', hook: 'preHandler',
+            keyGenerator: (req: FastifyRequest) => {
+              const id = (req.body as { flow_id: string }).flow_id;
+              return 'poll:' + (auth.hasFlow(id) ? id : req.ip);
+            },
+          },
+        },
         schema: { body: { type: 'object', required: ['flow_id'], properties: { flow_id: { type: 'string', maxLength: 100 } } } },
       },
       async (req, reply) => {
@@ -361,7 +372,7 @@ export async function buildServer(cfg: Config, deps: ServerDeps = {}): Promise<F
   }
 
   // --- plugin bridge (WebSocket) ---
-  app.get('/v1/bridge', { websocket: true }, (socket, req) => {
+  app.get('/v1/bridge', { websocket: true, ...openPanels }, (socket, req) => {
     if (!cfg.mcpEnabled) {
       socket.close(4404, 'MCP is disabled on this server');
       return;

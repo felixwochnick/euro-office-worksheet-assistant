@@ -1,6 +1,6 @@
 /**
  * The companion app: runs the server in AUTH_MODE=local on 127.0.0.1, keeps the plugin installed in the
- * desktop apps and serves a small settings page (http://127.0.0.1:8787/) for the AI provider, MCP and autostart.
+ * desktop apps and serves a small settings page (http://127.0.0.1:8787/) for the AI assistants and autostart.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -10,16 +10,14 @@ import { countLocalPictures } from '../images.js';
 import { buildServer } from '../server.js';
 import { VERSION } from '../version.js';
 import { autostartEnabled, setAutostart, stdioCommand } from './autostart.js';
-import { claudeAction, ClaudeError, claudeStatus, type ClaudeContext, type Probe, type Runner } from './claude.js';
+import { clientAction, ClientError, clientsStatus, isClientId, type ClientsContext, type Probe, type Runner } from './clients.js';
 import { installedInfo, installPlugin, loadPluginFiles, pluginDir, pluginVersion, type PluginFiles } from './install.js';
 import { configDir as defaultConfigDir, desktopApps, detectedApps, type DesktopApp, type Env, currentEnv } from './paths.js';
 import {
   loadSettings,
   localUrl,
-  PROVIDERS,
   saveSettings,
   serverConfig,
-  type CompanionProvider,
   type CompanionSettings,
 } from './settings-store.js';
 import { settingsPage } from './ui.js';
@@ -41,8 +39,8 @@ export interface CompanionOptions {
   /** Running inside the desktop app (`--app`): reported in state(); the page at / does not carry the API secret. */
   app?: boolean;
   /**
-   * The app runs from a temporary place (macOS: the mounted .dmg or App Translocation): autostart and Claude entries
-   * would point to a path that is gone after ejecting or a restart, so they are refused.
+   * The app runs from a temporary place (macOS: the mounted .dmg or App Translocation): autostart and the
+   * assistants' entries would point to a path that is gone after ejecting or a restart, so they are refused.
    */
   temporary?: boolean;
   /** Called whenever the server listens: after start() and after every restart with new settings. */
@@ -51,8 +49,8 @@ export interface CompanionOptions {
   onRestartError?: (err: Error) => void;
   /** Where the server log goes (default stdout). */
   logStream?: { write(msg: string): void };
-  /** Claude Desktop / Claude Code integration: tests replace the file lookups and the `claude` command. */
-  claude?: { probe?: Probe; run?: Runner };
+  /** Connecting AI assistants: tests replace the file lookups and the `claude` command. */
+  clients?: { probe?: Probe; run?: Runner };
 }
 
 const TEMPORARY = 'Die App läuft noch aus dem Download (Disk-Image). Ziehe sie zuerst in den Ordner „Programme“ und starte sie von dort.';
@@ -73,14 +71,12 @@ export class Companion {
   readonly env: Env;
   settings: CompanionSettings;
   readonly firstRun: boolean;
-  /** Problem with the AI settings (the server then runs without chat). */
-  chatError = '';
   private app: FastifyInstance | null = null;
   private files: PluginFiles | null = null;
   private readonly secret: string;
   private restarting: Promise<void> | null = null;
-  /** Claude actions run one after another (they rewrite the same files). */
-  private claudeQueue: Promise<unknown> = Promise.resolve();
+  /** Changes to the assistants' settings run one after another (they rewrite the same files). */
+  private clientsQueue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly opts: CompanionOptions = {}) {
     this.secret = opts.secret && opts.secret.length >= 16 ? opts.secret : crypto.randomBytes(24).toString('base64url');
@@ -145,18 +141,7 @@ export class Companion {
   }
 
   async start(): Promise<void> {
-    let cfg;
-    try {
-      cfg = serverConfig(this.settings, this.opts.logLevel);
-      this.chatError = '';
-    } catch (err) {
-      // e.g. a provider without API key: run without chat, show the problem on the settings page.
-      this.chatError = (err as Error).message;
-      cfg = serverConfig({ ...this.settings, provider: 'none' }, this.opts.logLevel);
-    }
-    this.app = await buildServer(cfg, {
-      settingsUrl: `${this.url}/`,
-      settingsInApp: !!this.opts.app,
+    this.app = await buildServer(serverConfig(this.settings, this.opts.logLevel), {
       extend: (app) => this.routes(app),
       logStream: this.opts.logStream,
     });
@@ -204,16 +189,10 @@ export class Companion {
         }
       })(),
       settings: {
-        provider: s.provider,
-        model: s.model,
-        base_url: s.baseUrl,
-        has_key: !!s.apiKey,
         extra_origins: s.extraOrigins,
         online_pictures: s.onlinePictures,
         image_folder: s.imageFolder,
       },
-      providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, label: p.label, model: p.model, needs_key: p.needsKey, base_url: p.baseUrl })),
-      chat_error: this.chatError,
       autostart: autostartEnabled(this.configDir, this.env),
       stdio_command: stdioCommand(this.env),
       platform: this.env.platform,
@@ -221,8 +200,8 @@ export class Companion {
     };
   }
 
-  claudeContext(): ClaudeContext {
-    return { stdio: stdioCommand(this.env), mcpUrl: `${this.url}/mcp`, env: this.env, ...this.opts.claude };
+  clientsContext(): ClientsContext {
+    return { stdio: stdioCommand(this.env), mcpUrl: `${this.url}/mcp`, env: this.env, ...this.opts.clients };
   }
 
   /** Pictures for worksheets: whether the folder can be read and how many pictures the assistant finds in it. */
@@ -270,30 +249,6 @@ export class Companion {
     return null;
   }
 
-  /** Validate and store new AI settings; returns an error message or null. */
-  updateSettings(body: Record<string, unknown>): string | null {
-    const provider = String(body.provider ?? this.settings.provider) as CompanionProvider;
-    if (!(provider in PROVIDERS)) return 'Unbekannter Anbieter.';
-    const next: CompanionSettings = {
-      ...this.settings,
-      provider,
-      model: String(body.model ?? '').trim().slice(0, 200),
-      baseUrl: String(body.base_url ?? '').trim().slice(0, 500),
-      apiKey: typeof body.api_key === 'string' && body.api_key.trim() ? body.api_key.trim() : body.clear_key ? '' : this.settings.apiKey,
-      extraOrigins: Array.isArray(body.extra_origins)
-        ? (body.extra_origins as unknown[]).map((o) => String(o).trim().replace(/\/+$/, '')).filter((o) => /^https?:\/\/[^\s/]+$/.test(o)).slice(0, 10)
-        : this.settings.extraOrigins,
-    };
-    try {
-      serverConfig(next);
-    } catch (err) {
-      return (err as Error).message;
-    }
-    this.settings = next;
-    saveSettings(this.configDir, next);
-    return null;
-  }
-
   private routes(app: FastifyInstance): void {
     const guard = async (req: FastifyRequest, reply: FastifyReply) => {
       // Only this page may call the API: secret from the page (other websites cannot read it) + same origin.
@@ -313,20 +268,6 @@ export class Companion {
         .send(this.opts.app ? appPage() : settingsPage(this.secret)),
     );
     app.get('/companion/api/state', { preHandler: guard }, async () => this.state());
-    app.post('/companion/api/settings', { preHandler: guard }, async (req, reply) => {
-      const error = this.updateSettings((req.body ?? {}) as Record<string, unknown>);
-      if (error) return reply.code(400).send({ ok: false, error });
-      // Answer first, then restart the server with the new settings.
-      setTimeout(
-        () =>
-          void this.restart().catch((err: Error) => {
-            if (this.opts.onRestartError) this.opts.onRestartError(err);
-            else process.stderr.write(`Neustart fehlgeschlagen: ${err.message}\n`);
-          }),
-        50,
-      );
-      return { ok: true };
-    });
     app.get('/companion/api/pictures', { preHandler: guard }, async () => this.pictures());
     app.post('/companion/api/pictures', { preHandler: guard }, async (req, reply) => {
       const error = this.updatePictures((req.body ?? {}) as Record<string, unknown>);
@@ -363,19 +304,17 @@ export class Companion {
       setTimeout(() => this.opts.onQuit?.(), 100);
       return { ok: true };
     });
-    app.get('/companion/api/claude', { preHandler: guard }, async () => claudeStatus(this.claudeContext()));
-    app.post('/companion/api/claude', { preHandler: guard }, async (req, reply) => {
+    app.get('/companion/api/clients', { preHandler: guard }, async () => clientsStatus(this.clientsContext()));
+    app.post('/companion/api/clients', { preHandler: guard }, async (req, reply) => {
       const { client, action } = (req.body ?? {}) as { client?: unknown; action?: unknown };
-      if ((client !== 'desktop' && client !== 'code') || (action !== 'add' && action !== 'remove')) {
-        return reply.code(400).send({ ok: false, error: 'Ungültige Anfrage (client: desktop|code, action: add|remove).' });
-      }
+      if (!isClientId(client) || (action !== 'add' && action !== 'remove')) return reply.code(400).send({ ok: false, error: 'Ungültige Anfrage.' });
       if (action === 'add' && this.opts.temporary) return reply.code(400).send({ ok: false, error: TEMPORARY });
-      const run = this.claudeQueue.then(() => claudeAction(this.claudeContext(), client, action));
-      this.claudeQueue = run.catch(() => {});
+      const run = this.clientsQueue.then(() => clientAction(this.clientsContext(), client, action));
+      this.clientsQueue = run.catch(() => {});
       try {
         return { ok: true, status: await run };
       } catch (err) {
-        const known = err instanceof ClaudeError;
+        const known = err instanceof ClientError;
         return reply.code(known ? err.statusCode : 500).send({ ok: false, error: known ? err.message : `Unerwarteter Fehler: ${(err as Error).message}` });
       }
     });

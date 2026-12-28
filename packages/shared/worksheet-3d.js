@@ -19,7 +19,7 @@
  *    transitions are found by bisection, so visible lines meet and faces stay closed regions.
  *
  * render(block, opts) -> { svg, widthMm, heightMm, warnings, render }
- *   render: what the plugin needs for the coloured pass with three.js (same camera as the lines):
+ *   render: what worksheet-3d-fill.js needs for the coloured pass (same camera as the lines):
  *   { style, widthMm, heightMm, viewProj (world -> clip, 4x4 column-major), light (towards the light),
  *     bodies: [{ shape, dims, lying, matrix (local -> world, 4x4 column-major), color, nudge (world shift towards the
  *     viewer for the depth buffer only), faces? (local polygons of polyhedra) }], ground: { corners: [[x,y,z] x4], color } | null }
@@ -1272,7 +1272,7 @@
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + px(W) + '" height="' + px(H) + '" viewBox="0 0 ' + f3(W) + ' ' + f3(H) + '">' +
       '<g font-family="' + escapeXml(font) + '">' + body + '</g></svg>';
 
-    // description for the coloured pass (plugin, three.js)
+    // description for the coloured pass (worksheet-3d-fill.js)
     var fr = {
       ax: 2 * scale / W, bx: 2 * (MARGIN_MM - bx0 * scale) / W - 1,
       ay: 2 * scale / H, by: 1 - 2 * (MARGIN_MM + by1 * scale) / H

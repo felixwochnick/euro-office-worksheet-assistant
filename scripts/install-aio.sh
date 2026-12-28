@@ -21,6 +21,8 @@
 #   --container NAME    Euro-Office container (default: nextcloud-aio-eurooffice)
 #   --plugin-dir PATH   plugin directory in the container
 #                       (default: /var/www/euro-office/documentserver/sdkjs-plugins)
+#   --server URL        address of the worksheet server (e.g. https://worksheets.example.org): teachers then only
+#                       click "Mit Nextcloud anmelden". Kept for later runs; "none" removes it.
 #   --watch             install a systemd service that re-installs after container restarts
 #   --uninstall         remove the plugin from the container and the service
 #   --print-unit        print the systemd unit that --watch would install and exit
@@ -38,6 +40,7 @@ LEGACY_NAME="music-notation"
 LEGACY_SERVICE="eurooffice-music-notation"
 SOURCE=""
 ARCHIVE=""
+SERVER=""
 VERSION="latest"
 MODE="install"
 WATCH=0
@@ -53,14 +56,22 @@ while [[ $# -gt 0 ]]; do
     --container) CONTAINER="$2"; shift 2 ;;
     --plugin-dir) PLUGIN_DIR="$2"; shift 2 ;;
     --store) STORE="$2"; shift 2 ;;
+    --server) SERVER="${2:-}"; [[ -n "$SERVER" ]] || die "--server needs an address (or \"none\")"; shift 2 ;;
     --watch) WATCH=1; shift ;;
     --uninstall) MODE="uninstall"; shift ;;
     --install-only) MODE="install-only"; shift ;;
     --print-unit) MODE="print-unit"; shift ;;
-    -h|--help) grep '^#' "${BASH_SOURCE[0]}" 2>/dev/null | sed -n '2,33p' || echo "see https://github.com/$REPO"; exit 0 ;;
+    -h|--help) grep '^#' "${BASH_SOURCE[0]}" 2>/dev/null | sed -n '2,35p' || echo "see https://github.com/$REPO"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
+
+# The address ends up in a script file: only plain http(s) addresses.
+if [[ -n "$SERVER" && "$SERVER" != "none" ]]; then
+  SERVER="${SERVER%"${SERVER##*[!/]}"}"
+  [[ "$SERVER" =~ ^https?://[A-Za-z0-9._-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]] \
+    || die "--server: not an address like https://worksheets.example.org"
+fi
 
 # systemd unit of the --watch service: re-installs the plugin whenever the container starts.
 unit_text() {
@@ -139,6 +150,25 @@ fetch_release() {
   die "download failed – is there a release? (or use --source/--archive)"
 }
 
+# The worksheet server's address for the plugin (local-config.js). It is remembered in $STORE, so that updating the
+# plugin without --server keeps it.
+write_server() {
+  local file="$STORE/server-url"
+  case "$SERVER" in
+    "") ;;
+    none) rm -f "$file" ;;
+    *) printf '%s\n' "$SERVER" > "$file" ;;
+  esac
+  [[ -s "$file" ]] || return 0
+  local url
+  url="$(head -n 1 "$file")"
+  printf 'window.WORKSHEET_LOCAL = {"proxyUrl":"%s"};\n' "$url" > "$STORE/$NAME/local-config.js"
+  log "worksheet server: $url"
+  if ! curl -fsS --max-time 10 "$url/v1/meta" >/dev/null 2>&1; then
+    log "note: $url does not answer from here – check the address and that the server is running"
+  fi
+}
+
 # Put the plugin into $STORE/$NAME (the copy the watcher re-installs from).
 stage() {
   local tmp
@@ -165,6 +195,7 @@ stage() {
   rm -rf "$STORE/$NAME"
   mkdir -p "$STORE/$NAME"
   cp -R "$tmp/." "$STORE/$NAME/"
+  write_server
   log "plugin stored in $STORE/$NAME ($(grep -o '"version": *"[^"]*"' "$STORE/$NAME/config.json" | head -1))"
 }
 
@@ -208,6 +239,7 @@ case "$MODE" in
       log "plugin removed from $CONTAINER"
     fi
     rm -rf "${STORE:?}/$NAME"
+    rm -f "${STORE:?}/server-url"
     exit 0
     ;;
 esac

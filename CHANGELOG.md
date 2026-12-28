@@ -1,11 +1,50 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 – sign in with one click
 
-- **MCP clients find the 3D scenes:** ChatGPT drew a town of geometric bodies as `svg` and answered that it saw no
+- **Nextcloud: teachers only click *Mit Nextcloud anmelden*.** The panel starts with a card that shows what is missing and
+  nothing else; after the confirmation in Nextcloud's window the chat is ready and the access for AI programs is on (once
+  switched off it stays off). No address, no token, no technical words; the tab *Noten* works without a sign-in.
+- **The administrator sets the server's address once:** `scripts/install-aio.sh --server https://…` (kept for updates) or
+  `scripts/build.sh --server https://…`. A new address reaches everybody at the next start although browsers and the
+  Document Server keep plugin files for a year.
+- **Tab *Eigene KI*** next to the chat (with Nextcloud): step-by-step guides for Claude, ChatGPT, Le Chat and other AI
+  programs.
+- **When something is wrong, the panel says what to do:** expired sign-in (a typed request stays in the input field),
+  server not reachable (tries again by itself, a hint for the administrator), wrong address, wrong or changed access code.
+- **Several documents at the same time share the sign-in:** signing in or out in one of them works for all, and saving
+  settings in one no longer overwrites what was changed in another.
+- **Settings tidied:** account, access and house style first; address, access code, connection test and picture settings
+  under *Erweitert*. An address can be typed without `https://`.
+- **Security:** a sign-in is never sent to another server address that is entered or tested in the settings.
+- **Server: request limits count per signed-in person** instead of per IP, so that a school behind one connection does
+  not run into them; more sign-ins at the same time from one connection.
+- **Tests:** `pnpm e2e:sign-in`, a test for the installer, and the real Nextcloud test covers the new sign-in.
+
+## 0.10.0 – connect the AI assistant you already use
+
+- **Desktop app: page *KI verbinden*** – one click each for Claude Desktop, Claude Code, ChatGPT/Codex, Antigravity (app
+  and `agy`), Cursor, VS Code and LM Studio; any other MCP client with an address or a command to copy. Only the app's
+  own entry is touched (an entry of the same name for another server stays), a `.bak` copy is made, a file that cannot
+  be read is left alone, and all of them except Claude Code start the app by themselves when it is not running.
+- **Desktop app: the chat with an API key is gone.** The assistant connected over MCP does the same without a key. A
+  stored key is deleted from the app's settings. With Nextcloud the chat in the panel stays.
+- **Panel: tab *KI*** instead of an unusable chat wherever the server has no model: can an assistant work on this
+  document, example requests to copy, the latest changes. With the app the panel says when the app is not running and
+  connects within a few seconds once it is. The switch is now called *KI-Zugriff* (was *MCP-Zugriff*).
+- **Coloured 3D scenes work everywhere:** they are computed without WebGL now. The desktop editors on Linux have no
+  WebGL, so they only got the line drawing before. three.js is no longer needed and removed (plugin 540 KB smaller).
+- **Fixed, found in the installed desktop app:**
+  - several writing lines (block `lines`) became a single line after saving and opening the document again;
+  - text after a check box (multiple choice) was set in the font of the check box;
+  - page numbers in the footer were larger and darker than the text around them;
+  - status texts were hard to read in dark editor themes.
+- **AI programs find the 3D scenes:** ChatGPT drew a town of geometric bodies as `svg` and answered that it saw no
   three.js function. The first paragraph of the MCP server instructions – the part clients weigh most – now sends
-  pictures of geometric bodies to `scene_3d` and names three.js; the `insert_blocks` description and the `svg` block
-  point there too.
+  pictures of geometric bodies to `scene_3d`, also when somebody asks for three.js; the `insert_blocks` description and
+  the `svg` block point there too.
+- **Server:** `/v1/meta` no longer has `settings_url` and `settings_in_app`.
+- **Tests:** `pnpm e2e:ai` (panel without a chat) and `pnpm e2e:desktop` (the installed desktop app, every block type).
 
 ## 0.9.0 – 3D scenes of geometric bodies
 

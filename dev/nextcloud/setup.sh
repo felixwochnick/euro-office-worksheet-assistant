@@ -6,6 +6,8 @@
 #   ./setup.sh --recreate   additionally delete and recreate the OAuth2 client
 #                           (new client id/secret; all tokens of the old client die)
 #
+# Another Compose project than nextcloud-dev: NC_PROJECT=<name> ./setup.sh
+#
 # Result: ./oauth-client.env with NEXTCLOUD_OAUTH_CLIENT_ID / _SECRET (git-ignored).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -21,7 +23,8 @@ ENV_FILE="oauth-client.env"
 RECREATE=0
 [[ "${1:-}" == "--recreate" ]] && RECREATE=1
 
-dc() { docker compose -p nextcloud-dev "$@"; }
+NC_PROJECT="${NC_PROJECT:-nextcloud-dev}"
+dc() { docker compose -p "$NC_PROJECT" "$@"; }
 occ() { dc exec -T -u www-data nextcloud php occ "$@"; }
 # Runs PHP code from stdin inside the container (as www-data), extra args -> $argv.
 container_php() { dc exec -T -u www-data nextcloud php -- "$@"; }
@@ -37,7 +40,7 @@ for _ in $(seq 1 120); do
   sleep 2
 done
 curl -fsS "$NC_URL/status.php" | grep -q '"installed":true' \
-  || { echo "Nextcloud did not come up (docker compose -p nextcloud-dev logs nextcloud)" >&2; exit 1; }
+  || { echo "Nextcloud did not come up (docker compose -p $NC_PROJECT logs nextcloud)" >&2; exit 1; }
 echo "Nextcloud is up: $(curl -fsS "$NC_URL/status.php")"
 
 # --- 2. Test user ---------------------------------------------------------------

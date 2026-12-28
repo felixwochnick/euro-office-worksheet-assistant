@@ -28,7 +28,7 @@ const SESSION_IDLE_MS = 90 * 86400_000;
 /** lastUsedAt is only written to disk when it is older than this (avoids a write per request). */
 const SESSION_TOUCH_MS = 60 * 60_000;
 const LOGIN_FLOW_TTL_MS = 20 * 60_000;
-const MAX_FLOWS_PER_IP = 10;
+const MAX_FLOWS_PER_IP = 200; // a whole school behind one address signs in after a training
 /**
  * Failed app-password sign-ins. Every check of an unknown app password is a login attempt at Nextcloud, and
  * Nextcloud's brute-force protection blocks ALL logins from the proxy's IP after 10 failures in 30 minutes.
@@ -164,6 +164,13 @@ export class AuthService {
     return { userId: session.userId, displayName: session.displayName, via: 'session' };
   }
 
+  /** The Nextcloud user a plugin token belongs to, for the request limits (no check at Nextcloud). */
+  pluginUser(token: string | undefined): string | undefined {
+    if (!token || this.cfg.authMode !== 'nextcloud') return undefined;
+    const hash = hashSecret(token);
+    return this.store.state.sessions.find((s) => s.tokenHash === hash)?.userId;
+  }
+
   private revalidate(session: StoredSession): Promise<boolean> {
     const running = this.revalidating.get(session.tokenHash);
     if (running) return running;
@@ -237,6 +244,11 @@ export class AuthService {
     const flowId = randomToken(24);
     this.flows.set(flowId, { pollToken, expires: now + LOGIN_FLOW_TTL_MS, ip });
     return { flowId, loginUrl };
+  }
+
+  /** Is somebody signing in with this id right now? */
+  hasFlow(flowId: string): boolean {
+    return this.flows.has(flowId);
   }
 
   /** null = still waiting for the user. */

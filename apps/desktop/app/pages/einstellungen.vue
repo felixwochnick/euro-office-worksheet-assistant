@@ -51,7 +51,7 @@ function openFolder(path?: string | null) {
         :loading="autostartBusy"
         :disabled="info?.temporary && !state.autostart"
         label="Beim Anmelden am Computer automatisch starten"
-        description="Empfohlen: Dann funktionieren KI-Chat und Claude, ohne dass du das Programm vorher öffnest. Es startet unsichtbar im Hintergrund."
+        description="Empfohlen: Dann erreicht deine KI das Dokument, ohne dass du das Programm vorher öffnest. Es startet unsichtbar im Hintergrund."
         @update:model-value="setAutostart"
       />
       <p v-else class="text-sm text-muted">Verfügbar, sobald der Server läuft.</p>
@@ -97,10 +97,10 @@ function openFolder(path?: string | null) {
     <section class="space-y-3">
       <h2 class="font-semibold text-highlighted">Beenden</h2>
       <p class="text-sm text-muted">
-        Das Fenster zu schließen beendet das Programm nicht. Wenn du es ganz beendest, funktionieren KI-Chat und Claude
+        Das Fenster zu schließen beendet das Programm nicht. Wenn du es ganz beendest, erreicht deine KI das Dokument
         erst wieder, wenn du den Arbeitsblatt-Assistenten erneut startest.
       </p>
-      <UModal v-model:open="quitOpen" title="Arbeitsblatt-Assistent beenden?" description="KI-Chat und Claude funktionieren dann nicht mehr, bis du das Programm wieder startest.">
+      <UModal v-model:open="quitOpen" title="Arbeitsblatt-Assistent beenden?" description="Deine KI kann deine Dokumente dann nicht mehr bearbeiten, bis du das Programm wieder startest.">
         <UButton color="neutral" variant="outline" icon="i-lucide-power">Arbeitsblatt-Assistent beenden</UButton>
         <template #footer>
           <div class="flex w-full justify-end gap-2">

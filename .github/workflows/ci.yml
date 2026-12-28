@@ -31,9 +31,10 @@ jobs:
       - name: Build plugin
         run: bash scripts/build.sh
 
-      - name: Install script (syntax, systemd unit)
+      - name: Install script (syntax, server address, systemd unit)
         run: |
           bash -n scripts/install-aio.sh
+          bash scripts/test/install-aio.test.sh
           scripts/install-aio.sh --print-unit > /tmp/eurooffice-worksheet-assistant.service
           systemd-analyze verify /tmp/eurooffice-worksheet-assistant.service || true
 
@@ -47,6 +48,16 @@ jobs:
           node scripts/serve.mjs 8080 &
           for i in $(seq 1 30); do curl -fs http://localhost:8788/healthz && curl -fs -o /dev/null http://localhost:8080/apps/plugin/harness/ && break; sleep 1; done
           pnpm e2e
+
+      - name: End-to-end test (panel without a chat, starts its own servers)
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: pnpm e2e:ai
+
+      - name: End-to-end test (sign-in with a stand-in for Nextcloud, starts its own servers)
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: pnpm e2e:sign-in
 
       - name: Server Docker image builds
         run: docker build -f apps/server/Dockerfile -t worksheet-assistant-server:ci .
@@ -75,7 +86,9 @@ jobs:
           - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
           - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: macos-15-intel, target: x86_64-apple-darwin }
+          # Node 24.24.0 for Intel Macs has no room for the bundle: the built program does not start
+          # (https://github.com/nodejs/node/issues/68460)
+          - { os: macos-15-intel, target: x86_64-apple-darwin, node: 24.23.0 }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -88,7 +101,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           # Node 24 LTS: its Linux build does not need libatomic (Node >= 25 does)
-          node-version: 24
+          node-version: ${{ matrix.node || '24' }}
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable

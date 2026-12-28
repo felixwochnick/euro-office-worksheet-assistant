@@ -52,19 +52,23 @@ try {
     if (!plugin) await page.waitForTimeout(200);
   }
   assert.ok(plugin, 'plugin iframe found');
-  await plugin.locator('#chat-text').waitFor();
+  await plugin.locator('#sign-in.active').waitFor();
   await plugin.waitForFunction(() => window.Asc && window.Asc.plugin && typeof window.Asc.plugin.callCommand === 'function');
   step('plugin panel opened (plugins.js handshake with the editor works)');
   await shot(page, '1-panel');
 
-  // Settings
+  // The sign-in: address and access code by hand (no administrator set them here)
+  for (const value of [PROXY_URL, PROXY_TOKEN]) {
+    await plugin.locator(`#sign-in[data-state=${value === PROXY_URL ? 'address' : 'token'}]`).waitFor();
+    await plugin.locator('#si-input').fill(value);
+    await plugin.locator('#si-next').click();
+  }
+  await plugin.locator('#chat-text').waitFor();
   await plugin.locator('.tab[data-tab=settings]').click();
-  await plugin.locator('#s-url').fill(PROXY_URL);
-  await plugin.locator('#s-token').fill(PROXY_TOKEN);
-  await plugin.locator('#s-save').click();
+  await plugin.locator('#s-advanced summary').click();
   await plugin.locator('#s-test').click();
   await plugin.locator('#s-status.ok').waitFor({ timeout: 10000 });
-  step('settings saved, proxy reachable from the plugin origin: ' + (await plugin.locator('#s-status').textContent()));
+  step('signed in with address and access code, proxy reachable from the plugin origin: ' + (await plugin.locator('#s-status').textContent()));
 
   // Outline: headings, cursor
   const outline = await plugin.evaluate(() => window.MusicEditor.getOutline());
@@ -229,7 +233,7 @@ try {
     await plugin.locator('#s-mcp').check();
     await plugin.locator('#s-mcp-status.ok').waitFor({ timeout: 15000 });
     step('MCP bridge connected: ' + (await plugin.locator('#s-mcp-status').textContent()));
-    const sdk = await import(pathToFileURL(path.join(here, '../../node_modules/@modelcontextprotocol/client/dist/index.mjs')).href);
+    const sdk = await import(pathToFileURL(path.join(here, '../../apps/server/node_modules/@modelcontextprotocol/client/dist/index.mjs')).href);
     const mcp = new sdk.Client({ name: 'e2e', version: '1.0.0' });
     await mcp.connect(new sdk.StreamableHTTPClientTransport(new URL(PROXY_URL + '/mcp'), { requestInit: { headers: { authorization: `Bearer ${PROXY_TOKEN}` } } }));
     const docs = await mcp.callTool({ name: 'list_open_documents', arguments: {} });

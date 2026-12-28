@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VERSION } from '../src/version.js';
-import { realProbe, type Runner } from '../src/companion/claude.js';
+import { realProbe, type Runner } from '../src/companion/clients.js';
 import { Companion } from '../src/companion/companion.js';
 import { PLUGIN_GUID } from '../src/companion/paths.js';
 
@@ -47,7 +47,7 @@ function sandbox(extra: Record<string, string> = {}): { home: string; env: NodeJ
   fs.mkdirSync(path.join(home, 'plugin'));
   fs.writeFileSync(path.join(home, 'plugin', 'config.json'), JSON.stringify({ version: '9.9.9' }));
   const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(WORKSHEET_|LOG_LEVEL$)/.test(k)) delete env[k];
+  for (const k of Object.keys(env)) if (/^(WORKSHEET_|LOG_LEVEL$|CODEX_HOME$|COPILOT_HOME$|CLAUDE_CONFIG_DIR$)/.test(k)) delete env[k];
   Object.assign(env, {
     HOME: home,
     USERPROFILE: home,
@@ -165,7 +165,7 @@ test('companion in the desktop app: no API secret on its page; entries refused w
       secret: SECRET,
       app: true,
       temporary,
-      claude: { run: async () => ({ code: 1, stdout: '', stderr: '' }), probe: realProbe },
+      clients: { run: async () => ({ code: 1, stdout: '', stderr: '' }), probe: realProbe },
     });
     (companion as unknown as { files: Map<string, Buffer> }).files = FILES;
     await companion.start();
@@ -173,10 +173,10 @@ test('companion in the desktop app: no API secret on its page; entries refused w
       const base = `http://127.0.0.1:${port}`;
       const page = await (await fetch(`${base}/`)).text();
       assert.ok(!page.includes(SECRET) && page.includes('Arbeitsblatt-Assistent'), 'the page points to the app, without the secret');
-      const add = await api(base, SECRET, 'claude', { client: 'desktop', action: 'add' });
+      const add = await api(base, SECRET, 'clients', { client: 'claude-desktop', action: 'add' });
       assert.equal(add.status, temporary ? 400 : 200);
       if (temporary) assert.match((await add.json()).error, /Programme/);
-      assert.equal((await api(base, SECRET, 'claude', { client: 'desktop', action: 'remove' })).status, 200, 'removing is always allowed');
+      assert.equal((await api(base, SECRET, 'clients', { client: 'claude-desktop', action: 'remove' })).status, 200, 'removing is always allowed');
       if (temporary) assert.equal((await api(base, SECRET, 'autostart', { enabled: true })).status, 400);
     } finally {
       await companion.stop();
@@ -184,7 +184,7 @@ test('companion in the desktop app: no API secret on its page; entries refused w
   }
 });
 
-test('companion: Claude endpoints (fake claude command, temporary home)', async () => {
+test('companion: endpoints for the AI assistants (fake claude command, temporary home)', async () => {
   const home = tmp();
   fs.mkdirSync(path.join(home, '.config', 'Claude'), { recursive: true });
   const port = await freePort();
@@ -193,7 +193,7 @@ test('companion: Claude endpoints (fake claude command, temporary home)', async 
   let registered = false;
   const run: Runner = async (file, args) => {
     calls.push([file, ...args]);
-    if (args[1] === 'get') return { code: registered ? 0 : 1, stdout: '', stderr: '' };
+    if (args[1] === 'get') return { code: registered ? 0 : 1, stdout: `  URL: ${base}/mcp\n`, stderr: '' };
     registered = args[1] === 'add';
     return { code: 0, stdout: '', stderr: '' };
   };
@@ -206,7 +206,7 @@ test('companion: Claude endpoints (fake claude command, temporary home)', async 
     secret: SECRET,
     app: true,
     onListening: () => listening++,
-    claude: { run, probe: { ...realProbe, isExecutable: (p) => p === '/usr/local/bin/claude' } },
+    clients: { run, probe: { ...realProbe, isExecutable: (p) => p === '/usr/local/bin/claude' } },
   });
   (companion as unknown as { files: Map<string, Buffer> }).files = FILES;
   await companion.start();
@@ -215,38 +215,41 @@ test('companion: Claude endpoints (fake claude command, temporary home)', async 
     const state = await (await api(base, SECRET, 'state')).json();
     assert.equal(state.app, true);
     assert.deepEqual(state.stdio_command, [APP, 'mcp-stdio']);
-    // the plugin points to the app's window, not to a settings page, when the chat is not set up
-    assert.equal((await (await fetch(`${base}/v1/meta`)).json()).settings_in_app, true);
+    // the app has no chat of its own: the plugin shows the assistants instead
+    assert.equal((await (await fetch(`${base}/v1/meta`)).json()).chat, false);
+    assert.equal((await api(base, SECRET, 'settings', {})).status, 404);
 
-    assert.equal((await fetch(`${base}/companion/api/claude`)).status, 403, 'no secret');
+    assert.equal((await fetch(`${base}/companion/api/clients`)).status, 403, 'no secret');
     const configPath = path.join(home, '.config', 'Claude', 'claude_desktop_config.json');
-    assert.deepEqual(await (await api(base, SECRET, 'claude')).json(), {
-      desktop: { installed: true, config_path: configPath, registered: false, current: false },
-      code: { installed: true, command_path: '/usr/local/bin/claude', registered: false },
-      stdio_command: [APP, 'mcp-stdio'],
-      mcp_url: `${base}/mcp`,
-    });
+    const before = await (await api(base, SECRET, 'clients')).json();
+    assert.deepEqual([before.stdio_command, before.mcp_url], [[APP, 'mcp-stdio'], `${base}/mcp`]);
+    const pick = (status: { clients: Array<Record<string, unknown>> }, id: string) => {
+      const c = status.clients.find((x) => x.id === id)!;
+      return [c.installed, c.registered, c.current];
+    };
+    assert.deepEqual(before.clients.filter((c: { installed: boolean }) => c.installed).map((c: { id: string }) => c.id), ['claude-desktop', 'claude-code']);
+    assert.deepEqual([pick(before, 'claude-desktop'), pick(before, 'claude-code')], [[true, false, false], [true, false, false]]);
 
-    let res = await api(base, SECRET, 'claude', { client: 'desktop', action: 'add' });
+    let res = await api(base, SECRET, 'clients', { client: 'claude-desktop', action: 'add' });
     assert.equal(res.status, 200);
     let body = await res.json();
     assert.equal(body.ok, true);
-    assert.deepEqual([body.status.desktop.registered, body.status.desktop.current], [true, true]);
+    assert.deepEqual(pick(body.status, 'claude-desktop'), [true, true, true]);
     assert.deepEqual(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcpServers['worksheet-assistant'], { command: APP, args: ['mcp-stdio'] });
 
-    body = await (await api(base, SECRET, 'claude', { client: 'code', action: 'add' })).json();
-    assert.equal(body.status.code.registered, true);
+    body = await (await api(base, SECRET, 'clients', { client: 'claude-code', action: 'add' })).json();
+    assert.deepEqual(pick(body.status, 'claude-code'), [true, true, true]);
     assert.ok(calls.some((c) => c.join(' ') === `/usr/local/bin/claude mcp add --scope user --transport http worksheet-assistant ${base}/mcp`));
-    body = await (await api(base, SECRET, 'claude', { client: 'code', action: 'remove' })).json();
-    assert.equal(body.status.code.registered, false);
+    body = await (await api(base, SECRET, 'clients', { client: 'claude-code', action: 'remove' })).json();
+    assert.deepEqual(pick(body.status, 'claude-code'), [true, false, false]);
 
-    res = await api(base, SECRET, 'claude', { client: 'chatgpt', action: 'add' });
+    res = await api(base, SECRET, 'clients', { client: 'desktop', action: 'add' });
     assert.equal(res.status, 400);
     assert.equal((await res.json()).ok, false);
 
     // a broken configuration is reported, not overwritten
     fs.writeFileSync(configPath, '{ broken');
-    res = await api(base, SECRET, 'claude', { client: 'desktop', action: 'remove' });
+    res = await api(base, SECRET, 'clients', { client: 'claude-desktop', action: 'remove' });
     assert.equal(res.status, 400);
     assert.match((await res.json()).error, /kein gültiges JSON/);
     assert.equal(fs.readFileSync(configPath, 'utf8'), '{ broken');
@@ -269,7 +272,7 @@ test('app mode: ready line, API with the app secret, restart, repaired entries, 
   const base = `http://127.0.0.1:${port}`;
   const p = startCli(['--app', '--port', String(port)], env);
   try {
-    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION, chat_error: '' });
+    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION });
 
     assert.equal((await api(base, 'wrong', 'state')).status, 403);
     const state = await (await api(base, SECRET, 'state')).json();
@@ -283,8 +286,8 @@ test('app mode: ready line, API with the app secret, restart, repaired entries, 
     assert.ok(fs.existsSync(path.join(home, '.local', 'share', 'euro-office', 'desktopeditors', 'sdkjs-plugins', PLUGIN_GUID, 'local-config.js')));
 
     // saving settings restarts the server: a new ready line
-    assert.equal((await api(base, SECRET, 'settings', { provider: 'none' })).status, 200);
-    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION, chat_error: '' });
+    assert.equal((await api(base, SECRET, 'pictures', { online: false })).status, 200);
+    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION });
     assert.equal((await api(base, SECRET, 'state')).status, 200);
 
     p.child.stdin.end(); // the desktop app quits (or dies)
@@ -364,7 +367,7 @@ test('app mode: an older companion on the same port is stopped and replaced', as
     }
     assert.ok(up, `the old companion did not start: ${old.stderr()}`);
     p = startCli(['--app', '--port', String(port)], sandbox({ WORKSHEET_ASSISTANT_UI_SECRET: SECRET }).env);
-    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION, chat_error: '' });
+    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION });
     assert.equal(await exitWithin(old), 0, 'the old companion quit');
     assert.equal((await api(base, SECRET, 'state')).status, 200, 'the new one answers with the app secret');
     p.child.stdin.end();

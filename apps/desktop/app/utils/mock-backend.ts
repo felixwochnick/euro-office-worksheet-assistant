@@ -1,10 +1,10 @@
 /**
  * Simulated backend for `nuxt dev` in a browser and for UI checks (never used inside the app).
  * Scenario via URL: ?scenario=fresh (nothing set up, default) | ready | error | update | starting | temporary
- * (macOS app still on the disk image) | no-tray (Linux desktop without tray icons)
+ * (macOS app still on the disk image) | no-tray (Linux desktop without tray icons) | no-ai (no AI assistant found)
  */
 import { version as VERSION } from '../../package.json'
-import type { AppInfo, ClaudeStatus, CompanionState, ServerStatus, UpdateStatus } from './types'
+import type { AppInfo, ClientsStatus, CompanionState, ServerStatus, UpdateStatus } from './types'
 
 type Handler = (payload: unknown) => void
 const listeners = new Map<string, Set<Handler>>()
@@ -19,8 +19,8 @@ function emit(event: string, payload: unknown) {
 }
 
 const server: ServerStatus = scenario === 'error'
-  ? { state: 'error', url: null, version: null, code: 'already_running', message: 'Ein anderer Arbeitsblatt-Assistent läuft bereits (ältere Version im Terminal oder Autostart). Bitte beenden und erneut versuchen.', chat_error: null }
-  : { state: scenario === 'starting' ? 'starting' : 'running', url: 'http://127.0.0.1:8787', version: VERSION, code: null, message: null, chat_error: null }
+  ? { state: 'error', url: null, version: null, code: 'already_running', message: 'Ein anderer Arbeitsblatt-Assistent läuft bereits (ältere Version im Terminal oder Autostart). Bitte beenden und erneut versuchen.' }
+  : { state: scenario === 'starting' ? 'starting' : 'running', url: 'http://127.0.0.1:8787', version: VERSION, code: null, message: null }
 
 const update: UpdateStatus = scenario === 'update'
   ? { state: 'available', current: VERSION, version: NEXT, notes: '- Kleinere Fehler behoben', manual: false, url: 'https://github.com/felixwochnick/euro-office-worksheet-assistant/releases/tag/v' + NEXT, progress: null, message: null, checked_at: Date.now() / 1000 }
@@ -33,25 +33,24 @@ const state: CompanionState = {
   config_dir: '/home/lehrer/.config/worksheet-assistant',
   apps: [{ id: 'desktop-editors', name: 'Euro-Office / Nextcloud Office', detected: true, plugin_dir: '/home/lehrer/.local/share/euro-office/desktopeditors/sdkjs-plugins/{DA7D8078-28E2-4FFC-A41B-02BD1B9CE490}', installed: ready, configured: ready, version: ready ? VERSION : '' }],
   plugin_version: VERSION,
-  settings: { provider: ready ? 'mistral' : 'none', model: '', base_url: '', has_key: ready, extra_origins: [], online_pictures: true, image_folder: ready ? '/home/lehrer/Bilder/Arbeitsblatt-Bilder' : '' },
-  providers: [
-    { id: 'none', label: 'Kein KI-Chat (nur MCP)', model: '', needs_key: false, base_url: '' },
-    { id: 'mistral', label: 'Mistral', model: 'mistral-large-latest', needs_key: true, base_url: '' },
-    { id: 'openai', label: 'OpenAI', model: 'gpt-4o-mini', needs_key: true, base_url: '' },
-    { id: 'anthropic', label: 'Anthropic (Claude)', model: 'claude-sonnet-5-5', needs_key: true, base_url: '' },
-    { id: 'ollama', label: 'Ollama (lokales Modell)', model: 'qwen2.5:7b', needs_key: false, base_url: 'http://127.0.0.1:11434/v1' },
-    { id: 'openai-compatible', label: 'OpenAI-kompatibel (eigene URL)', model: '', needs_key: false, base_url: '' }
-  ],
-  chat_error: '',
+  settings: { extra_origins: [], online_pictures: true, image_folder: ready ? '/home/lehrer/Bilder/Arbeitsblatt-Bilder' : '' },
   autostart: ready,
   stdio_command: ['/opt/Arbeitsblatt-Assistent/worksheet-assistant-app', 'mcp-stdio'],
   platform: 'linux',
   app: true
 }
 
-const claude: ClaudeStatus = {
-  desktop: { installed: true, config_path: '/home/lehrer/.config/Claude/claude_desktop_config.json', registered: ready, current: ready },
-  code: { installed: false, registered: null },
+const client = (id: string, name: string, installed: boolean, hint = `Danach ${name} neu starten.`) => ({ id, name, installed, registered: false, current: false, hint })
+const clients: ClientsStatus = {
+  clients: [
+    { ...client('claude-desktop', 'Claude Desktop', scenario !== 'no-ai', 'Danach Claude ganz beenden und neu starten.'), registered: ready, current: ready },
+    client('claude-code', 'Claude Code', false, 'Gilt ab der nächsten Sitzung von Claude Code.'),
+    { ...client('chatgpt', 'ChatGPT / Codex', scenario !== 'no-ai'), registered: ready },
+    { ...client('antigravity', 'Google Antigravity', scenario !== 'no-ai'), registered: ready, other: ready ? 'https://arbeitsblatt.meine-schule.de/mcp' : undefined },
+    { ...client('cursor', 'Cursor', ready), registered: null, error: ready ? 'Die Konfiguration von Cursor ist kein gültiges JSON (Kommentare sind nicht möglich) und wird nicht verändert. Bitte die Datei prüfen: /home/lehrer/.cursor/mcp.json' : undefined },
+    client('vscode', 'VS Code (GitHub Copilot)', false),
+    client('lm-studio', 'LM Studio', false)
+  ],
   stdio_command: state.stdio_command,
   mcp_url: state.mcp_url
 }
@@ -69,20 +68,13 @@ async function api(method: string, path: string, body: Record<string, unknown> |
   await wait(250)
   if (server.state !== 'running') throw 'Der Server läuft gerade nicht.'
   if (method === 'GET' && path === 'state') return structuredClone(state)
-  if (method === 'GET' && path === 'claude') {
+  if (method === 'GET' && path === 'clients') {
     await wait(600)
-    return structuredClone(claude)
+    return structuredClone(clients)
   }
   if (path === 'install') {
     for (const a of state.apps) Object.assign(a, { installed: true, configured: true, version: state.plugin_version })
     return { ok: true, installed: state.apps.map(a => ({ app: a.name, dir: a.plugin_dir })) }
-  }
-  if (path === 'settings') {
-    const p = state.providers.find(x => x.id === body?.provider)
-    if (!p) throw 'Unbekannter Anbieter.'
-    if (p.needs_key && !body?.api_key && !state.settings.has_key) throw `${p.label}: API-Schlüssel fehlt.`
-    state.settings = { ...state.settings, provider: p.id, model: String(body?.model ?? ''), base_url: String(body?.base_url ?? ''), has_key: p.needs_key && (!!body?.api_key || state.settings.has_key) && !body?.clear_key }
-    return { ok: true }
   }
   if (path === 'pictures') {
     const pictures = () => ({ online: state.settings.online_pictures, folder: state.settings.image_folder, folder_ok: !!state.settings.image_folder, count: state.settings.image_folder ? 42 : 0, error: '' })
@@ -95,12 +87,12 @@ async function api(method: string, path: string, body: Record<string, unknown> |
     state.autostart = !!body?.enabled
     return { ok: true, autostart: state.autostart }
   }
-  if (path === 'claude') {
+  if (path === 'clients') {
     await wait(500)
-    const add = body?.action === 'add'
-    if (body?.client === 'desktop') Object.assign(claude.desktop, { registered: add, current: add })
-    else throw 'Claude Code wurde nicht gefunden.'
-    return { ok: true, status: structuredClone(claude) }
+    const c = clients.clients.find(x => x.id === body?.client)
+    if (!c) throw 'Ungültige Anfrage.'
+    Object.assign(c, { registered: body?.action === 'add', current: body?.action === 'add', other: undefined })
+    return { ok: true, status: structuredClone(clients) }
   }
   throw `HTTP 404 (${method} ${path})`
 }

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /*
  * End-to-end test of AUTH_MODE=nextcloud against a REAL Nextcloud and a REAL Euro-Office editor:
- *   - the plugin signs in with "Mit Nextcloud anmelden" (Login Flow v2, popup)
- *   - the panel connects the MCP bridge
+ *   - the administrator sets the server's address after the browser cached the plugin: the panel uses it at the next start
+ *   - the teacher signs in with "Mit Nextcloud anmelden" (Login Flow v2, small window), chat and MCP bridge work
+ *   - the sign-in is revoked in Nextcloud: the panel asks to sign in again
  *   - an MCP client signs in with a Nextcloud app password and edits the document; another user does not see it
  *   - an MCP client signs in with OAuth (dynamic registration, PKCE, Nextcloud login, consent page), refreshes,
  *     and loses access after the token is deleted in Nextcloud
@@ -15,7 +16,8 @@
  *   node dev/nextcloud/e2e-nextcloud.mjs [screenshot-dir]
  *
  * The script starts its own proxy on port 8797 and registers the OAuth client "Arbeitsblatt-Assistent E2E" in
- * Nextcloud once (stored in dev/nextcloud/oauth-client-e2e.env).
+ * Nextcloud once (stored in dev/nextcloud/oauth-client-e2e.env). It writes dist/worksheet-assistant/local-config.js as the
+ * installer does, and puts it back afterwards. NC_PROJECT: Compose project of the Nextcloud (default nextcloud-dev).
  */
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
@@ -35,11 +37,12 @@ const PORT = 8797;
 const PROXY = `http://localhost:${PORT}`;
 const USER = 'lehrer';
 const PASSWORD = 'lehrer-dev-password-123';
+const NC_PROJECT = process.env.NC_PROJECT || 'nextcloud-dev';
 const shots = process.argv[2];
 const step = (msg) => console.log('ok - ' + msg);
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: path.join(shots, `nc-${name}.png`) }); };
 
-const occ = (...args) => execFileSync('docker', ['compose', '-p', 'nextcloud-dev', 'exec', '-T', '-u', 'www-data', 'nextcloud', 'php', 'occ', ...args], { cwd: here, encoding: 'utf8' });
+const occ = (...args) => execFileSync('docker', ['compose', '-p', NC_PROJECT, 'exec', '-T', '-u', 'www-data', 'nextcloud', 'php', 'occ', ...args], { cwd: here, encoding: 'utf8' });
 
 // --- OAuth client in Nextcloud for this proxy ----------------------------------------------------------
 const clientFile = path.join(here, 'oauth-client-e2e.env');
@@ -51,28 +54,33 @@ const clientEnv = Object.fromEntries(fs.readFileSync(clientFile, 'utf8').trim().
 
 // --- proxy ------------------------------------------------------------------------------------------------
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-e2e-'));
-const proxy = spawn(process.execPath, [path.join(root, 'apps/server/build/src/server.js')], {
-  env: {
-    ...process.env,
-    AUTH_MODE: 'nextcloud',
-    NEXTCLOUD_URL: NC,
-    ...clientEnv,
-    PUBLIC_URL: PROXY,
-    PORT: String(PORT),
-    CORS_ORIGINS: 'http://localhost:8090',
-    LLM_PROVIDER: 'mock',
-    DATA_DIR: dataDir,
-    RATE_LIMIT_MAX: '1000',
-    LOG_LEVEL: 'warn',
-  },
-  stdio: ['ignore', 'inherit', 'inherit'],
-});
-for (let i = 0; i < 50; i++) {
-  try { if ((await fetch(`${PROXY}/healthz`)).ok) break; } catch { /* starting */ }
-  await new Promise((r) => setTimeout(r, 200));
+let proxy = null;
+async function startProxy() {
+  proxy = spawn(process.execPath, [path.join(root, 'apps/server/build/src/server.js')], {
+    env: {
+      ...process.env,
+      AUTH_MODE: 'nextcloud',
+      NEXTCLOUD_URL: NC,
+      ...clientEnv,
+      PUBLIC_URL: PROXY,
+      PORT: String(PORT),
+      CORS_ORIGINS: 'http://localhost:8090',
+      LLM_PROVIDER: 'mock',
+      DATA_DIR: dataDir,
+      RATE_LIMIT_MAX: '1000',
+      LOG_LEVEL: 'warn',
+    },
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  for (let i = 0; i < 50; i++) {
+    try { if ((await fetch(`${PROXY}/healthz`)).ok) return; } catch { /* starting */ }
+    await new Promise((r) => setTimeout(r, 200));
+  }
 }
+const stopProxy = () => new Promise((resolve) => { proxy.once('exit', resolve); proxy.kill(); });
+await startProxy();
 
-const sdk = await import(pathToFileURL(path.join(root, 'node_modules/@modelcontextprotocol/client/dist/index.mjs')).href);
+const sdk = await import(pathToFileURL(path.join(root, 'apps/server/node_modules/@modelcontextprotocol/client/dist/index.mjs')).href);
 async function mcp(authorization) {
   const client = new sdk.Client({ name: 'e2e-nextcloud', version: '1.0.0' });
   await client.connect(new sdk.StreamableHTTPClientTransport(new URL(PROXY + '/mcp'), { requestInit: { headers: { authorization } } }));
@@ -87,6 +95,10 @@ const appPassword = (user, name) => {
 };
 const tokens = (user) => JSON.parse(occ('user:auth-tokens:list', '--output=json', user));
 
+// As scripts/install-aio.sh --server does it
+const localConfig = path.join(root, 'dist/worksheet-assistant/local-config.js');
+const neutralConfig = fs.readFileSync(localConfig, 'utf8');
+
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
 const errors = [];
 try {
@@ -95,42 +107,62 @@ try {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await fetch(new URL('/reset', EDITOR_URL));
-  await page.goto(EDITOR_URL);
-  await page.waitForFunction(() => window.documentReady === true || window.editorError, null, { timeout: 120000 });
-  const editor = page.frame({ name: 'frameEditor' });
-  await editor.locator('.ribtab a[data-tab=plugins]').click();
-  await editor.getByText('Arbeitsblatt-Assistent', { exact: true }).first().click();
-  let plugin = null;
-  for (let i = 0; i < 50 && !plugin; i++) {
-    plugin = page.frames().find((f) => /worksheet-assistant\/index\.html/.test(f.url())) || null;
-    if (!plugin) await page.waitForTimeout(200);
+  /** Open the document and the panel in it. */
+  async function openPanel() {
+    await page.goto(EDITOR_URL);
+    await page.waitForFunction(() => window.documentReady === true || window.editorError, null, { timeout: 120000 });
+    const editor = page.frame({ name: 'frameEditor' });
+    await editor.locator('.ribtab a[data-tab=plugins]').click();
+    await editor.getByText('Arbeitsblatt-Assistent', { exact: true }).first().click();
+    for (let i = 0; i < 50; i++) {
+      const frame = page.frames().find((f) => /worksheet-assistant\/index\.html/.test(f.url()));
+      if (frame) return frame;
+      await page.waitForTimeout(200);
+    }
+    throw new Error('the panel did not open');
   }
-  await plugin.locator('#chat-text').waitFor();
+  const card = (state) => plugin.locator(`#sign-in.active[data-state=${state}]`).waitFor({ timeout: 20000 });
+  async function signIn() {
+    const [popup] = await Promise.all([context.waitForEvent('page'), plugin.locator('#si-login').click()]);
+    await popup.waitForURL(/\/login\/v2\/flow/, { timeout: 15000 });
+    await shot(page, '1-waiting');
+    // The panel closes the window by itself, which may happen while the helper still looks at it.
+    await grantLoginFlow(popup, popup.url(), USER, PASSWORD).catch((e) => { if (!popup.isClosed()) throw e; });
+    await plugin.locator('#chat-text').waitFor({ timeout: 20000 });
+  }
+
+  fs.writeFileSync(localConfig, 'window.WORKSHEET_LOCAL = null;\n');
+  let plugin = await openPanel();
+  await card('address');
+  fs.writeFileSync(localConfig, `window.WORKSHEET_LOCAL = ${JSON.stringify({ proxyUrl: PROXY })};\n`);
+  plugin = await openPanel();
+  await card('nextcloud');
+  await shot(page, '0-card');
+  step('the address set by the administrator is used at the next start, although the browser had cached the plugin');
+
+  await signIn();
   await plugin.locator('.tab[data-tab=settings]').click();
-  await plugin.locator('#s-url').fill(PROXY);
-  await plugin.locator('#s-save').click();
-  await plugin.locator('#s-nc:not(.hidden)').waitFor({ timeout: 10000 });
-  assert.equal(await plugin.locator('#s-token-field').isHidden(), true);
-  const [popup] = await Promise.all([context.waitForEvent('page'), plugin.locator('#s-nc-login').click()]);
-  await popup.waitForURL(/\/login\/v2\/flow/, { timeout: 15000 });
-  await grantLoginFlow(popup, popup.url(), USER, PASSWORD);
-  await plugin.locator('#s-nc-status.ok').waitFor({ timeout: 20000 });
   const signedIn = await plugin.locator('#s-nc-user').textContent();
-  assert.match(signedIn, /Angemeldet als/);
+  assert.match(signedIn, /Angemeldet als Test Lehrer/);
   const pluginTokens = () => tokens(USER).filter((t) => t.name === 'Arbeitsblatt-Assistent (Euro-Office plugin)').length;
   const pluginTokensAfterLogin = pluginTokens();
   assert.ok(pluginTokensAfterLogin >= 1, 'app password visible in Nextcloud');
   step(`plugin signed in with Nextcloud Login Flow v2 (${signedIn})`);
 
   // chat works with the sign-in token
+  await plugin.locator('#s-advanced summary').click();
+  assert.equal(await plugin.locator('#s-token-field').isHidden(), true);
   await plugin.locator('#s-test').click();
   await plugin.locator('#s-status.ok').waitFor({ timeout: 10000 });
   step('connection test with the sign-in token: ' + (await plugin.locator('#s-status').textContent()));
 
-  await plugin.locator('#s-mcp').check();
   await plugin.locator('#s-mcp-status.ok').waitFor({ timeout: 15000 });
   await shot(page, '1-settings');
-  step('MCP bridge connected as the Nextcloud user');
+  await plugin.locator('.tab[data-tab=ai]').click();
+  await plugin.locator('#ai-state[data-state=connected]').waitFor();
+  assert.equal(await plugin.locator('#ai-guide details').count(), 4);
+  await shot(page, '1-own-ai');
+  step('MCP bridge connected as the Nextcloud user, guides for the own AI');
 
   // --- 2. MCP with app passwords --------------------------------------------------------------------------
   const pw = appPassword(USER, 'MCP-Test');
@@ -225,6 +257,7 @@ try {
   step('access revoked in Nextcloud: refresh fails, tokens stop working');
 
   // --- 4. sign-out ------------------------------------------------------------------------------------------
+  await plugin.locator('.tab[data-tab=settings]').click();
   await plugin.locator('#s-nc-logout').click();
   await plugin.locator('#s-nc-login:not(.hidden)').waitFor();
   await page.waitForTimeout(1500);
@@ -232,10 +265,35 @@ try {
   await plugin.locator('#s-mcp-status.bad, #s-mcp-status:not(.ok)').first().waitFor({ timeout: 10000 });
   step('sign-out deleted the app password in Nextcloud');
 
+  // --- 5. the access is revoked in Nextcloud ("Devices & sessions") -----------------------------------------
+  await plugin.locator('.tab[data-tab=chat]').click();
+  await signIn();
+  for (const t of tokens(USER).filter((x) => x.name === 'Arbeitsblatt-Assistent (Euro-Office plugin)')) occ('user:auth-tokens:delete', USER, String(t.id));
+  // The server asks Nextcloud again after a while; here it does so at once.
+  const authFile = path.join(dataDir, 'auth.json');
+  await stopProxy();
+  const stored = JSON.parse(fs.readFileSync(authFile, 'utf8'));
+  const [session] = stored.sessions;
+  session.validatedAt = 0;
+  // Nextcloud itself accepts a deleted app password for about ten more seconds (cache).
+  for (let i = 0, status = 200; status === 200 && i < 30; i++) {
+    await page.waitForTimeout(1000);
+    status = (await fetch(`${NC}/ocs/v2.php/cloud/user?format=json`, {
+      headers: { authorization: 'Basic ' + Buffer.from(`${session.loginName}:${session.appPassword}`).toString('base64'), 'ocs-apirequest': 'true' },
+    })).status;
+  }
+  fs.writeFileSync(authFile, JSON.stringify(stored));
+  await startProxy();
+  await card('nextcloud');
+  await plugin.locator('#si-notice', { hasText: 'abgelaufen' }).waitFor();
+  await shot(page, '3-again');
+  step('access revoked in Nextcloud: the panel asks to sign in again by itself');
+
   assert.deepEqual(errors, []);
   step('no page errors');
 } catch (err) {
   console.error('FAILED:', err.message);
+  for (const p of browser.contexts()[0]?.pages() ?? []) await shot(p, `failed-${browser.contexts()[0].pages().indexOf(p)}`);
   process.exitCode = 1;
 } finally {
   // clean up the app passwords created for the test
@@ -243,6 +301,7 @@ try {
     try { for (const t of tokens(user).filter((x) => x.name === 'MCP-Test')) occ('user:auth-tokens:delete', user, String(t.id)); } catch { /* ignore */ }
   }
   await browser.close();
+  fs.writeFileSync(localConfig, neutralConfig);
   proxy.kill();
   fs.rmSync(dataDir, { recursive: true, force: true });
 }
