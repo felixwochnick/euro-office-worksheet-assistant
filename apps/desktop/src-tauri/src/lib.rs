@@ -61,9 +61,12 @@ async fn api(sidecar: State<'_, Sidecar>, method: String, path: String, body: Op
     };
     let url = format!("{base}/companion/api/{path}");
     let secret = sidecar.secret().to_string();
+    // Setting up Word waits for people: the system asks about the certificate (up to three questions of three
+    // minutes each when it is renewed).
+    let timeout = if path == "word" && method == "POST" { 600 } else { 60 };
     tauri::async_runtime::spawn_blocking(move || {
         let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(60)))
+            .timeout_global(Some(Duration::from_secs(timeout)))
             .http_status_as_error(false)
             // Never through an HTTP proxy from the environment (school or company networks): the server is local,
             // and the secret must not travel to a proxy.

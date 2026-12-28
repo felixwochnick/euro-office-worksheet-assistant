@@ -36,7 +36,8 @@
 !macroend
 
 ; Uninstalling (not as part of an update): first remove what the app set up outside its folder – the plugin in
-; the Euro-Office / Nextcloud Office desktop editors, the autostart entry and the entries in AI assistants.
+; the Euro-Office / Nextcloud Office desktop editors, the add-in in Microsoft Word with its certificate (Windows asks
+; before deleting that one), the autostart entry and the entries in AI assistants.
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode <> 1
     nsExec::Exec '"$INSTDIR\worksheet-assistant.exe" uninstall'
