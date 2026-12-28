@@ -116,10 +116,29 @@ cp "$VENDOR/dagre/LICENSE" "$OUT/licenses/LICENSE-dagre.txt"
 cp "$VENDOR/onlyoffice/LICENSE" "$OUT/licenses/LICENSE-onlyoffice-plugin-sdk-AGPL-3.0.txt"
 cp "$VENDOR/SOURCES.md" "$OUT/licenses/THIRD-PARTY.md"
 
-# Sanity check: every local script/stylesheet referenced by index.html exists.
-grep -oE '(src|href)="[^"]+"' "$OUT/index.html" | sed -E 's/^(src|href)="//; s/"$//' | while read -r ref; do
-  [[ "$ref" =~ ^https?: ]] && continue
-  [[ -f "$OUT/$ref" ]] || { echo "Missing file referenced by index.html: $ref" >&2; exit 1; }
+# The panel for Microsoft Word: the same page with Office.js (only offered on Microsoft's server) and the Word module.
+node -e '
+  const fs = require("fs");
+  const dir = process.argv[1];
+  let html = fs.readFileSync(dir + "/index.html", "utf8");
+  const swap = (from, to) => {
+    if (html.split(from).length !== 2) throw new Error("index.html: expected once: " + from);
+    html = html.replace(from, () => to);
+  };
+  const script = (src) => `<script src="${src}"></script>`;
+  swap(/<!-- Plugin SDK [^]*?-->/.exec(html)[0], "<!-- Office.js: Microsoft only supports loading it from its own server -->");
+  swap(script("vendor/plugins.js"), script("https://officeapis.public.onecdn.static.microsoft/1/office.js"));
+  swap("  " + script("vendor/plugins-ui.js") + "\n", "");
+  swap(script("js/editor.js"), ["latex-omml", "worksheet-docx", "worksheet-docx-read", "word-editor"].map((f) => script(`js/${f}.js`)).join("\n  "));
+  fs.writeFileSync(dir + "/word.html", html);
+' "$OUT"
+
+# Sanity check: every local script/stylesheet referenced by the two pages exists.
+for page in index.html word.html; do
+  grep -oE '(src|href)="[^"]+"' "$OUT/$page" | sed -E 's/^(src|href)="//; s/"$//' | while read -r ref; do
+    [[ "$ref" =~ ^https?: ]] && continue
+    [[ -f "$OUT/$ref" ]] || { echo "Missing file referenced by $page: $ref" >&2; exit 1; }
+  done
 done
 
 echo "==> Packing dist/$NAME.plugin"

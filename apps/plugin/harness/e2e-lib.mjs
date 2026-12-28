@@ -1,5 +1,5 @@
 /*
- * What the end-to-end tests of the panel share (e2e-ai.mjs, e2e-sign-in.mjs): the static file server, worksheet servers
+ * What the end-to-end tests of the panel share (e2e-ai.mjs, e2e-sign-in.mjs, e2e-word.mjs): the static file server, worksheet servers
  * and the browser, everything on free ports.
  *
  * Prerequisites: pnpm install, bash scripts/build.sh, pnpm --filter @worksheet-assistant/server build,
@@ -30,6 +30,23 @@ export async function until(check, what, ms = 15000) {
     if (Date.now() > end) throw new Error(`timeout: ${what}`);
     await new Promise((r) => setTimeout(r, 100));
   }
+}
+
+let rpcId = 0;
+/** One MCP tool call, as an AI client sends it. */
+export async function mcp(port, name, args) {
+  const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json', accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2025-06-18', authorization: `Bearer ${TOKEN}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: 'tools/call', params: { name, arguments: args } }),
+  });
+  const text = await res.text();
+  if (res.status !== 200) throw new Error(`MCP answered ${res.status}: ${text}`);
+  const data = /^data: (.*)$/m.exec(text);
+  return JSON.parse(data ? data[1] : text);
 }
 
 export const stop = (child) => new Promise((resolve) => {
@@ -97,7 +114,7 @@ export async function withHarness(test) {
     start(['scripts/serve.mjs', String(harnessPort)], {});
     await until(async () => (await fetch(base)).ok, 'harness is up');
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
-    await test({ origin, startServer, open });
+    await test({ origin, browser, dataDir, startServer, open });
   } finally {
     if (browser) await browser.close();
     await Promise.all([...children].map(stop));

@@ -266,12 +266,16 @@
   }
   function documentXml(built, end) { return '<w:document' + nsAttrs() + '><w:body>' + built.body + (end || '') + '</w:body></w:document>'; }
 
+  // What can follow the content: an empty paragraph, or one that takes no room (headers and footers keep their last one).
+  var TRAILING = { small: '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>' };
+
+  /** opts.trailing: true or 'small' – Word can lose the formatting of the last paragraph unless another one follows. */
   function flatPackage(built, opts) {
     function part(name, type, xml) { return '<pkg:part pkg:name="' + name + '" pkg:contentType="' + type + '"><pkg:xmlData>' + xml + '</pkg:xmlData></pkg:part>'; }
     var relType = 'application/vnd.openxmlformats-package.relationships+xml';
     var x = '<?xml version="1.0" standalone="yes"?><pkg:package xmlns:pkg="http://schemas.microsoft.com/office/2006/xmlPackage">' +
       part('/_rels/.rels', relType, rels([['rId1', REL + 'officeDocument', 'word/document.xml']])) +
-      part('/word/document.xml', TYPE + 'document.main+xml', documentXml(built, opts && opts.trailing ? '<w:p/>' : '')) +
+      part('/word/document.xml', TYPE + 'document.main+xml', documentXml(built, opts && opts.trailing ? TRAILING[opts.trailing] || '<w:p/>' : '')) +
       part('/word/_rels/document.xml.rels', relType, rels([['rIdStyles', REL + 'styles', 'styles.xml']].concat(built.lists.length ? [['rIdNum', REL + 'numbering', 'numbering.xml']] : [], imageRels(built, 'image')))) +
       part('/word/styles.xml', TYPE + 'styles+xml', stylesXml());
     if (built.lists.length) x += part('/word/numbering.xml', TYPE + 'numbering+xml', numberingXml(built.lists));

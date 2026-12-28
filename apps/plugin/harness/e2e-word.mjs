@@ -1,0 +1,274 @@
+#!/usr/bin/env node
+/*
+ * End-to-end test of the panel in Microsoft Word: AI program -> server -> panel (word.html) -> simulated Word
+ * (word-mock.js in place of Office.js). Prerequisites: see e2e-lib.mjs. When Euro-Office is installed, the finished
+ * document is also opened with its converter.
+ *
+ *   pnpm e2e:word [<folder for the documents and screenshots>]
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { TOKEN, KEY, freePort, mcp, until, withHarness } from './e2e-lib.mjs';
+import { zip } from './zip.mjs';
+
+const { ALL_BLOCKS } = createRequire(import.meta.url)('../../../packages/shared/test/all-blocks.js');
+const out = process.argv[2] && path.resolve(process.argv[2]);
+if (out) fs.mkdirSync(out, { recursive: true });
+const MOCK = fs.readFileSync(new URL('./word-mock.js', import.meta.url), 'utf8');
+const CONVERTER = process.env.X2T_DIR || '/opt/euro-office/euro-office/converter';
+
+const p = (text) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+const tbl = (text) => `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc>${p(text)}</w:tc></w:tr></w:tbl>`;
+const EMPTY = '<w:p/>';
+const BOX = { type: 'box', variant: 'rule', title: 'Merke', text: 'Wasser verdunstet.' };
+const ABC = 'X:1\nM:4/4\nL:1/4\nK:C clef=treble\nC D E F |]';
+
+await withHarness(async ({ origin, browser, startServer }) => {
+  /** The panel in the simulated Word; port = server of the app, none for the messages that need no server. */
+  async function openWord(options = {}, port = 9) {
+    const context = await browser.newContext({ viewport: { width: 380, height: 900 } });
+    context.setDefaultTimeout(15000);
+    await context.addInitScript(([key, mock]) => {
+      window.WORD_MOCK = mock;
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ language: 'auto' }));
+    }, [KEY, options]);
+    await context.route('https://officeapis.public.onecdn.static.microsoft/**', (route) => (options.offline
+      ? route.abort() : route.fulfill({ contentType: 'text/javascript', body: MOCK })));
+    await context.route(/\/worksheet-assistant\/local-config\.js/, (route) => route.fulfill({
+      contentType: 'text/javascript', body: `window.WORKSHEET_LOCAL = ${JSON.stringify({ proxyUrl: `http://127.0.0.1:${port}`, token: TOKEN, companion: true })};`,
+    }));
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${origin}/dist/worksheet-assistant/word.html`);
+    return { context, page, errors };
+  }
+
+  async function connected(options) {
+    const port = await freePort();
+    await startServer(port, { AUTH_MODE: 'local' });
+    const word = await openWord(options, port);
+    await word.page.locator('#ai-state[data-state="connected"]').waitFor();
+    const call = async (name, args = {}) => {
+      const { result } = await mcp(port, name, args);
+      const text = result.content.find((c) => c.type === 'text').text;
+      if (result.isError) return { failed: true, text };
+      try { return JSON.parse(text); } catch { return { text }; }
+    };
+    return {
+      ...word, call,
+      ok: async (name, args) => { const r = await call(name, args); assert.ok(!r.failed, `${name}: ${r.text}`); return r; },
+      outline: () => word.page.evaluate(() => window.MusicEditor.getOutline()),
+      list: () => word.page.evaluate(() => window.WordMock.list()),
+      start: (xml) => word.page.evaluate((x) => window.WordMock.open(x), xml),
+      mock: (name, ...args) => word.page.evaluate(([n, a]) => window.WordMock[n](...a), [name, args]),
+    };
+  }
+
+  // ---- messages instead of an empty panel ----
+  const messages = async () => {
+    for (const [options, reason, text] of [
+      [{ offline: true }, 'offline', /Internetverbindung/], [{ host: 'Excel' }, 'outside', /Microsoft Word/],
+      [{ version: 1.1 }, 'old', /zu alt/], [{ version: 1.1, language: 'en-US' }, 'old', /too old/],
+    ]) {
+      const { context, page, errors } = await openWord(options);
+      const box = page.locator(`#word-problem[data-reason="${reason}"]`);
+      await box.waitFor();
+      if (!options.offline) assert.match(await box.textContent(), text); // offline: the language of the browser
+      assert.equal(await page.locator('.tabs').isVisible(), false);
+      assert.equal(await box.locator('button').count(), options.offline ? 1 : 0);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    console.log('ok - messages: no connection, outside of Word, Word too old');
+  };
+
+  // ---- every block type, with the different ways Word leaves empty paragraphs behind ----
+  const allBlocks = (surplus, desktop, exportTail) => async () => {
+    const name = `${surplus}${desktop ? '' : ', older Word'}`;
+    const { context, page, errors, ok, call, list, outline, start, mock } = await connected({ surplus, desktop, exportTail });
+    const blocks = ALL_BLOCKS.filter((b) => b.type !== 'picture'); // needs the internet
+    const old = await list();
+    const first = await ok('insert_blocks', { blocks, position: { after_heading: 'Aufgabe 1' }, theme: 'modern' });
+    assert.equal(first.first_index, 1, JSON.stringify(first));
+    let now = await list();
+    assert.equal(now.length, old.length + first.count, `${name}: exactly the new elements were added`);
+    assert.deepEqual([now[0], ...now.slice(1 + first.count)], old, `${name}: the old text is unchanged`);
+    const read = await outline();
+    assert.equal(read.elements.length, now.length);
+    assert.equal(read.worksheet.theme, 'modern');
+    assert.match((await ok('get_document_outline')).text, /Der Wasserkreislauf/);
+    const kinds = JSON.stringify(read.elements);
+    for (const k of ['"block":"box:rule"', '"task":{', '"graphic":{', '"heading_level":2', '"list_item":true']) assert.ok(kinds.includes(k), `${name}: ${k} is read back`);
+    const all = await ok('get_elements', { from: first.first_index, to: first.last_index });
+    assert.match(JSON.stringify(all), /Der Wasserkreislauf/);
+    const check = await ok('check_worksheet', { grade: 3 });
+    assert.equal(/"pages":\d/.test(JSON.stringify(check)), desktop, `${name}: ${JSON.stringify(check).slice(0, 300)}`);
+
+    // a box in place of a box: two tables next to each other for a moment
+    const box = read.elements.findIndex((e) => e.block === 'box:rule');
+    now = await list();
+    // (a box is a table with an empty paragraph after it)
+    const replaced = await ok('replace_elements', { from: box, to: box + 1, blocks: [{ ...BOX, title: 'Neu' }] });
+    assert.deepEqual([replaced.first_index, replaced.last_index], [box, box + 1]);
+    let after = await list();
+    assert.equal(after.length, now.length);
+    assert.match(after[box], /Neu/);
+    assert.deepEqual(after.filter((x, i) => i !== box), now.filter((x, i) => i !== box), `${name}: only the box changed`);
+    await ok('delete_elements', { from: 1, to: 3 });
+    assert.deepEqual(await list(), [after[0], ...after.slice(4)]);
+
+    // staves: insert, read, change; the old picture is replaced in the text
+    const staff = await ok('insert_staff', { abc: ABC, position: { after_paragraph_index: after.length - 5 } });
+    after = await list();
+    let o = await outline();
+    const at = o.elements.map((e) => !!e.abc).lastIndexOf(true);
+    assert.equal(o.elements[at].abc, ABC, JSON.stringify(staff));
+    await ok('replace_staff', { index: at, abc: ABC.replace('C D E F', 'G A B c') });
+    o = await outline();
+    assert.match(o.elements[at].abc, /G A B c/);
+    assert.equal((await list()).length, after.length);
+    assert.equal((await call('replace_staff', { index: 0, abc: ABC })).failed, true, 'no staff there');
+
+    const page1 = await ok('setup_page', { orientation: 'landscape', margins_cm: 2, columns: 2, header: { left: 'Schule', right: 'Klasse 3' }, page_numbers: true });
+    const [body, header, footer] = await Promise.all(['body', 'header', 'footer'].map((x) => mock('xml', x)));
+    assert.equal(/w:w="16838"/.test(body), desktop, `${name}: landscape`);
+    if (desktop) assert.match(body, /w:num="2"/);
+    else assert.match(JSON.stringify(page1), /Seite einrichten/, 'says what the user has to do');
+    assert.match(header, /Schule/);
+    assert.match(header, /w:tab /, 'the tab stops are kept');
+    assert.match(footer, /NUMPAGES/);
+    assert.match(footer, /w:tab /);
+
+    // the finished document in a real office program
+    const files = await page.evaluate(() => window.WordMock.files());
+    if (out) { fs.writeFileSync(path.join(out, `word-${surplus}.docx`), zip(files)); await page.screenshot({ path: path.join(out, `word-${surplus}.png`) }); }
+    if (fs.existsSync(path.join(CONVERTER, 'x2t'))) convert(zip(files), surplus);
+
+    // ---- places ----
+    const put = (position, blocks2 = [{ type: 'paragraph', text: 'neu' }]) => ok('insert_blocks', { position, blocks: blocks2 });
+    await start(EMPTY);
+    assert.equal((await put('cursor')).first_index, 0, 'an empty document is filled');
+    assert.deepEqual((await list()).filter((x) => x !== 'p:'), ['p:neu']);
+    // tables without the paragraph that the blocks bring along: Word would join them
+    const raw = async (req) => {
+      const res = await page.evaluate((x) => window.MusicEditor.run('build', { req: x }), { token: 't', elements: [{ t: 'table', rows: [{ cells: [{ content: [{ t: 'p', runs: [{ text: 'neu' }] }] }] }] }], ...req });
+      assert.equal(res.ok, true, JSON.stringify(res));
+      return res;
+    };
+    await start(p('A') + tbl('T'));
+    await raw({ op: 'insert', position: { after_paragraph_index: 1 } });
+    now = await list();
+    assert.deepEqual(now, ['p:A', 'tbl:T', 'p:', 'tbl:neu', 'p:'], name);
+    await start(tbl('T') + p('A') + tbl('U') + p('B'));
+    await raw({ op: 'insert', position: 'start' });
+    assert.deepEqual(await list(), ['tbl:neu', 'p:', 'tbl:T', 'p:A', 'tbl:U', 'p:B'], name);
+    await raw({ op: 'delete', from: 3, to: 3 });
+    assert.deepEqual(await list(), ['tbl:neu', 'p:', 'tbl:T', 'p:', 'tbl:U', 'p:B'], `${name}: only the text between two tables is deleted`);
+    let done = await raw({ op: 'replace', from: 2, to: 2 });
+    assert.deepEqual(await list(), ['tbl:neu', 'p:', 'tbl:neu', 'p:', 'tbl:U', 'p:B'], `${name}: a table in place of a table`);
+    assert.deepEqual([done.first_index, done.last_index], [2, 2]);
+    done = await raw({ op: 'replace', from: 3, to: 3 });
+    assert.deepEqual(await list(), ['tbl:neu', 'p:', 'tbl:neu', 'p:', 'tbl:neu', 'p:', 'tbl:U', 'p:B'], `${name}: a table between two tables`);
+    assert.deepEqual([done.first_index, done.last_index], [3, 5]);
+    done = await raw({ op: 'replace', from: 7, to: 7 });
+    assert.deepEqual((await list()).slice(6), ['tbl:U', 'p:', 'tbl:neu', 'p:'], `${name}: at the end of the document`);
+    await start(p('A') + p('B') + p('C'));
+    await mock('setCursor', 1);
+    assert.equal((await outline()).cursor_index, 1);
+    await put('cursor');
+    assert.deepEqual(await list(), ['p:A', 'p:B', 'p:neu', 'p:C']);
+    await put({ after_paragraph_index: 0 });
+    assert.deepEqual(await list(), ['p:A', 'p:neu', 'p:B', 'p:neu', 'p:C']);
+    // a paragraph with a line to write on: its copy next to it does not stay
+    const line = '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="000000"/></w:pBdr></w:pPr></w:p>';
+    await start(p('A') + line + line + p('B'));
+    await put({ after_paragraph_index: 1 });
+    assert.deepEqual(await list(), ['p:A', 'p:', 'p:neu', 'p:', 'p:B']);
+    assert.equal(((await mock('xml')).match(/pBdr>/g) || []).length / 2, 2, `${name}: two lines as before`);
+    await mock('setCursorInHeader');
+    assert.equal((await outline()).cursor_index, null, 'the cursor is in the header');
+    await ok('delete_elements', { from: 0, to: 4 });
+    assert.deepEqual(await list(), ['p:']);
+    assert.equal((await call('delete_elements', { from: 5, to: 9 })).failed, true);
+
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log(`ok - all blocks, places, page setup (empty paragraphs: ${name})`);
+  };
+
+  // ---- the user and the panel itself ----
+  const people = async () => {
+    const { context, page, errors, ok, call, list, outline, start } = await connected({ theme: { bodyBackgroundColor: '#262626', bodyForegroundColor: '#FFFFFF', controlBackgroundColor: '#404040' } });
+    assert.equal(await page.evaluate(() => window.Asc.plugin.info.documentTitle), 'Mein Arbeitsblatt.docx');
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), true, 'dark like Word');
+    await page.locator('.tab[data-tab=settings]').click();
+    await page.locator('#s-advanced summary').click();
+    assert.equal(await page.locator('#s-method').isVisible(), false, 'only Euro-Office has ways to insert');
+
+    // someone types further up while the assistant works: nothing wrong is deleted
+    for (const [length, note] of [[5, false], [6, true]]) { // before the old text is deleted; before the document is read again
+      await start(p('A') + p('B') + p('C') + p('D'));
+      await page.evaluate((n) => {
+        let typed = false;
+        window.WordMock.beforeSync(() => { if (!typed && window.WordMock.list().length === n) { typed = true; window.WordMock.addParagraph(0, 'getippt'); } });
+      }, length);
+      const r = await call('replace_elements', { from: 1, to: 1, blocks: [{ type: 'paragraph', text: 'neu' }] });
+      assert.deepEqual((await list()).filter((x) => x !== 'p:'), ['p:getippt', 'p:A', 'p:neu', 'p:C', 'p:D'], JSON.stringify(r));
+      assert.equal(/changed at the same time/.test(JSON.stringify(r)), note);
+      await page.evaluate(() => window.WordMock.beforeSync(null));
+    }
+
+    // music without an AI: insert, change the selected staff
+    await start(p('A'));
+    await page.locator('.tab[data-tab=manual]').click();
+    await page.evaluate(() => window.MusicEditor.getSelectedStaff()).then((s) => assert.equal(s.found, false));
+    await ok('insert_staff', { abc: ABC, position: { after_paragraph_index: 0 }, width_cm: 10 });
+    const index = (await outline()).elements.findIndex((e) => e.abc);
+    await page.evaluate((i) => window.WordMock.selectPicture(i), index);
+    const selected = await page.evaluate(() => window.MusicEditor.getSelectedStaff());
+    assert.equal(selected.abc, ABC);
+    assert.ok(Math.abs(selected.width_mm - 100) < 1, `width ${selected.width_mm}`);
+    assert.equal((await outline()).elements[index].selected, true);
+    // with the buttons of the music tab
+    await page.locator('#m-load').click();
+    await until(async () => (await page.locator('#m-abc').inputValue()) === ABC, 'the staff is loaded into the tab');
+    await page.locator('#m-abc').fill(ABC.replace('C D E F', 'G A B c'));
+    await page.locator('#m-width').fill('5');
+    await page.locator('#m-replace').click();
+    await until(async () => /G A B c/.test((await page.evaluate(() => window.MusicEditor.getSelectedStaff())).abc || ''), 'the staff is replaced');
+    const small = await page.evaluate(() => window.MusicEditor.getSelectedStaff());
+    assert.ok(Math.abs(small.width_mm - 50) < 1, `width ${small.width_mm}`);
+    await page.locator('#m-insert').click();
+    await until(async () => (await outline()).elements.filter((e) => e.abc).length === 2, 'a second staff is inserted');
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log('ok - typing meanwhile, title, dark design, selected staff');
+  };
+
+  function convert(docx, name) {
+    const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'worksheet-word-'));
+    try {
+      const fonts = path.join(process.env.HOME || '', '.local/share/euro-office/desktopeditors/data/fonts');
+      const from = path.join(dir, 'in.docx');
+      const pdf = path.join(dir, 'out.pdf');
+      fs.writeFileSync(from, docx);
+      fs.mkdirSync(path.join(dir, 'tmp'));
+      const fontDir = fs.existsSync(fonts) ? fonts : CONVERTER;
+      fs.writeFileSync(path.join(dir, 'p.xml'), '<?xml version="1.0" encoding="utf-8"?><TaskQueueDataConvert>' +
+        `<m_sFileFrom>${from}</m_sFileFrom><m_sFileTo>${pdf}</m_sFileTo><m_nFormatTo>513</m_nFormatTo><m_sFontDir>${fontDir}</m_sFontDir>` +
+        `<m_sAllFontsPath>${fontDir}/AllFonts.js</m_sAllFontsPath><m_sTempDir>${path.join(dir, 'tmp')}</m_sTempDir></TaskQueueDataConvert>`);
+      execFileSync(path.join(CONVERTER, 'x2t'), [path.join(dir, 'p.xml')], { env: { ...process.env, LD_LIBRARY_PATH: CONVERTER }, stdio: 'pipe' });
+      assert.ok(fs.statSync(pdf).size > 20000, 'the document has content');
+      if (out) fs.copyFileSync(pdf, path.join(out, `word-${name}.pdf`));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+
+  const results = await Promise.allSettled([messages(), allBlocks('one', true, false)(), allBlocks('two', true, true)(), allBlocks('none', false, false)(), allBlocks('before', true, false)(), people()]);
+  const failed = results.filter((r) => r.status === 'rejected');
+  for (const f of failed) console.error(f.reason);
+  assert.equal(failed.length, 0, `${failed.length} part(s) failed`);
+});

@@ -142,7 +142,7 @@
     return {
       type: 'paragraph', text: info.text, style: style.name, headingLevel: lvl,
       list: numPr ? val(numPr, 'numId') !== '0' : !!inherit(ctx.styles, styleId, function (s) { return s.list; }),
-      drawings: info.drawings, math: !!info.math, pageBreak: !!info.pageBreak,
+      drawings: info.drawings, math: !!info.math, pageBreak: !!info.pageBreak, sectionBreak: !!(pPr && child(pPr, 'sectPr')),
       line: !!(brd && attr(brd, 'val') && !/^(nil|none)$/.test(attr(brd, 'val'))),
       format: {
         font: direct.font || inherit(ctx.styles, styleId, function (s) { return s.format.font; }) || undefined,
@@ -233,7 +233,9 @@
     var list = e.type === 'table' ? [].concat.apply([], [].concat.apply([], e.rows)) : e.content;
     return list.reduce(function (all, x) { return all.concat(drawingsOf(x)); }, []);
   }
-  function isEmpty(e) { return !!e && e.type === 'paragraph' && !e.text.replace(/\s+/g, '') && !e.drawings.length && !e.math && !e.pageBreak; }
+  function isEmpty(e) { return !!e && e.type === 'paragraph' && !e.text.replace(/\s+/g, '') && !e.drawings.length && !e.math && !e.pageBreak && !e.sectionBreak; }
+  /** Nothing is lost when it is removed: not a line to write on. */
+  function isBlank(e) { return isEmpty(e) && !e.line; }
   function staffIn(e) { for (var i = 0; e.type === 'paragraph' && i < e.drawings.length; i++) if (isStaff(e.drawings[i].descr)) return { index: i, drawing: e.drawings[i] }; return null; }
   function info(e, name) { var found = null; drawingsOf(e).forEach(function (d) { if (!found) found = marker(d.descr, name); }); return found; }
   function shorten(s, max) { return s.length > max ? s.slice(0, max) + '…' : s; }
@@ -365,10 +367,10 @@
     if (pos === 'start') return { at: 0, drop: -1 };
     if (pos === 'end' || cursor == null || cursor < 0 || cursor >= count) {
       // before an empty paragraph at the end, if there is one
-      if (count === 1 && isEmpty(els[0])) return { at: 0, drop: 0 };
-      return { at: count && isEmpty(els[count - 1]) ? count - 1 : count, drop: -1 };
+      if (count === 1 && isBlank(els[0])) return { at: 0, drop: 0 };
+      return { at: count && isBlank(els[count - 1]) ? count - 1 : count, drop: -1 };
     }
-    return isEmpty(els[cursor]) ? { at: cursor, drop: cursor } : { at: cursor + 1, drop: -1 };
+    return isBlank(els[cursor]) ? { at: cursor, drop: cursor } : { at: cursor + 1, drop: -1 };
   }
 
   /**
@@ -402,6 +404,6 @@
 
   return {
     read: read, outline: outline, elements: elements, docInfo: docInfo, place: place, locate: locate,
-    isEmpty: isEmpty, staffIn: staffIn, isStaff: isStaff, plain: plain
+    isEmpty: isEmpty, isBlank: isBlank, staffIn: staffIn, isStaff: isStaff, plain: plain
   };
 });

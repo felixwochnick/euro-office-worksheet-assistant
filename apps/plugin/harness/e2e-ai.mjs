@@ -6,26 +6,9 @@
  *   pnpm e2e:ai [<screenshot-prefix>]
  */
 import assert from 'node:assert/strict';
-import { TOKEN, freePort, stop, until, withHarness } from './e2e-lib.mjs';
+import { TOKEN, freePort, mcp, stop, until, withHarness } from './e2e-lib.mjs';
 
 const shot = process.argv[2];
-
-let rpcId = 0;
-/** One MCP tool call, as an AI client sends it. */
-async function mcp(port, name, args) {
-  const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json', accept: 'application/json, text/event-stream',
-      'mcp-protocol-version': '2025-06-18', authorization: `Bearer ${TOKEN}`,
-    },
-    body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: 'tools/call', params: { name, arguments: args } }),
-  });
-  const text = await res.text();
-  assert.equal(res.status, 200, text);
-  const data = /^data: (.*)$/m.exec(text);
-  return JSON.parse(data ? data[1] : text);
-}
 
 await withHarness(async ({ startServer, open }) => {
   const [remotePort, localPort] = [await freePort(), await freePort()];

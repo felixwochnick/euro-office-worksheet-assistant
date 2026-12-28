@@ -7,7 +7,8 @@
  *   cmdBuild (runs inside the editor, builder API) --> paragraphs, tables, images, equations
  *
  * All functions passed to callCommand are self-contained (they run inside the editor and
- * only see Asc.scope).
+ * only see Asc.scope). Microsoft Word has no such commands: word-editor.js answers the same requests
+ * (MusicEditor.run) with Word's own document format.
  */
 (function (window) {
   'use strict';
@@ -659,8 +660,14 @@
   // Plugin-side helpers
   // ---------------------------------------------------------------------------
 
+  /** One of the commands above in the editor that is open: in Euro-Office the function itself, in Word its counterpart. */
+  function command(name, fn, scope, recalc) {
+    var editor = window.MusicEditor;
+    return editor.run ? editor.run(name, scope) : editor.callCommand(fn, scope, recalc);
+  }
+
   function docInfo() {
-    return window.MusicEditor.callCommand(cmdDocInfo, {}, false).then(function (r) {
+    return command('docInfo', cmdDocInfo, {}, false).then(function (r) {
       return r || { theme: null, lang: null, textWidthMm: 170, empty: false };
     }, function () {
       return { theme: null, lang: null, textWidthMm: 170, empty: false };
@@ -895,18 +902,18 @@
     var copy = {};
     Object.keys(req).forEach(function (k) { copy[k] = req[k]; });
     copy.token = token();
-    return window.MusicEditor.callCommand(cmdBuild, { req: copy }, true).then(function (r) {
+    return command('build', cmdBuild, { req: copy }, true).then(function (r) {
       return r || { ok: false, error: 'no answer from the editor' };
     });
   }
 
   function getElements(from, to) {
-    return window.MusicEditor.callCommand(cmdGetElements, { req: { from: from, to: to } }, false);
+    return command('getElements', cmdGetElements, { req: { from: from, to: to } }, false);
   }
 
   /** All elements with page information, for WorksheetCheck. */
   function checkData() {
-    return window.MusicEditor.callCommand(cmdGetElements, { req: { check: true } }, false);
+    return command('getElements', cmdGetElements, { req: { check: true } }, false);
   }
 
   // --- page setup ------------------------------------------------------------
@@ -995,7 +1002,7 @@
           }
           req.footer = [{ t: 'p', runs: threeParts(fs, false), tabs: tabs, after: 0 }];
         }
-        return window.MusicEditor.callCommand(cmdBuild, { req: req }, true).then(function (r) {
+        return command('build', cmdBuild, { req: req }, true).then(function (r) {
           return r || { ok: false, error: 'no answer from the editor' };
         });
       });

@@ -28,6 +28,7 @@ body {
 }
 
 .hidden { display: none !important; }
+:root.word .only-euro-office { display: none; } /* set by word-editor.js */
 
 .tabs { display: flex; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
 .tab {
