@@ -5,6 +5,8 @@
  *   outline(model, opts), elements(model, req), docInfo(model, props)
  *       -> the same answers as the commands for Euro-Office (cmdOutline in editor.js, cmdGetElements and cmdDocInfo in
  *          blocks.js), so that the agent, the MCP tools and the worksheet check do not know which editor is open.
+ *   place(model, position, cursor) -> { at, drop } or { error }     where new content goes (the rules of cmdBuild)
+ *   locate(model, levels) -> [[first, last], …] or null             the elements in Word's list of paragraphs
  *
  * model.elements[i] = { type: 'paragraph' | 'table' | 'blockLvlSdt', …, firstParagraph, lastParagraph }: the numbers count
  * the paragraphs as Word's body.paragraphs does (with those in tables, without text boxes).
@@ -328,5 +330,78 @@
     };
   }
 
-  return { read: read, outline: outline, elements: elements, docInfo: docInfo, isEmpty: isEmpty, staffIn: staffIn, isStaff: isStaff, plain: plain };
+  function norm(s) { return String(s || '').toLowerCase().replace(/[\s\u00a0]+/g, ' ').replace(/[\s:.\-–—)]+$/, '').trim(); }
+
+  /**
+   * position: 'cursor' (default), 'start', 'end', { after_paragraph_index }, { after_heading } (text or "Aufgabe 2").
+   * at = index of the first new element; drop = index of an empty paragraph that the new content replaces, else -1.
+   */
+  function place(model, position, cursor) {
+    var els = model.elements;
+    var count = els.length;
+    var pos = position;
+    if (pos && typeof pos === 'object' && pos.after_paragraph_index != null) {
+      var target = Number(pos.after_paragraph_index);
+      if (!(target >= 0 && target < count)) return { error: 'after_paragraph_index ' + target + ' is out of range (0..' + (count - 1) + ')' };
+      return { at: Math.floor(target) + 1, drop: -1 };
+    }
+    if (pos && typeof pos === 'object' && pos.after_heading) {
+      var needle = norm(pos.after_heading);
+      var number = /^(?:aufgabe|task|übung|exercise|nr\.?)\s*(\S+)$/i.exec(needle);
+      var best = -1;
+      var bestScore = 0;
+      els.forEach(function (e, i) {
+        if (e.type !== 'paragraph') return;
+        var text = norm(e.text);
+        var score = 0;
+        var task = number ? info(e, 'WSTASK ') : null;
+        if (task && norm(task.number) === norm(number[1])) score = 7;
+        if (!score && text && needle) score = text === needle ? 3 : text.indexOf(needle) === 0 ? 2 : text.indexOf(needle) !== -1 ? 1 : 0;
+        if (score && score < 7 && e.headingLevel !== null) score += 3;
+        if (score > bestScore) { best = i; bestScore = score; }
+      });
+      return best < 0 ? { error: 'No paragraph matching "' + pos.after_heading + '" found' } : { at: best + 1, drop: -1 };
+    }
+    if (pos === 'start') return { at: 0, drop: -1 };
+    if (pos === 'end' || cursor == null || cursor < 0 || cursor >= count) {
+      // before an empty paragraph at the end, if there is one
+      if (count === 1 && isEmpty(els[0])) return { at: 0, drop: 0 };
+      return { at: count && isEmpty(els[count - 1]) ? count - 1 : count, drop: -1 };
+    }
+    return isEmpty(els[cursor]) ? { at: cursor, drop: cursor } : { at: cursor + 1, drop: -1 };
+  }
+
+  /**
+   * Word lists all paragraphs of the document one after another, those in tables included; levels = how deep each of them
+   * is in tables (0 = not in a table). Returns the first and last paragraph of every element, or null when both views of
+   * the document do not fit together (then nothing may be deleted).
+   */
+  function locate(model, levels) {
+    var els = model.elements;
+    var out = [];
+    var at = 0;
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      var own = e.lastParagraph - e.firstParagraph + 1;
+      var first = at;
+      if (e.type === 'paragraph') {
+        if (levels[at] !== 0) return null;
+        at++;
+      } else if (e.type === 'table' && !(els[i + 1] && els[i + 1].type !== 'paragraph')) {
+        // Counted by the level: some versions of Word also list the end of every row.
+        while (levels[at] > 0) at++;
+        if (at - first < own) return null;
+      } else {
+        for (; at < first + own; at++) if (e.type === 'table' && !(levels[at] > 0)) return null;
+      }
+      if (at > levels.length) return null;
+      out.push([first, at - 1]);
+    }
+    return at === levels.length ? out : null;
+  }
+
+  return {
+    read: read, outline: outline, elements: elements, docInfo: docInfo, place: place, locate: locate,
+    isEmpty: isEmpty, staffIn: staffIn, isStaff: isStaff, plain: plain
+  };
 });

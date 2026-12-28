@@ -158,6 +158,37 @@ test('documents written by Word: content controls, changes, text boxes, inherite
   assert.throws(() => reader.read('<kaputt', DOMParser));
 });
 
+test('where new content goes', () => {
+  const p = (text, more) => ({ type: 'paragraph', text, drawings: [], headingLevel: null, ...more });
+  const task = (n) => ({ drawings: [{ descr: `Aufgabe WSTASK {"number":"${n}"}` }] });
+  const model = { elements: [p('Brüche', { headingLevel: 1 }), p('Wir üben Brüche kürzen.'), p('', task(1)), p(''), { type: 'table', rows: [] }, p('', task('2a')), p('')] };
+  const at = (position, cursor) => { const r = reader.place(model, position, cursor); return r.error || [r.at, r.drop]; };
+  assert.deepEqual(at('start', 5), [0, -1]);
+  assert.deepEqual(at('end', 0), [6, -1]);
+  assert.deepEqual(at('cursor', 1), [2, -1]);
+  assert.deepEqual(at('cursor', 3), [3, 3]); // the empty paragraph with the cursor
+  assert.deepEqual(at(undefined, null), [6, -1]); // cursor in a header: at the end
+  assert.deepEqual(at({ after_paragraph_index: 4 }), [5, -1]);
+  assert.match(at({ after_paragraph_index: 7 }), /out of range/);
+  assert.deepEqual(at({ after_heading: 'brüche:' }), [1, -1]);
+  assert.deepEqual(at({ after_heading: 'Aufgabe 2a' }), [6, -1]);
+  assert.match(at({ after_heading: 'Geometrie' }), /No paragraph matching/);
+  assert.deepEqual(reader.place({ elements: [p('')] }, 'end', 0), { at: 0, drop: 0 });
+});
+
+test('elements in Word\'s list of paragraphs', () => {
+  const p = (first) => ({ type: 'paragraph', firstParagraph: first, lastParagraph: first });
+  const t = (first, last) => ({ type: 'table', firstParagraph: first, lastParagraph: last });
+  const model = { elements: [p(0), t(1, 4), p(5), t(6, 7), t(8, 9), p(10)] };
+  assert.deepEqual(reader.locate(model, [0, 1, 1, 2, 1, 0, 1, 1, 1, 1, 0]), [[0, 0], [1, 4], [5, 5], [6, 7], [8, 9], [10, 10]]);
+  // with an additional paragraph at the end of each row
+  assert.deepEqual(reader.locate({ elements: [p(0), t(1, 4), p(5)] }, [0, 1, 1, 1, 1, 1, 1, 0]), [[0, 0], [1, 6], [7, 7]]);
+  // something was typed in between: no guess
+  assert.equal(reader.locate(model, [0, 1, 1, 2, 1, 0, 0, 1, 1, 1, 1, 0]), null);
+  assert.equal(reader.locate(model, [0, 1, 1]), null);
+  assert.equal(reader.locate({ elements: [p(0)] }, [0, 0]), null);
+});
+
 test('formulas', () => {
   const text = (latex) => { const r = omml.convert(latex); return [parse(`<x xmlns:m="m" xmlns:w="w">${r.xml}</x>`).documentElement.textContent.replace(/\u200b/g, ''), r.warnings.length]; };
   for (const [latex, expected] of [
