@@ -175,7 +175,7 @@ const nl: SiteContent = {
     items: [
       { title: 'Dezelfde tools', description: 'Alle bouwstenen, afbeeldingen, diagrammen, paginalay-out, controle, bewerken en notenbalken – gecontroleerd voordat er iets in het document komt.' },
       { title: 'Alleen je eigen documenten', description: 'Met inloggen via Nextcloud bereikt een assistent alleen de documenten van zijn eigen gebruiker.' },
-      { title: 'Jij houdt de regie', description: 'Het document wordt pas gekoppeld als je “KI-Zugriff erlauben” (AI-toegang toestaan) in de plugin aanzet. De toegang trek je in via Nextcloud.' }
+      { title: 'Jij houdt de regie', description: 'Je assistent bereikt een document alleen zolang de plugin daarin open is. Daar zet je de AI-toegang op elk moment uit; het inloggen trek je in via Nextcloud.' }
     ],
     clientsTitle: 'Getest',
     clientsText: 'Met de MCP TypeScript SDK (protocol 2026-07-28) en verzoeken in 2025-formaat, via HTTP en stdio. Gehoste assistenten zoals claude.ai, ChatGPT en Le Chat zijn nog niet getest met een openbare installatie.'
@@ -291,18 +291,18 @@ const nl: SiteContent = {
     tabs: { nextcloud: 'Nextcloud AIO', desktop: 'Desktopapp', docker: 'Eigen server', mcp: 'AI-assistent (MCP)' },
     nextcloud: [
       {
-        title: 'Plugin installeren',
-        description: 'Voer dit uit op de AIO-server. Het script kopieert de plugin naar de Euro-Office-container; met `--watch` installeert het de plugin na elke AIO-update automatisch opnieuw.',
-        codeLabel: 'Shell (AIO-server)'
-      },
-      {
         title: 'Server starten',
         description: 'De server bewaart de AI-sleutel, zoekt afbeeldingen en biedt het MCP-endpoint. Maak hem bereikbaar via HTTPS, bijv. als `https://arbeitsblatt.deine-schule.de`. Met `AUTH_MODE=nextcloud` logt elke leraar in met het eigen Nextcloud-account.',
         codeLabel: 'Shell'
       },
       {
+        title: 'Plugin installeren',
+        description: 'Voer dit uit op de AIO-server. Het script kopieert de plugin naar de Euro-Office-container; met `--watch` installeert het de plugin na elke AIO-update automatisch opnieuw. Met `--server` geef je het adres uit stap 1 op, zodat geen leraar het hoeft te kennen.',
+        codeLabel: 'Shell (AIO-server)'
+      },
+      {
         title: 'Inloggen in de editor',
-        description: 'Open een document → **Plugins** → **Werkblad-assistent** → **Einstellungen** (instellingen): vul het serveradres in en klik op **Mit Nextcloud anmelden** (inloggen met Nextcloud). Klaar. Eigen afbeeldingen zet je in de map `Arbeitsblatt-Bilder` in je Nextcloud.'
+        description: 'Open een document → **Plugins** → **Werkblad-assistent** → **Mit Nextcloud anmelden** (inloggen met Nextcloud) en sta de toegang toe in het venster. Klaar. Het tabblad **Eigene KI** (je eigen AI) legt stap voor stap uit hoe je Claude, ChatGPT of Le Chat koppelt. Eigen afbeeldingen zet je in de map `Arbeitsblatt-Bilder` in je Nextcloud.'
       }
     ],
     desktop: [
@@ -323,12 +323,12 @@ const nl: SiteContent = {
         description: '`deploy/` start Euro-Office met de plugin als volume, plus de server. Nextcloud gebruikt de Document Server daarna als externe server.',
         codeLabel: 'Shell'
       },
-      { title: 'Editor instellen', description: 'Vul in de plugin onder **Einstellungen** (instellingen) het serveradres en het token in (of log in met Nextcloud) en klik op “Verbindung testen” (verbinding testen).' }
+      { title: 'Editor instellen', description: 'Open een document → **Plugins** → **Werkblad-assistent** → **Mit Nextcloud anmelden** (inloggen met Nextcloud). Zonder Nextcloud vraagt de plugin één keer om de toegangscode (`PROXY_TOKEN`).' }
     ],
     mcp: [
       {
         title: 'Document koppelen',
-        description: 'Zet in het geopende document **Plugins → Werkblad-assistent → Einstellungen → KI-Zugriff erlauben** (instellingen → AI-toegang toestaan) aan; met de Worksheet Assistant-app staat dit al aan. Het paneel toont het MCP-adres.'
+        description: 'Open in het geopende document **Plugins → Werkblad-assistent**. Na het inloggen staat de AI-toegang aan; het tabblad **Eigene KI** (je eigen AI; zonder AI-chat: **KI**) toont het adres en een handleiding.'
       },
       {
         title: 'AI-assistent koppelen',

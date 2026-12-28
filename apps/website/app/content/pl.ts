@@ -175,7 +175,7 @@ const pl: SiteContent = {
     items: [
       { title: 'Te same narzędzia', description: 'Wszystkie elementy, obrazy, diagramy, układ strony, sprawdzanie, edycja i pięciolinie – sprawdzane, zanim cokolwiek trafi do dokumentu.' },
       { title: 'Tylko twoje dokumenty', description: 'Przy logowaniu przez Nextcloud asystent ma dostęp tylko do dokumentów swojego użytkownika.' },
-      { title: 'Kontrola pozostaje u ciebie', description: 'Dokument zostaje połączony dopiero po włączeniu „KI-Zugriff erlauben” (zezwól na dostęp AI) we wtyczce. Dostęp możesz cofnąć w Nextcloud.' }
+      { title: 'Kontrola pozostaje u ciebie', description: 'Asystent ma dostęp do dokumentu tylko wtedy, gdy wtyczka jest w nim otwarta. Dostęp AI wyłączysz tam w każdej chwili, a logowanie cofniesz w Nextcloud.' }
     ],
     clientsTitle: 'Przetestowano',
     clientsText: 'Z MCP TypeScript SDK (protokół 2026-07-28) i zapytaniami w formacie z 2025 r., przez HTTP i stdio. Hostowani asystenci, tacy jak claude.ai, ChatGPT i Le Chat, nie zostali jeszcze przetestowani z publiczną instalacją.'
@@ -291,18 +291,18 @@ const pl: SiteContent = {
     tabs: { nextcloud: 'Nextcloud AIO', desktop: 'Aplikacja desktopowa', docker: 'Własny serwer', mcp: 'Asystent AI (MCP)' },
     nextcloud: [
       {
-        title: 'Zainstaluj wtyczkę',
-        description: 'Uruchom na serwerze AIO. Skrypt kopiuje wtyczkę do kontenera Euro-Office; z opcją `--watch` po każdej aktualizacji AIO automatycznie instaluje ją ponownie.',
-        codeLabel: 'Shell (serwer AIO)'
-      },
-      {
         title: 'Uruchom serwer',
         description: 'Serwer przechowuje klucz AI, wyszukuje obrazy i udostępnia endpoint MCP. Zadbaj, by był dostępny przez HTTPS, np. pod adresem `https://worksheets.your-school.org`. Z `AUTH_MODE=nextcloud` każdy nauczyciel loguje się swoim kontem Nextcloud.',
         codeLabel: 'Shell'
       },
       {
+        title: 'Zainstaluj wtyczkę',
+        description: 'Uruchom na serwerze AIO. Skrypt kopiuje wtyczkę do kontenera Euro-Office; z opcją `--watch` po każdej aktualizacji AIO automatycznie instaluje ją ponownie. Opcją `--server` podajesz adres z kroku 1, więc żaden nauczyciel nie musi go znać.',
+        codeLabel: 'Shell (serwer AIO)'
+      },
+      {
         title: 'Zaloguj się w edytorze',
-        description: 'Otwórz dokument → **Plugins** → **Asystent kart pracy** → **Einstellungen** (ustawienia): wpisz adres serwera i kliknij **Mit Nextcloud anmelden** (zaloguj przez Nextcloud). Gotowe. Własne obrazy umieszczasz w folderze `Arbeitsblatt-Bilder` w swoim Nextcloud.'
+        description: 'Otwórz dokument → **Plugins** → **Asystent kart pracy** → **Mit Nextcloud anmelden** (zaloguj przez Nextcloud) i zezwól na dostęp w oknie. Gotowe. Karta **Eigene KI** (własna AI) pokazuje krok po kroku, jak podłączyć Claude, ChatGPT lub Le Chat. Własne obrazy umieszczasz w folderze `Arbeitsblatt-Bilder` w swoim Nextcloud.'
       }
     ],
     desktop: [
@@ -323,12 +323,12 @@ const pl: SiteContent = {
         description: '`deploy/` uruchamia Euro-Office z wtyczką jako wolumenem oraz serwer. Nextcloud korzysta potem z Document Server jako serwera zewnętrznego.',
         codeLabel: 'Shell'
       },
-      { title: 'Skonfiguruj edytor', description: 'We wtyczce w **Einstellungen** (ustawienia) wpisz adres serwera i token (albo zaloguj się przez Nextcloud) i kliknij „Verbindung testen” (testuj połączenie).' }
+      { title: 'Skonfiguruj edytor', description: 'Otwórz dokument → **Plugins** → **Asystent kart pracy** → **Mit Nextcloud anmelden** (zaloguj przez Nextcloud). Bez Nextcloud wtyczka raz pyta o kod dostępu (`PROXY_TOKEN`).' }
     ],
     mcp: [
       {
         title: 'Połącz dokument',
-        description: 'W otwartym dokumencie włącz **Plugins → Asystent kart pracy → Einstellungen → KI-Zugriff erlauben** (ustawienia → zezwól na dostęp AI) – z aplikacją Worksheet Assistant jest już włączone. Panel pokazuje adres MCP.'
+        description: 'W otwartym dokumencie otwórz **Plugins → Asystent kart pracy**. Po zalogowaniu dostęp AI jest włączony; karta **Eigene KI** (własna AI; bez czatu AI: **KI**) pokazuje adres i instrukcję.'
       },
       {
         title: 'Połącz asystenta AI',

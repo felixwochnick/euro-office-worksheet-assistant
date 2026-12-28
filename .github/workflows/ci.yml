@@ -31,9 +31,10 @@ jobs:
       - name: Build plugin
         run: bash scripts/build.sh
 
-      - name: Install script (syntax, systemd unit)
+      - name: Install script (syntax, server address, systemd unit)
         run: |
           bash -n scripts/install-aio.sh
+          bash scripts/test/install-aio.test.sh
           scripts/install-aio.sh --print-unit > /tmp/eurooffice-worksheet-assistant.service
           systemd-analyze verify /tmp/eurooffice-worksheet-assistant.service || true
 
@@ -52,6 +53,11 @@ jobs:
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
         run: pnpm e2e:ai
+
+      - name: End-to-end test (sign-in with a stand-in for Nextcloud, starts its own servers)
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: pnpm e2e:sign-in
 
       - name: Server Docker image builds
         run: docker build -f apps/server/Dockerfile -t worksheet-assistant-server:ci .

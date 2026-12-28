@@ -175,7 +175,7 @@ const it: SiteContent = {
     items: [
       { title: 'Gli stessi strumenti', description: 'Tutti i blocchi, immagini, diagrammi, layout della pagina, verifica, modifica e pentagrammi – tutto viene controllato prima di arrivare nel documento.' },
       { title: 'Solo i tuoi documenti', description: 'Con l’accesso tramite Nextcloud, un assistente raggiunge solo i documenti del proprio utente.' },
-      { title: 'Il controllo resta a te', description: 'Il documento si collega solo se attivi «KI-Zugriff erlauben» (consenti l’accesso IA) nel plugin. L’accesso lo revochi in Nextcloud.' }
+      { title: 'Il controllo resta a te', description: 'Il tuo assistente raggiunge un documento solo finché il plugin vi è aperto. Lì disattivi l’accesso IA quando vuoi; l’autorizzazione la revochi in Nextcloud.' }
     ],
     clientsTitle: 'Testato',
     clientsText: 'Con l’SDK TypeScript di MCP (protocollo 2026-07-28) e richieste in formato 2025, via HTTP e stdio. Gli assistenti ospitati come claude.ai, ChatGPT e Le Chat non sono ancora stati testati con un’installazione pubblica.'
@@ -291,18 +291,18 @@ const it: SiteContent = {
     tabs: { nextcloud: 'Nextcloud AIO', desktop: 'App desktop', docker: 'Server proprio', mcp: 'Assistente IA (MCP)' },
     nextcloud: [
       {
-        title: 'Installa il plugin',
-        description: 'Da eseguire sul server AIO. Lo script copia il plugin nel container di Euro-Office; con `--watch` lo reinstalla automaticamente dopo ogni aggiornamento di AIO.',
-        codeLabel: 'Shell (server AIO)'
-      },
-      {
         title: 'Avvia il server',
         description: 'Custodisce la chiave IA, cerca le immagini e fornisce l’endpoint MCP. Rendilo raggiungibile via HTTPS, ad es. come `https://arbeitsblatt.deine-schule.de`. Con `AUTH_MODE=nextcloud` ogni insegnante accede con il proprio account Nextcloud.',
         codeLabel: 'Shell'
       },
       {
+        title: 'Installa il plugin',
+        description: 'Da eseguire sul server AIO. Lo script copia il plugin nel container di Euro-Office; con `--watch` lo reinstalla automaticamente dopo ogni aggiornamento di AIO. Con `--server` imposti l’indirizzo del passo 1: nessun insegnante deve conoscerlo.',
+        codeLabel: 'Shell (server AIO)'
+      },
+      {
         title: 'Accedi nell’editor',
-        description: 'Apri un documento → **Plugins** → **Assistente schede** → **Einstellungen** (impostazioni): inserisci l’indirizzo del server e clicca su **Mit Nextcloud anmelden** (accedi con Nextcloud). Fatto. Le immagini personali le metti nella cartella `Arbeitsblatt-Bilder` del tuo Nextcloud.'
+        description: 'Apri un documento → **Plugins** → **Assistente schede** → **Mit Nextcloud anmelden** (accedi con Nextcloud) e consenti l’accesso nella finestra. Fatto. La scheda **Eigene KI** (la tua IA) spiega passo passo come collegare Claude, ChatGPT o Le Chat. Le immagini personali le metti nella cartella `Arbeitsblatt-Bilder` del tuo Nextcloud.'
       }
     ],
     desktop: [
@@ -323,12 +323,12 @@ const it: SiteContent = {
         description: '`deploy/` avvia Euro-Office con il plugin come volume, insieme al server. Nextcloud usa poi il Document Server come server esterno.',
         codeLabel: 'Shell'
       },
-      { title: 'Configura l’editor', description: 'Nelle **Einstellungen** (impostazioni) del plugin inserisci l’indirizzo del server e il token (o accedi con Nextcloud), poi clicca su «Verbindung testen» (verifica la connessione).' }
+      { title: 'Configura l’editor', description: 'Apri un documento → **Plugins** → **Assistente schede** → **Mit Nextcloud anmelden** (accedi con Nextcloud). Senza Nextcloud il plugin chiede una sola volta il codice di accesso (`PROXY_TOKEN`).' }
     ],
     mcp: [
       {
         title: 'Collega il documento',
-        description: 'Nel documento aperto attiva **Plugins → Assistente schede → Einstellungen → KI-Zugriff erlauben** (consenti l’accesso IA; con l’app Worksheet Assistant è già attivo). Il pannello mostra l’indirizzo MCP.'
+        description: 'Nel documento aperto apri **Plugins → Assistente schede**. Dopo l’accesso, l’accesso IA è attivo; la scheda **Eigene KI** (la tua IA; senza chat IA: **KI**) mostra l’indirizzo e una guida.'
       },
       {
         title: 'Collega il tuo assistente IA',

@@ -175,7 +175,7 @@ const en: SiteContent = {
     items: [
       { title: 'The same tools', description: 'All building blocks, pictures, diagrams, page layout, checking, editing and staves – checked before anything reaches the document.' },
       { title: 'Only your documents', description: 'With the Nextcloud sign-in, an assistant only reaches the documents of its user.' },
-      { title: 'You stay in control', description: 'Only “Allow AI access” in the plugin connects the document. You revoke the access in Nextcloud.' }
+      { title: 'You stay in control', description: 'Your assistant only reaches a document while the plugin is open in it. You switch the AI access off there at any time and revoke the sign-in in Nextcloud.' }
     ],
     clientsTitle: 'Tested',
     clientsText: 'With the MCP TypeScript SDK (protocol 2026-07-28) and 2025-era requests, over HTTP and stdio. Hosted assistants such as claude.ai, ChatGPT and Le Chat have not been tested against a public installation yet.'
@@ -291,18 +291,18 @@ const en: SiteContent = {
     tabs: { nextcloud: 'Nextcloud AIO', desktop: 'Desktop app', docker: 'Own server', mcp: 'AI assistant (MCP)' },
     nextcloud: [
       {
-        title: 'Install the plugin',
-        description: 'Run on the AIO server. The script copies the plugin into the Euro-Office container; with `--watch` it re-installs the plugin automatically after every AIO update.',
-        codeLabel: 'Shell (AIO server)'
-      },
-      {
         title: 'Start the server',
         description: 'It holds the AI key, searches for pictures and serves the MCP endpoint. Make it reachable via HTTPS, e.g. as `https://worksheets.your-school.org`. With `AUTH_MODE=nextcloud` every teacher signs in with their Nextcloud account.',
         codeLabel: 'Shell'
       },
       {
+        title: 'Install the plugin',
+        description: 'Run on the AIO server. The script copies the plugin into the Euro-Office container; with `--watch` it re-installs the plugin automatically after every AIO update. With `--server` you set the address from step 1, so no teacher has to know it.',
+        codeLabel: 'Shell (AIO server)'
+      },
+      {
         title: 'Sign in in the editor',
-        description: 'Open a document → **Plugins** → **Worksheet Assistant** → **Settings**: enter the server address and **Sign in with Nextcloud**. Done. You put your own pictures in the `Arbeitsblatt-Bilder` folder of your Nextcloud.'
+        description: 'Open a document → **Plugins** → **Worksheet Assistant** → **Sign in with Nextcloud** and allow the access in the window. Done. The tab **Own AI** shows step by step how to connect Claude, ChatGPT or Le Chat. You put your own pictures in the `Arbeitsblatt-Bilder` folder of your Nextcloud.'
       }
     ],
     desktop: [
@@ -323,12 +323,12 @@ const en: SiteContent = {
         description: '`deploy/` starts Euro-Office with the plugin as a volume plus the server. Nextcloud then uses the Document Server as an external server.',
         codeLabel: 'Shell'
       },
-      { title: 'Set up the editor', description: 'In the plugin’s **Settings**, enter the server address and the token (or sign in with Nextcloud) and “Test connection”.' }
+      { title: 'Set up the editor', description: 'Open a document → **Plugins** → **Worksheet Assistant** → **Sign in with Nextcloud**. Without Nextcloud the plugin asks once for the access code (`PROXY_TOKEN`).' }
     ],
     mcp: [
       {
         title: 'Connect the document',
-        description: 'In the open document switch on **Plugins → Worksheet Assistant → Settings → Allow AI access** (already on with the Worksheet Assistant app). The panel shows the MCP address.'
+        description: 'Open **Plugins → Worksheet Assistant** in the open document. After the sign-in the AI access is on; the tab **Own AI** (without the AI chat: **AI**) shows the address and a guide.'
       },
       {
         title: 'Connect your AI assistant',

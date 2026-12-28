@@ -79,20 +79,21 @@ function openInstall(tab: string) {
 // Commands are the same in every language.
 const code: Record<string, (string | null)[]> = {
   nextcloud: [
-    `curl -fsSL ${RAW}/scripts/install-aio.sh | sudo bash -s -- --watch`,
     `mkdir worksheet-server && cd worksheet-server
 curl -fsSLO ${RAW}/apps/server/compose.release.yml
 curl -fsSL ${RAW}/apps/server/.env.example -o .env
 nano .env   # AUTH_MODE=nextcloud, NEXTCLOUD_URL, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY
 docker compose -f compose.release.yml up -d`,
+    `curl -fsSL ${RAW}/scripts/install-aio.sh \\
+  | sudo bash -s -- --watch --server https://worksheets.example.org`,
     null
   ],
   desktop: [null, null, null],
   docker: [
     `git clone ${REPO}.git && cd euro-office-worksheet-assistant
-bash scripts/build.sh            # -> dist/worksheet-assistant/`,
+bash scripts/build.sh --server https://worksheets.example.org   # -> dist/worksheet-assistant/`,
     `cd deploy && cp .env.example .env
-nano .env   # JWT_SECRET, AUTH_MODE, PROXY_TOKEN, CORS_ORIGINS, LLM_API_KEY
+nano .env   # JWT_SECRET, AUTH_MODE, NEXTCLOUD_URL, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY
 docker compose up -d`,
     null
   ],

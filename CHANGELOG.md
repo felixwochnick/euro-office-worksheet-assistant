@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.0 – sign in with one click
+
+- **Nextcloud: teachers only click *Mit Nextcloud anmelden*.** The panel starts with a card that shows what is missing and
+  nothing else; after the confirmation in Nextcloud's window the chat is ready and the access for AI programs is on (once
+  switched off it stays off). No address, no token, no technical words; the tab *Noten* works without a sign-in.
+- **The administrator sets the server's address once:** `scripts/install-aio.sh --server https://…` (kept for updates) or
+  `scripts/build.sh --server https://…`. A new address reaches everybody at the next start although browsers and the
+  Document Server keep plugin files for a year.
+- **Tab *Eigene KI*** next to the chat (with Nextcloud): step-by-step guides for Claude, ChatGPT, Le Chat and other AI
+  programs.
+- **When something is wrong, the panel says what to do:** expired sign-in (a typed request stays in the input field),
+  server not reachable (tries again by itself, a hint for the administrator), wrong address or access code.
+- **Settings tidied:** account, access and house style first; address, access code, connection test and picture settings
+  under *Erweitert*. An address can be typed without `https://`.
+- **Security:** a sign-in is never sent to another server address that is entered or tested in the settings.
+- **Server: request limits count per signed-in person** instead of per IP, so that a school behind one connection does
+  not run into them; more sign-ins at the same time from one connection.
+- **Tests:** `pnpm e2e:sign-in`, a test for the installer, and the real Nextcloud test covers the new sign-in.
+
 ## 0.10.0 – connect the AI assistant you already use
 
 - **Desktop app: page *KI verbinden*** – one click each for Claude Desktop, Claude Code, ChatGPT/Codex, Antigravity (app

@@ -175,7 +175,7 @@ const de: SiteContent = {
     items: [
       { title: 'Dieselben Werkzeuge', description: 'Alle Bausteine, Bilder, Diagramme, Seitenlayout, Prüfung, Bearbeiten und Notenzeilen – geprüft, bevor etwas ins Dokument kommt.' },
       { title: 'Nur deine Dokumente', description: 'Mit der Nextcloud-Anmeldung erreicht jeder Assistent nur die Dokumente seiner Nutzerin oder seines Nutzers.' },
-      { title: 'Du behältst die Kontrolle', description: 'Erst „KI-Zugriff erlauben“ im Plugin verbindet das Dokument. Den Zugriff widerrufst du in Nextcloud.' }
+      { title: 'Du behältst die Kontrolle', description: 'Dein Assistent erreicht ein Dokument nur, solange das Plugin darin geöffnet ist. Den KI-Zugriff schaltest du dort jederzeit aus, die Anmeldung widerrufst du in Nextcloud.' }
     ],
     clientsTitle: 'Getestet',
     clientsText: 'Mit dem MCP-TypeScript-SDK (Protokoll 2026-07-28) und 2025er-Anfragen, über HTTP und stdio. Gehostete Assistenten wie claude.ai, ChatGPT und Le Chat wurden noch nicht gegen eine öffentliche Installation getestet.'
@@ -291,18 +291,18 @@ const de: SiteContent = {
     tabs: { nextcloud: 'Nextcloud AIO', desktop: 'Desktop-App', docker: 'Eigener Server', mcp: 'KI-Assistent (MCP)' },
     nextcloud: [
       {
-        title: 'Plugin installieren',
-        description: 'Auf dem AIO-Server ausführen. Das Skript kopiert das Plugin in den Euro-Office-Container; mit `--watch` spielt es das Plugin nach jedem AIO-Update automatisch wieder ein.',
-        codeLabel: 'Shell (AIO-Server)'
-      },
-      {
         title: 'Server starten',
         description: 'Er hält den KI-Schlüssel, sucht Bilder und bietet den MCP-Endpunkt. Per HTTPS erreichbar machen, z. B. als `https://arbeitsblatt.deine-schule.de`. Mit `AUTH_MODE=nextcloud` meldet sich jede Lehrkraft mit ihrem Nextcloud-Konto an.',
         codeLabel: 'Shell'
       },
       {
+        title: 'Plugin installieren',
+        description: 'Auf dem AIO-Server ausführen. Das Skript kopiert das Plugin in den Euro-Office-Container; mit `--watch` spielt es das Plugin nach jedem AIO-Update automatisch wieder ein. Mit `--server` trägst du die Adresse aus Schritt 1 ein, dann muss sie keine Lehrkraft kennen.',
+        codeLabel: 'Shell (AIO-Server)'
+      },
+      {
         title: 'Im Editor anmelden',
-        description: 'Dokument öffnen → **Plugins** → **Arbeitsblatt-Assistent** → **Einstellungen**: Server-Adresse eintragen und **Mit Nextcloud anmelden**. Fertig. Eigene Bilder legst du im Ordner `Arbeitsblatt-Bilder` deiner Nextcloud ab.'
+        description: 'Dokument öffnen → **Plugins** → **Arbeitsblatt-Assistent** → **Mit Nextcloud anmelden**, im Fenster den Zugriff erlauben. Fertig. Im Tab **Eigene KI** steht Schritt für Schritt, wie du Claude, ChatGPT oder Le Chat verbindest. Eigene Bilder legst du im Ordner `Arbeitsblatt-Bilder` deiner Nextcloud ab.'
       }
     ],
     desktop: [
@@ -323,12 +323,12 @@ const de: SiteContent = {
         description: '`deploy/` startet Euro-Office mit dem Plugin als Volume und den Server dazu. Nextcloud nutzt den Document Server dann als externen Server.',
         codeLabel: 'Shell'
       },
-      { title: 'Im Editor einrichten', description: 'Im Plugin unter **Einstellungen** die Server-Adresse und das Token eintragen (oder mit Nextcloud anmelden) und „Verbindung testen“.' }
+      { title: 'Im Editor einrichten', description: 'Dokument öffnen → **Plugins** → **Arbeitsblatt-Assistent** → **Mit Nextcloud anmelden**. Ohne Nextcloud fragt das Plugin einmal nach dem Zugangscode (`PROXY_TOKEN`).' }
     ],
     mcp: [
       {
         title: 'Dokument verbinden',
-        description: 'Im geöffneten Dokument **Plugins → Arbeitsblatt-Assistent → Einstellungen → KI-Zugriff erlauben** einschalten (mit der App Arbeitsblatt-Assistent schon an). Das Panel zeigt die MCP-Adresse.'
+        description: 'Im geöffneten Dokument **Plugins → Arbeitsblatt-Assistent** öffnen. Nach der Anmeldung ist der KI-Zugriff an; der Tab **Eigene KI** (ohne KI-Chat: **KI**) zeigt die Adresse und eine Anleitung.'
       },
       {
         title: 'KI-Assistent verbinden',

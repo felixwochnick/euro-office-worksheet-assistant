@@ -217,7 +217,7 @@ const fr: SiteContent = {
       { title: 'Uniquement vos documents', description: 'Avec la connexion Nextcloud, un assistant n’accède qu’aux documents de son utilisateur.' },
       {
         title: 'Vous gardez le contrôle',
-        description: 'Le document n’est connecté que si vous activez « KI-Zugriff erlauben » (autoriser l’accès IA) dans le plugin. Vous révoquez l’accès dans Nextcloud.'
+        description: 'Votre assistant n’accède à un document que tant que le plugin y est ouvert. Vous y désactivez l’accès IA à tout moment et révoquez la connexion dans Nextcloud.'
       }
     ],
     clientsTitle: 'Testé',
@@ -341,18 +341,18 @@ const fr: SiteContent = {
     tabs: { nextcloud: 'Nextcloud AIO', desktop: 'Application de bureau', docker: 'Votre serveur', mcp: 'Assistant IA (MCP)' },
     nextcloud: [
       {
-        title: 'Installer le plugin',
-        description: 'À exécuter sur le serveur AIO. Le script copie le plugin dans le conteneur Euro-Office ; avec `--watch`, il réinstalle automatiquement le plugin après chaque mise à jour d’AIO.',
-        codeLabel: 'Shell (serveur AIO)'
-      },
-      {
         title: 'Démarrer le serveur',
         description: 'Il conserve la clé d’IA, cherche les images et fournit le point d’accès MCP. Rendez-le accessible en HTTPS, p. ex. à l’adresse `https://worksheets.your-school.org`. Avec `AUTH_MODE=nextcloud`, chaque enseignant se connecte avec son compte Nextcloud.',
         codeLabel: 'Shell'
       },
       {
+        title: 'Installer le plugin',
+        description: 'À exécuter sur le serveur AIO. Le script copie le plugin dans le conteneur Euro-Office ; avec `--watch`, il réinstalle automatiquement le plugin après chaque mise à jour d’AIO. Avec `--server`, vous indiquez l’adresse de l’étape 1 : aucun enseignant n’a besoin de la connaître.',
+        codeLabel: 'Shell (serveur AIO)'
+      },
+      {
         title: 'Se connecter dans l’éditeur',
-        description: 'Ouvrez un document → **Plugins** → **Assistant fiches de travail** → **Einstellungen** (paramètres) : saisissez l’adresse du serveur et cliquez sur **Mit Nextcloud anmelden** (se connecter avec Nextcloud). C’est tout. Vos propres images vont dans le dossier `Arbeitsblatt-Bilder` de votre Nextcloud.'
+        description: 'Ouvrez un document → **Plugins** → **Assistant fiches de travail** → **Mit Nextcloud anmelden** (se connecter avec Nextcloud) et autorisez l’accès dans la fenêtre. C’est tout. L’onglet **Eigene KI** (votre IA) explique pas à pas comment connecter Claude, ChatGPT ou Le Chat. Vos propres images vont dans le dossier `Arbeitsblatt-Bilder` de votre Nextcloud.'
       }
     ],
     desktop: [
@@ -375,13 +375,13 @@ const fr: SiteContent = {
       },
       {
         title: 'Configurer l’éditeur',
-        description: 'Dans les **Einstellungen** (paramètres) du plugin, saisissez l’adresse du serveur et le jeton (ou connectez-vous avec Nextcloud), puis cliquez sur « Verbindung testen » (tester la connexion).'
+        description: 'Ouvrez un document → **Plugins** → **Assistant fiches de travail** → **Mit Nextcloud anmelden** (se connecter avec Nextcloud). Sans Nextcloud, le plugin demande une seule fois le code d’accès (`PROXY_TOKEN`).'
       }
     ],
     mcp: [
       {
         title: 'Connecter le document',
-        description: 'Dans le document ouvert, activez **Plugins → Assistant fiches de travail → Einstellungen → KI-Zugriff erlauben** (autoriser l’accès IA ; déjà activé avec l’application Worksheet Assistant). Le panneau affiche l’adresse MCP.'
+        description: 'Dans le document ouvert, ouvrez **Plugins → Assistant fiches de travail**. Après la connexion, l’accès IA est activé ; l’onglet **Eigene KI** (votre IA ; sans chat IA : **KI**) affiche l’adresse et un guide.'
       },
       {
         title: 'Connecter votre assistant IA',
