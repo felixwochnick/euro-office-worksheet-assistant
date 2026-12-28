@@ -1,0 +1,332 @@
+/*
+ * worksheet-docx-read.js – reads a Word document for the assistant (MIT License).
+ *
+ *   read(ooxml, DOMParser?)  -> model      ooxml = the "flat" package from Word's getOoxml()
+ *   outline(model, opts), elements(model, req), docInfo(model, props)
+ *       -> the same answers as the commands for Euro-Office (cmdOutline in editor.js, cmdGetElements and cmdDocInfo in
+ *          blocks.js), so that the agent, the MCP tools and the worksheet check do not know which editor is open.
+ *
+ * model.elements[i] = { type: 'paragraph' | 'table' | 'blockLvlSdt', …, firstParagraph, lastParagraph }: the numbers count
+ * the paragraphs as Word's body.paragraphs does (with those in tables, without text boxes).
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.WorksheetDocxRead = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var HEADING = /^(heading|überschrift|title|titel)\s*(\d*)/i;
+  // Content that is not part of the paragraph's own text.
+  var SKIP = { txbxContent: 1, Fallback: 1, del: 1, moveFrom: 1, instrText: 1, delText: 1, pPr: 1, rPr: 1, tblPr: 1, trPr: 1, tcPr: 1, sectPr: 1 };
+
+  function kids(node) {
+    var out = [];
+    for (var n = node && node.firstChild; n; n = n.nextSibling) if (n.nodeType === 1) out.push(n);
+    return out;
+  }
+  function child(node, name) {
+    for (var n = node && node.firstChild; n; n = n.nextSibling) if (n.nodeType === 1 && n.localName === name) return n;
+    return null;
+  }
+  function attr(node, name) {
+    if (!node) return null;
+    var list = node.attributes;
+    for (var i = 0; i < list.length; i++) if (list[i].localName === name || list[i].name === name) return list[i].value;
+    return null;
+  }
+  function val(node, name) { var c = child(node, name); return c ? attr(c, 'val') : null; }
+  function on(node, name) { var c = child(node, name); if (!c) return null; var v = attr(c, 'val'); return !(v === '0' || v === 'false' || v === 'off' || v === 'none'); }
+  function mm(twips) { return Number(twips) / 1440 * 25.4; }
+  function round1(v) { return Math.round(v * 10) / 10; }
+  function marker(text, m) {
+    var k = text ? String(text).indexOf(m) : -1;
+    if (k === -1) return null;
+    try { return JSON.parse(String(text).slice(k + m.length)); } catch (e) { return null; }
+  }
+  function isStaff(text) { return /^\s*X:\s*\d+/.test(text || ''); }
+
+  // --- styles --------------------------------------------------------------
+  function readStyles(node) {
+    var map = {};
+    kids(node).forEach(function (s) {
+      if (s.localName !== 'style' || attr(s, 'type') !== 'paragraph') return;
+      var pPr = child(s, 'pPr');
+      map[attr(s, 'styleId')] = {
+        name: val(s, 'name') || '', basedOn: val(s, 'basedOn'), outline: pPr ? val(pPr, 'outlineLvl') : null,
+        list: !!(pPr && child(pPr, 'numPr')), format: runFormat(child(s, 'rPr'))
+      };
+      if (attr(s, 'default') === '1') map[''] = map[attr(s, 'styleId')];
+    });
+    return map;
+  }
+  function inherit(styles, id, get) {
+    var seen = 0;
+    for (var s = styles[id || '']; s && seen < 20; s = styles[s.basedOn], seen++) { var v = get(s); if (v !== null && v !== undefined && v !== false) return v; }
+    return null;
+  }
+  function runFormat(rPr) {
+    if (!rPr) return {};
+    var f = {};
+    var fonts = child(rPr, 'rFonts');
+    if (fonts && attr(fonts, 'ascii')) f.font = attr(fonts, 'ascii');
+    var size = Number(val(rPr, 'sz'));
+    if (size) f.size = size / 2;
+    if (on(rPr, 'b') !== null) f.bold = on(rPr, 'b');
+    return f;
+  }
+
+  // --- content ---------------------------------------------------------------
+  /** An equation as one line of text: (1)/(2), x^(2), √(x). */
+  function mathText(node) {
+    var out = '';
+    kids(node).forEach(function (c) {
+      var n = c.localName;
+      function part(name) { var t = mathText(child(c, name)).replace(/\u200b/g, ''); return t.length > 1 ? '(' + t + ')' : t; }
+      if (n === 't') out += c.textContent;
+      else if (n === 'f') out += part('num') + '/' + part('den');
+      else if (n === 'sSup') out += mathText(child(c, 'e')) + '^' + part('sup');
+      else if (n === 'sSub') out += mathText(child(c, 'e')) + '_' + part('sub');
+      else if (n === 'sSubSup') out += mathText(child(c, 'e')) + '_' + part('sub') + '^' + part('sup');
+      else if (n === 'rad') out += (part('deg') || '') + '√' + part('e');
+      else if (n === 'nary') out += (attr(child(child(c, 'naryPr'), 'chr'), 'val') || '∫') + (part('sub') && '_' + part('sub')) + (part('sup') && '^' + part('sup')) + ' ' + mathText(child(c, 'e'));
+      else if (n === 'd') {
+        var pr = child(c, 'dPr');
+        var open = child(pr, 'begChr');
+        var close = child(pr, 'endChr');
+        out += (open ? attr(open, 'val') : '(') + mathText(c) + (close ? attr(close, 'val') : ')');
+      } else out += mathText(c);
+    });
+    return out;
+  }
+  function collect(node, info) {
+    kids(node).forEach(function (c) {
+      var n = c.localName;
+      if (n === 't') info.text += c.textContent;
+      else if (n === 'tab') info.text += '\t';
+      else if (n === 'br' || n === 'cr') { if (attr(c, 'type') === 'page') info.pageBreak = true; else info.text += '\n'; }
+      else if (n === 'noBreakHyphen') info.text += '\u2011';
+      else if (n === 'sym') info.text += ({ '\uf0a8': '☐', '\uf0fe': '☒' })[String.fromCharCode(parseInt(attr(c, 'char') || '0', 16))] || '•';
+      else if (n === 'oMath') { info.text += mathText(c); info.math = true; }
+      else if (n === 'drawing') collectDrawing(c, info);
+      else if (n === 'pict' || n === 'object') info.drawings.push({ descr: null, title: null, wEmu: 0, hEmu: 0 });
+      else if (!SKIP[n]) {
+        if (n === 'r' && !info.first && child(c, 't')) info.first = c;
+        collect(c, info);
+      }
+    });
+    return info;
+  }
+  function collectDrawing(node, info) {
+    kids(node).forEach(function (box) { // wp:inline or wp:anchor
+      var pr = child(box, 'docPr');
+      var ext = child(box, 'extent');
+      info.drawings.push({ descr: pr ? attr(pr, 'descr') : null, title: pr ? attr(pr, 'title') : null, wEmu: Number(attr(ext, 'cx')) || 0, hEmu: Number(attr(ext, 'cy')) || 0, inline: box.localName === 'inline' });
+    });
+  }
+  function paragraph(p, ctx) {
+    var pPr = child(p, 'pPr');
+    var info = collect(p, { text: '', drawings: [], first: null });
+    var styleId = pPr ? val(pPr, 'pStyle') : null;
+    var outline = pPr ? val(pPr, 'outlineLvl') : null;
+    if (outline === null) outline = inherit(ctx.styles, styleId, function (s) { return s.outline; });
+    var numPr = pPr ? child(pPr, 'numPr') : null;
+    var style = ctx.styles[styleId || ''] || ctx.styles[''] || { name: styleId || '' };
+    var lvl = outline !== null && Number(outline) >= 0 && Number(outline) < 9 ? Number(outline) + 1 : null;
+    var m = HEADING.exec(style.name);
+    if (m && lvl === null) lvl = m[2] ? parseInt(m[2], 10) : 1;
+    var brd = pPr ? child(child(pPr, 'pBdr'), 'bottom') : null;
+    var direct = info.first ? runFormat(child(info.first, 'rPr')) : {};
+    ctx.paragraphs++;
+    return {
+      type: 'paragraph', text: info.text, style: style.name, headingLevel: lvl,
+      list: numPr ? val(numPr, 'numId') !== '0' : !!inherit(ctx.styles, styleId, function (s) { return s.list; }),
+      drawings: info.drawings, math: !!info.math, pageBreak: !!info.pageBreak,
+      line: !!(brd && attr(brd, 'val') && !/^(nil|none)$/.test(attr(brd, 'val'))),
+      format: {
+        font: direct.font || inherit(ctx.styles, styleId, function (s) { return s.format.font; }) || undefined,
+        size: direct.size || inherit(ctx.styles, styleId, function (s) { return s.format.size; }) || undefined,
+        bold: direct.bold !== undefined ? direct.bold : !!inherit(ctx.styles, styleId, function (s) { return s.format.bold; })
+      }
+    };
+  }
+  function table(t, ctx) {
+    var pr = child(t, 'tblPr');
+    var rows = [];
+    function rowsOf(node) {
+      kids(node).forEach(function (r) {
+        if (r.localName === 'sdt') return rowsOf(child(r, 'sdtContent'));
+        if (r.localName !== 'tr') return;
+        var cells = [];
+        (function cellsOf(n) {
+          kids(n).forEach(function (c) {
+            if (c.localName === 'sdt') cellsOf(child(c, 'sdtContent'));
+            else if (c.localName === 'tc') cells.push(blocks(c, ctx));
+          });
+        })(r);
+        rows.push(cells);
+      });
+    }
+    rowsOf(t);
+    return { type: 'table', rows: rows, description: pr ? val(pr, 'tblDescription') : null };
+  }
+  function blocks(node, ctx) {
+    var out = [];
+    kids(node).forEach(function (c) {
+      var first = ctx.paragraphs;
+      var e = null;
+      if (c.localName === 'p') e = paragraph(c, ctx);
+      else if (c.localName === 'tbl') e = table(c, ctx);
+      else if (c.localName === 'sdt') e = { type: 'blockLvlSdt', content: blocks(child(c, 'sdtContent'), ctx) };
+      else if (c.localName === 'ins' || c.localName === 'moveTo' || c.localName === 'customXml') { out = out.concat(blocks(c, ctx)); return; }
+      if (!e) return;
+      e.firstParagraph = first;
+      e.lastParagraph = ctx.paragraphs - 1;
+      out.push(e);
+    });
+    return out;
+  }
+  function section(body) {
+    var s = child(body, 'sectPr');
+    var res = { pageWidthMm: 210, pageHeightMm: 297, textWidthMm: 170, topMm: 20, bottomMm: 20, leftMm: 20, rightMm: 20, columns: 1, known: false };
+    var size = child(s, 'pgSz');
+    var mar = child(s, 'pgMar');
+    if (!size || !mar) return res;
+    res.known = true;
+    res.pageWidthMm = round1(mm(attr(size, 'w')));
+    res.pageHeightMm = round1(mm(attr(size, 'h')));
+    ['top', 'bottom', 'left', 'right'].forEach(function (k) { res[k + 'Mm'] = Math.abs(mm(attr(mar, k) || 0)); });
+    var width = mm(attr(size, 'w')) - res.leftMm - res.rightMm;
+    var cols = child(s, 'cols');
+    var n = cols ? Number(attr(cols, 'num')) || 1 : 1;
+    if (n > 1) { res.columns = n; width = (width - (n - 1) * mm(attr(cols, 'space') || 720)) / n; }
+    res.textWidthMm = round1(width);
+    return res;
+  }
+
+  function read(ooxml, Parser) {
+    var P = Parser || (typeof DOMParser !== 'undefined' ? DOMParser : null);
+    var xml = new P().parseFromString(String(ooxml), 'text/xml');
+    var parts = {};
+    var top = xml.documentElement;
+    if (!top || top.localName === 'parsererror' || top.getElementsByTagName('parsererror').length) throw new Error('the document could not be read');
+    if (top.localName === 'package') {
+      kids(top).forEach(function (p) { var data = child(p, 'xmlData'); if (data) parts[attr(p, 'name')] = kids(data)[0]; });
+    } else parts['/word/document.xml'] = top;
+    var body = child(parts['/word/document.xml'], 'body');
+    if (!body) throw new Error('the document has no body');
+    var ctx = { styles: readStyles(parts['/word/styles.xml']), paragraphs: 0 };
+    var elements = blocks(body, ctx);
+    return { elements: elements, paragraphs: ctx.paragraphs, section: section(body) };
+  }
+
+  // --- answers ------------------------------------------------------------------
+  function plain(e) {
+    if (e.type === 'paragraph') return e.text;
+    if (e.type === 'table') return e.rows.map(function (r) { return r.map(cellText).join(' | '); }).join(' | ');
+    return e.content.map(plain).join('\n');
+  }
+  function cellText(cell) { return cell.map(plain).join('\n'); }
+  function drawingsOf(e) {
+    if (e.type === 'paragraph') return e.drawings;
+    var list = e.type === 'table' ? [].concat.apply([], [].concat.apply([], e.rows)) : e.content;
+    return list.reduce(function (all, x) { return all.concat(drawingsOf(x)); }, []);
+  }
+  function isEmpty(e) { return !!e && e.type === 'paragraph' && !e.text.replace(/\s+/g, '') && !e.drawings.length && !e.math && !e.pageBreak; }
+  function staffIn(e) { for (var i = 0; e.type === 'paragraph' && i < e.drawings.length; i++) if (isStaff(e.drawings[i].descr)) return { index: i, drawing: e.drawings[i] }; return null; }
+  function info(e, name) { var found = null; drawingsOf(e).forEach(function (d) { if (!found) found = marker(d.descr, name); }); return found; }
+  function shorten(s, max) { return s.length > max ? s.slice(0, max) + '…' : s; }
+  function shortGraphic(g) {
+    var out = {};
+    Object.keys(g).forEach(function (k) {
+      var v = JSON.stringify(g[k]);
+      out[k] = v && v.length > 300 ? (typeof g[k] === 'string' ? g[k].slice(0, 120) + '…' : '…') : g[k];
+    });
+    return out;
+  }
+
+  /** opts: { maxText, maxElements, cursor (element index or null), selected, props: { theme, lang } } */
+  function outline(model, opts) {
+    var max = opts.maxElements || 300;
+    var count = model.elements.length;
+    var cursor = opts.cursor != null && opts.cursor >= 0 && opts.cursor < count ? opts.cursor : null;
+    var res = { elements: [], total_elements: count, cursor_index: cursor, cursor_source: cursor === null ? null : 'api', truncated: count > max, worksheet: { theme: (opts.props && opts.props.theme) || null, lang: (opts.props && opts.props.lang) || null } };
+    var from = res.truncated ? Math.max(0, Math.min((cursor || 0) - Math.floor(max / 2), count - max)) : 0;
+    var staffNo = 0;
+    model.elements.forEach(function (e, i) {
+      var staff = staffIn(e);
+      if (staff) staffNo++;
+      if (i < from || i >= from + max) return;
+      var item = { index: i, type: e.type, text: shorten(plain(e).replace(/[\r\n]+/g, ' '), opts.maxText || 300) };
+      if (e.type === 'paragraph') {
+        item.style = e.style;
+        item.is_heading = e.headingLevel !== null;
+        item.heading_level = e.headingLevel;
+        if (e.drawings.length) item.has_image = true;
+        if (staff) { item.staff_number = staffNo; item.abc = shorten(staff.drawing.descr, 2000); }
+        if (i === opts.selected) item.selected = true;
+        if (e.list) item.list_item = true;
+        var task = info(e, 'WSTASK ');
+        var graphic = info(e, 'WSGRAPHIC ');
+        if (task) item.task = task;
+        if (graphic) item.graphic = shortGraphic(graphic);
+      } else if (e.type === 'table') {
+        item.rows = e.rows.length;
+        item.cols = e.rows[0] ? e.rows[0].length : 0;
+        var bl = marker(e.description, 'WSBLOCK ');
+        if (bl) item.block = bl.type + (bl.variant ? ':' + bl.variant : '');
+      }
+      res.elements.push(item);
+    });
+    return res;
+  }
+
+  /** req: { from, to } or { check: true }; layout: { pages, last_page_fill, page(i) -> [start, end] } when Word tells it. */
+  function elements(model, req, layout) {
+    var count = model.elements.length;
+    var check = !!req.check;
+    var from = check ? 0 : Math.max(0, Number(req.from) || 0);
+    var to = check ? count - 1 : Math.min(count - 1, req.to == null ? from : Number(req.to));
+    var out = [];
+    for (var i = from; i <= to && out.length < (check ? 600 : 60); i++) {
+      var e = model.elements[i];
+      var item = { index: i, type: e.type };
+      if (e.type === 'paragraph') {
+        item.text = e.text.slice(0, check ? 2000 : 4000);
+        item.style = e.style;
+        if (HEADING.test(e.style)) { item.is_heading = true; item.heading_level = e.headingLevel || 1; }
+        item.list_item = e.list;
+        if (e.drawings.length) {
+          item.has_image = true;
+          var staff = staffIn(e);
+          if (staff) item.abc = staff.drawing.descr;
+          var task = info(e, 'WSTASK ');
+          var g = info(e, 'WSGRAPHIC ');
+          if (task) item.task = task;
+          if (g) { item.graphic = g; if (!check && g.svg && g.svg.length > 3000) g.svg = g.svg.slice(0, 3000) + '…'; }
+        }
+        if (isEmpty(e)) { item.empty = true; if (e.line) item.line = true; }
+        if (!check) item.format = e.format;
+      } else if (e.type === 'table') {
+        item.rows = e.rows.slice(0, check ? 30 : 40).map(function (r) { return r.slice(0, 12).map(function (c) { return cellText(c).slice(0, 500); }); });
+        if (check) { item.text = item.rows.map(function (r) { return r.join(' | '); }).join(' | ').slice(0, 3000); var tg = info(e, 'WSGRAPHIC '); if (tg) item.graphic = tg; }
+        var bl = marker(e.description, 'WSBLOCK ');
+        if (bl) { item.block = bl.type; if (!check) item.block_info = bl; }
+      } else item.text = plain(e).slice(0, 4000);
+      if (check && layout && layout.page) { var pg = layout.page(i); if (pg) { item.page_start = pg[0]; item.page_end = pg[1]; } }
+      out.push(item);
+    }
+    var res = { total_elements: count, elements: out };
+    if (check && layout) res.layout = { pages: layout.pages, last_page_fill: layout.last_page_fill == null ? null : layout.last_page_fill };
+    return res;
+  }
+
+  function docInfo(model, props) {
+    var s = model.section;
+    return {
+      theme: (props && props.theme) || null, lang: (props && props.lang) || null, textWidthMm: s.textWidthMm, pageWidthMm: s.pageWidthMm, pageHeightMm: s.pageHeightMm,
+      count: model.elements.length, empty: model.elements.every(isEmpty)
+    };
+  }
+
+  return { read: read, outline: outline, elements: elements, docInfo: docInfo, isEmpty: isEmpty, staffIn: staffIn, isStaff: isStaff, plain: plain };
+});
