@@ -262,7 +262,7 @@ const pl: SiteContent = {
   parts: {
     headline: 'Co działa gdzie',
     title: 'Jedna wtyczka, jeden mały serwer – i AI, którą wybierzesz',
-    description: 'Wtyczka nie potrzebuje własnego serwera. Czat AI, obrazy i MCP wymagają dodatkowo małej usługi – na serwerze albo w aplikacji Worksheet Assistant na twoim komputerze.',
+    description: 'Wtyczka nie potrzebuje własnego serwera. Czat AI, obrazy i MCP wymagają dodatkowo małej usługi – na serwerze albo w aplikacji Worksheet Assistant na twoim komputerze (tam z twoim własnym programem AI zamiast czatu).',
     items: [
       {
         title: 'Wtyczka',
@@ -346,7 +346,7 @@ const pl: SiteContent = {
       {
         label: 'Czy wtyczka potrzebuje własnego serwera?',
         content:
-          'Sama wtyczka nie – to tylko pliki udostępniane przez Euro-Office. Czat AI, wyszukiwanie obrazów i MCP wymagają małego serwera; na twoim komputerze jego rolę przejmuje aplikacja Worksheet Assistant. Zakładka muzyczna działa całkowicie bez serwera.'
+          'Sama wtyczka nie – to tylko pliki udostępniane przez Euro-Office. Czat AI, wyszukiwanie obrazów i MCP wymagają małego serwera; na twoim komputerze jego rolę przejmuje aplikacja Worksheet Assistant – z twoim własnym programem AI zamiast czatu. Zakładka muzyczna działa całkowicie bez serwera.'
       },
       {
         label: 'Z jakiej AI korzysta wtyczka?',

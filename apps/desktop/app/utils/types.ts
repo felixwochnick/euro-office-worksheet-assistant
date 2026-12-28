@@ -77,7 +77,9 @@ export interface AssistantClient {
   registered: boolean | null
   /** Our entry is switched on and leads to this program. */
   current: boolean
-  /** What to do after a change. */
+  /** The entry of our name leads to another server (e.g. the school's): its address or command. */
+  other?: string
+  /** What to do after connecting. */
   hint: string
   config_path?: string
   command_path?: string

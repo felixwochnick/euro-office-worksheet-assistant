@@ -262,7 +262,7 @@ const es: SiteContent = {
   parts: {
     headline: 'Qué se ejecuta dónde',
     title: 'Un plugin, un pequeño servidor – y la IA que elijas',
-    description: 'El plugin no necesita servidor propio. Para el chat de IA, las imágenes y MCP se añade un pequeño servicio – en el servidor o en la aplicación Worksheet Assistant de tu ordenador.',
+    description: 'El plugin no necesita servidor propio. Para el chat de IA, las imágenes y MCP se añade un pequeño servicio – en el servidor o en la aplicación Worksheet Assistant de tu ordenador (allí con tu propio programa de IA en lugar del chat).',
     items: [
       {
         title: 'Plugin',
@@ -346,7 +346,7 @@ const es: SiteContent = {
       {
         label: '¿El plugin necesita su propio servidor?',
         content:
-          'El plugin en sí, no – son solo archivos que sirve Euro-Office. El chat de IA, la búsqueda de imágenes y MCP necesitan el pequeño servidor; en tu propio ordenador, la aplicación Worksheet Assistant cumple esa función. La pestaña de música funciona sin ningún servidor.'
+          'El plugin en sí, no – son solo archivos que sirve Euro-Office. El chat de IA, la búsqueda de imágenes y MCP necesitan el pequeño servidor; en tu propio ordenador, la aplicación Worksheet Assistant cumple esa función, con tu propio programa de IA en lugar del chat. La pestaña de música funciona sin ningún servidor.'
       },
       {
         label: '¿Qué IA se usa?',

@@ -382,10 +382,11 @@ checks for it: without a tray, closing the window only minimizes it (quit under 
 | VS Code (Copilot) | `~/.copilot/mcp-config.json` |
 | LM Studio | `~/.lmstudio/mcp.json` |
 
-- Only the entry `worksheet-assistant` is written or removed; everything else in these files stays as it is, and a `.bak`
-  copy is made before. A file the app cannot read is not changed – the page says so.
+- Only the entry `worksheet-assistant` is written or removed; the other settings in these files stay as they are, and a
+  `.bak` copy is made before. A file the app cannot read is not changed – the page says so. If an entry of this name
+  leads to another server (e.g. the school's, see [MCP](#mcp-claude-chatgpt-le-chat-)), it stays until you click *Ersetzen*.
 - Restart the assistant afterwards if the page asks for it. If the app is not running, the assistant starts it in the
-  background.
+  background – except Claude Code, which only knows the app's address: leave the autostart on or start the app first.
 - **Any other MCP client:** the page shows the address `http://127.0.0.1:8787/mcp` and the command entry to copy.
 - Then write what you need, e.g. *„Erstelle in meinem geöffneten Dokument ein Arbeitsblatt zu den Bundesländern mit
   Lückentext, Zuordnung und Lösung.“* The panel in the document lists the changes; Ctrl+Z undoes them.

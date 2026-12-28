@@ -29,7 +29,7 @@ first, one click to connect or disconnect.
 | ChatGPT & Codex (one shared configuration) | `~/.codex/config.toml` (`CODEX_HOME`) |
 | Antigravity (app and `agy`) | its `mcp_config.json` |
 | Cursor | `~/.cursor/mcp.json` |
-| VS Code | `mcp.json` in the user profile |
+| VS Code (Copilot) | `~/.copilot/mcp-config.json` (`COPILOT_HOME`) |
 | LM Studio | `~/.lmstudio/mcp.json` |
 | others | MCP address and command to copy |
 

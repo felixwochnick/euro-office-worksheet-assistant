@@ -94,15 +94,15 @@ function renderClients(c) {
     const div = document.createElement('div'); div.className = 'app';
     const left = document.createElement('div'); const name = document.createElement('b'); name.textContent = a.name; left.appendChild(name);
     const sub = document.createElement('div'); sub.innerHTML = '<small></small>';
-    sub.firstChild.textContent = a.error || (a.registered ? (a.current ? 'Verbunden.' : 'Der Eintrag ist veraltet oder ausgeschaltet.') : 'Nicht verbunden.');
+    sub.firstChild.textContent = a.error || (a.registered ? (a.current ? 'Verbunden.' : a.other ? 'Unter diesem Namen ist ein anderer Server eingetragen: ' + a.other : 'Der Eintrag ist veraltet oder ausgeschaltet.') : 'Nicht verbunden.');
     if (a.error) sub.firstChild.className = 'bad'; else if (a.current) sub.firstChild.className = 'ok';
     left.appendChild(sub);
-    const b = document.createElement('button'); b.textContent = a.current ? 'Trennen' : a.registered ? 'Neu verbinden' : 'Verbinden';
+    const b = document.createElement('button'); b.textContent = a.current ? 'Trennen' : a.other ? 'Ersetzen' : a.registered ? 'Neu verbinden' : 'Verbinden';
     if (!a.current) b.className = 'primary';
     b.addEventListener('click', async () => {
       b.disabled = true; msg('clients-msg', '…');
       const action = a.current ? 'remove' : 'add';
-      try { const r = await api('clients', { client: a.id, action }); renderClients(r.status); msg('clients-msg', a.name + (action === 'add' ? ' ist verbunden. ' : ' ist getrennt. ') + a.hint, true); }
+      try { const r = await api('clients', { client: a.id, action }); renderClients(r.status); msg('clients-msg', a.name + (action === 'add' ? ' ist verbunden. ' + a.hint : ' ist getrennt.'), true); }
       catch (e) { b.disabled = false; msg('clients-msg', e.message, false); }
     });
     div.appendChild(left); div.appendChild(b); $('clients').appendChild(div);

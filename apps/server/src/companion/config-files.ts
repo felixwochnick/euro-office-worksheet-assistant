@@ -54,7 +54,9 @@ function write(f: ConfigFile, text: string): void {
     fs.mkdirSync(path.dirname(f.path), { recursive: true });
     let file = f.path;
     let mode: number | undefined;
-    if (fs.existsSync(file)) {
+    const link = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (link?.isSymbolicLink() && !fs.existsSync(file)) throw new Error(`Verknüpfung ins Leere: ${fs.readlinkSync(file)}`);
+    if (link) {
       file = fs.realpathSync(file); // a symbolic link (dotfiles repositories) stays one
       fs.copyFileSync(file, `${file}.bak`);
       mode = fs.statSync(file).mode & 0o777;
@@ -74,14 +76,31 @@ function write(f: ConfigFile, text: string): void {
 
 const unusual = (f: ConfigFile) => new ClientError(`Die Konfiguration von ${f.owner} hat ein unerwartetes Format und wird nicht verändert. Bitte die Datei prüfen: ${f.path}`);
 
+/** JSON.parse; RangeError for a number that would be written back differently (more than 53 bits). */
+function parseJson(text: string): unknown {
+  const reviver = (_key: string, value: unknown, context?: { source?: string }) => {
+    if (typeof value === 'number' && !Number.isSafeInteger(value) && /^-?\d+$/.test(context?.source ?? '')) throw new RangeError(context!.source);
+    return value;
+  };
+  return JSON.parse(text, reviver as (key: string, value: unknown) => unknown);
+}
+
+/** The settings as JSON, indented and with line breaks like the file was. */
+function formatJson(data: Json, old: string | null): string {
+  const indent = /^\s*\{[ \t]*\r?\n([ \t]+)"/.exec(old ?? '')?.[1] ?? '  ';
+  const text = JSON.stringify(data, null, indent) + '\n';
+  return old?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
+}
+
 /** All settings in the file; {} when there is none. */
 function parse(f: ConfigFile, content: string | null): Json {
   const text = content ?? '';
   if (!text.trim() && f.format === 'json') return {};
   let data: unknown;
   try {
-    data = f.format === 'json' ? JSON.parse(text) : parseToml(text, { integersAsBigInt: 'asNeeded' });
-  } catch {
+    data = f.format === 'json' ? parseJson(text) : parseToml(text, { integersAsBigInt: 'asNeeded' });
+  } catch (err) {
+    if (err instanceof RangeError) throw unusual(f);
     const what = f.format === 'json' ? 'JSON (Kommentare sind nicht möglich)' : 'TOML';
     throw new ClientError(`Die Konfiguration von ${f.owner} ist kein gültiges ${what} und wird nicht verändert. Bitte die Datei prüfen: ${f.path}`);
   }
@@ -107,6 +126,22 @@ export function startsCommand(entry: Json, stdio: string[]): boolean {
   return entry.command === stdio[0] && args.length === stdio.length - 1 && args.every((a, i) => a === stdio[i + 1]);
 }
 
+/** Our program is started, or the address of the app on this computer is used (whatever its place and port). */
+const OUR_COMMAND = 'mcp-stdio';
+export const OUR_URL = /^http:\/\/127\.0\.0\.1:\d+\/mcp$/;
+
+export function startsOurProgram(entry: Json): boolean {
+  return typeof entry.command === 'string' && Array.isArray(entry.args) && entry.args.at(-1) === OUR_COMMAND;
+}
+
+/** Where an entry leads that is not ours, e.g. to the school's server under the same name; undefined for our own. */
+export function leadsElsewhere(entry: Json): string | undefined {
+  const url = [entry.url, entry.serverUrl, entry.httpUrl].find((u) => typeof u === 'string');
+  if (startsOurProgram(entry) || (url && OUR_URL.test(url as string))) return undefined;
+  const command = [entry.command, ...(Array.isArray(entry.args) ? entry.args : [])].filter((x) => typeof x === 'string').join(' ');
+  return (url as string | undefined) || command || '?';
+}
+
 export function switchedOff(entry: Json): boolean {
   return entry.disabled === true || entry.enabled === false;
 }
@@ -126,7 +161,7 @@ export function setEntry(f: ConfigFile, name: string, stdio: string[], extra: Js
     const servers = (data.mcpServers ?? {}) as Json;
     servers[name] = { ...transport, ...kept };
     data.mcpServers = servers;
-    write(f, JSON.stringify(data, null, 2) + '\n');
+    write(f, formatJson(data, text));
   } else {
     write(f, editToml(f, text ?? '', name, drop, old ? transport : { ...transport, ...kept }));
   }
@@ -139,7 +174,7 @@ export function removeEntry(f: ConfigFile, name: string): boolean {
   if (!readEntry(f, name)) return false;
   if (f.format === 'json') {
     delete (data.mcpServers as Json)[name]; // an empty mcpServers object stays
-    write(f, JSON.stringify(data, null, 2) + '\n');
+    write(f, formatJson(data, text));
   } else {
     write(f, editToml(f, text ?? '', name, [], null));
   }

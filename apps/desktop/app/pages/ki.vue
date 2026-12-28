@@ -5,7 +5,7 @@ import type { AssistantClient, ClientsStatus } from '~/utils/types'
 const { clients, clientsLoading, refreshClients, assistantReady, info } = useAssistant()
 const toast = useToast()
 const busy = ref('')
-/** What to do after the last change, per assistant. */
+/** What to do after connecting, per assistant. */
 const hints = ref<Record<string, string>>({})
 
 onMounted(() => {
@@ -28,6 +28,7 @@ const missing = computed(() => clients.value?.clients.filter(c => !c.installed &
 function badge(c: AssistantClient) {
   if (c.error) return { label: 'Problem', color: 'error' as const }
   if (c.current) return { label: 'Verbunden', color: 'success' as const }
+  if (c.other) return { label: 'Anderer Server', color: 'warning' as const }
   if (c.registered) return { label: 'Verbindung erneuern', color: 'warning' as const }
   return { label: 'Nicht verbunden', color: 'neutral' as const }
 }
@@ -37,7 +38,7 @@ async function change(c: AssistantClient, action: 'add' | 'remove') {
   try {
     const res = await companion<{ status: ClientsStatus }>('clients', { client: c.id, action })
     clients.value = res.status
-    hints.value = { ...hints.value, [c.id]: c.hint }
+    hints.value = { ...hints.value, [c.id]: action === 'add' ? c.hint : '' }
     toast.add({ title: action === 'add' ? `${c.name} ist verbunden` : `${c.name} ist getrennt`, color: 'success', icon: 'i-lucide-circle-check' })
   } catch (err) {
     toast.add({ title: 'Das hat nicht geklappt', description: errorText(err), color: 'error', icon: 'i-lucide-circle-alert' })
@@ -80,13 +81,17 @@ const EXAMPLE = 'Erstelle in meinem geöffneten Dokument ein Arbeitsblatt zu den
               :disabled="info?.temporary || !!busy"
               @click="change(c, 'add')"
             >
-              {{ c.registered ? 'Erneuern' : 'Verbinden' }}
+              {{ c.other ? 'Ersetzen' : c.registered ? 'Erneuern' : 'Verbinden' }}
             </UButton>
             <UButton v-else color="neutral" variant="ghost" :loading="busy === c.id" :disabled="!!busy" @click="change(c, 'remove')">
               Trennen
             </UButton>
           </div>
           <p v-if="c.error" class="selectable text-sm text-error">{{ c.error }}</p>
+          <p v-else-if="c.other" class="text-sm text-muted">
+            Unter dem Namen „worksheet-assistant“ ist hier schon ein anderer Server eingetragen, zum Beispiel der deiner Schule:
+            <span class="selectable break-all">{{ c.other }}</span>. „Ersetzen“ verbindet stattdessen diese App.
+          </p>
           <p v-else-if="hints[c.id]" class="flex items-center gap-2 text-sm text-info">
             <UIcon name="i-lucide-rotate-cw" class="size-4 shrink-0" />{{ hints[c.id] }}
           </p>

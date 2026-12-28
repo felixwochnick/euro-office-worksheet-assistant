@@ -262,7 +262,7 @@ const en: SiteContent = {
   parts: {
     headline: 'What runs where',
     title: 'One plugin, one small server – and the AI of your choice',
-    description: 'The plugin needs no server of its own. For AI chat, pictures and MCP a small service is added – on the server or in the Worksheet Assistant app on your computer.',
+    description: 'The plugin needs no server of its own. For AI chat, pictures and MCP a small service is added – on the server or in the Worksheet Assistant app on your computer (there with your own AI program instead of the chat).',
     items: [
       {
         title: 'Plugin',
@@ -346,7 +346,7 @@ const en: SiteContent = {
       {
         label: 'Does the plugin need its own server?',
         content:
-          'The plugin itself does not – it is just files served by Euro-Office. AI chat, picture search and MCP need the small server; on your own computer the Worksheet Assistant app takes this role. The music tab works without any server.'
+          'The plugin itself does not – it is just files served by Euro-Office. AI chat, picture search and MCP need the small server; on your own computer the Worksheet Assistant app takes this role – with your own AI program instead of the chat. The music tab works without any server.'
       },
       {
         label: 'Which AI is used?',

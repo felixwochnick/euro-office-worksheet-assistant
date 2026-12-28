@@ -46,7 +46,7 @@ const clients: ClientsStatus = {
     { ...client('claude-desktop', 'Claude Desktop', scenario !== 'no-ai', 'Danach Claude ganz beenden und neu starten.'), registered: ready, current: ready },
     client('claude-code', 'Claude Code', false, 'Gilt ab der nächsten Sitzung von Claude Code.'),
     { ...client('chatgpt', 'ChatGPT / Codex', scenario !== 'no-ai'), registered: ready },
-    client('antigravity', 'Google Antigravity', scenario !== 'no-ai'),
+    { ...client('antigravity', 'Google Antigravity', scenario !== 'no-ai'), registered: ready, other: ready ? 'https://arbeitsblatt.meine-schule.de/mcp' : undefined },
     { ...client('cursor', 'Cursor', ready), registered: null, error: ready ? 'Die Konfiguration von Cursor ist kein gültiges JSON (Kommentare sind nicht möglich) und wird nicht verändert. Bitte die Datei prüfen: /home/lehrer/.cursor/mcp.json' : undefined },
     client('vscode', 'VS Code (GitHub Copilot)', false),
     client('lm-studio', 'LM Studio', false)
@@ -91,7 +91,7 @@ async function api(method: string, path: string, body: Record<string, unknown> |
     await wait(500)
     const c = clients.clients.find(x => x.id === body?.client)
     if (!c) throw 'Ungültige Anfrage.'
-    Object.assign(c, { registered: body?.action === 'add', current: body?.action === 'add' })
+    Object.assign(c, { registered: body?.action === 'add', current: body?.action === 'add', other: undefined })
     return { ok: true, status: structuredClone(clients) }
   }
   throw `HTTP 404 (${method} ${path})`

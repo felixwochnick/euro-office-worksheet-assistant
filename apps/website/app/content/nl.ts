@@ -262,7 +262,7 @@ const nl: SiteContent = {
   parts: {
     headline: 'Wat draait waar',
     title: 'Eén plugin, één kleine server – en de AI van jouw keuze',
-    description: 'De plugin heeft geen eigen server nodig. Voor de AI-chat, afbeeldingen en MCP komt er een kleine dienst bij – op de server of in de Worksheet Assistant-app op je computer.',
+    description: 'De plugin heeft geen eigen server nodig. Voor de AI-chat, afbeeldingen en MCP komt er een kleine dienst bij – op de server of in de Worksheet Assistant-app op je computer (daar met je eigen AI-programma in plaats van de chat).',
     items: [
       {
         title: 'Plugin',
@@ -346,7 +346,7 @@ const nl: SiteContent = {
       {
         label: 'Heeft de plugin een eigen server nodig?',
         content:
-          'De plugin zelf niet – dat zijn alleen bestanden die Euro-Office aanbiedt. De AI-chat, het zoeken van afbeeldingen en MCP hebben de kleine server nodig; op je eigen computer neemt de Worksheet Assistant-app die rol over. Het muziektabblad werkt helemaal zonder server.'
+          'De plugin zelf niet – dat zijn alleen bestanden die Euro-Office aanbiedt. De AI-chat, het zoeken van afbeeldingen en MCP hebben de kleine server nodig; op je eigen computer neemt de Worksheet Assistant-app die rol over, met je eigen AI-programma in plaats van de chat. Het muziektabblad werkt helemaal zonder server.'
       },
       {
         label: 'Welke AI wordt er gebruikt?',

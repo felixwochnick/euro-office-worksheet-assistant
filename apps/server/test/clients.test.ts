@@ -363,10 +363,10 @@ test('codex: broken files and notations we cannot edit safely are refused and st
     ['model = ', ['add', 'remove']],
     ['mcp_servers = 3\n', ['add', 'remove']],
     ['mcp_servers = { docs = { command = "npx" } }\n', ['add']],
-    ['mcp_servers = { worksheet-assistant = { command = "x" } }\n', ['add', 'remove']],
-    ['[mcp_servers]\nworksheet-assistant = { command = "x" }\n', ['add', 'remove']],
-    ['[mcp_servers]\nworksheet-assistant.command = "x"\n', ['add', 'remove']],
-    ['mcp_servers.worksheet-assistant.command = "x"\n', ['add', 'remove']],
+    ['mcp_servers = { worksheet-assistant = { command = "x", args = ["mcp-stdio"] } }\n', ['add', 'remove']],
+    ['[mcp_servers]\nworksheet-assistant = { command = "x", args = ["mcp-stdio"] }\n', ['add', 'remove']],
+    ['[mcp_servers]\nworksheet-assistant.command = "x"\nworksheet-assistant.args = ["mcp-stdio"]\n', ['add', 'remove']],
+    ['mcp_servers.worksheet-assistant.command = "x"\nmcp_servers.worksheet-assistant.args = ["mcp-stdio"]\n', ['add', 'remove']],
   ];
   for (const [text, actions] of cases) {
     c.set(text);
@@ -403,6 +403,73 @@ test('repair and uninstall: all assistants at once', async () => {
   assert.deepEqual((await clientsStatus(ctx)).clients.map((c) => c.registered), CLIENT_IDS.map(() => false));
 });
 
+test('an entry of the same name that leads to another server (the school\'s) is neither repaired nor removed', async () => {
+  const home = tmp();
+  const school = 'https://worksheets.example.org/mcp';
+  const cli = fakeClaude({ url: school });
+  const ctx = context(env('linux', home), { probe: { ...realProbe, isExecutable: (p: string) => p === path.join(home, '.local', 'bin', 'claude') }, run: cli.run });
+  const files: Record<string, string> = {
+    '.cursor/mcp.json': JSON.stringify({ mcpServers: { 'worksheet-assistant': { url: school, headers: { Authorization: 'Basic abc' } } } }, null, 2) + '\n',
+    '.lmstudio/mcp.json': JSON.stringify({ mcpServers: { 'worksheet-assistant': { command: 'npx', args: ['mcp-remote', school] } } }, null, 2) + '\n',
+    '.codex/config.toml': `[mcp_servers.worksheet-assistant]\nurl = "${school}"\nbearer_token_env_var = "SCHOOL"\n`,
+  };
+  const read = () => Object.fromEntries(Object.keys(files).map((f) => [f, fs.readFileSync(path.join(home, f), 'utf8')]));
+  for (const [f, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(home, f)), { recursive: true });
+    fs.writeFileSync(path.join(home, f), text);
+  }
+  const others = Object.fromEntries((await clientsStatus(ctx)).clients.filter((c) => c.other).map((c) => [c.id, c.other]));
+  assert.deepEqual(others, { 'claude-code': school, chatgpt: school, cursor: school, 'lm-studio': `npx mcp-remote ${school}` });
+  assert.deepEqual(repairClients(ctx), []);
+  assert.deepEqual(await removeClients(ctx), []);
+  assert.deepEqual(read(), files);
+  assert.equal(cli.url(), school);
+  await assert.rejects(clientAction(ctx, 'cursor', 'remove'), isUserError(/anderen Server/));
+  await assert.rejects(clientAction(ctx, 'claude-code', 'remove'), isUserError(/anderen Server/));
+  assert.equal(cli.url(), school);
+
+  // the user decides to use the app instead
+  for (const id of ['cursor', 'claude-code'] as const) {
+    const s = await act(ctx, id, 'add');
+    assert.deepEqual([s.current, s.other], [true, undefined], id);
+  }
+  // the address of the app, entered by hand, is ours
+  fs.writeFileSync(path.join(home, '.cursor/mcp.json'), JSON.stringify({ mcpServers: { 'worksheet-assistant': { url: 'http://127.0.0.1:9999/mcp' } } }));
+  assert.equal((await status(ctx, 'cursor')).other, undefined);
+  assert.deepEqual(repairClients(ctx), [], 'it may be another program on this computer: only shown as outdated');
+  assert.deepEqual(await removeClients(ctx), ['Claude Code', 'Cursor']);
+});
+
+test('JSON files keep their indentation and line breaks; numbers that would change are refused', async () => {
+  const home = tmp();
+  const ctx = context(env('linux', home));
+  const file = path.join(home, '.cursor', 'mcp.json');
+  fs.mkdirSync(path.dirname(file));
+  const before = '{\r\n\t"mcpServers": {\r\n\t\t"other": {\r\n\t\t\t"command": "x"\r\n\t\t}\r\n\t}\r\n}\r\n';
+  fs.writeFileSync(file, before);
+  await act(ctx, 'cursor', 'add');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /\r\n\t\t"worksheet-assistant": \{\r\n\t\t\t"command"/);
+  assert.doesNotMatch(text, /[^\r]\n/);
+  await act(ctx, 'cursor', 'remove');
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+
+  const big = '{"mcpServers":{"other":{"id":12345678901234567890}}}';
+  fs.writeFileSync(file, big);
+  await assert.rejects(clientAction(ctx, 'cursor', 'add'), isUserError(/nicht verändert/));
+  assert.equal(fs.readFileSync(file, 'utf8'), big);
+});
+
+test('a symbolic link to a missing file is not replaced', { skip: process.platform === 'win32' }, async () => {
+  const home = tmp();
+  const ctx = context(env('linux', home));
+  const file = path.join(home, '.cursor', 'mcp.json');
+  fs.mkdirSync(path.dirname(file));
+  fs.symlinkSync(path.join(home, 'dotfiles', 'mcp.json'), file);
+  await assert.rejects(clientAction(ctx, 'cursor', 'add'), (err: unknown) => err instanceof ClientError && /dotfiles/.test(err.message));
+  assert.ok(fs.lstatSync(file).isSymbolicLink());
+});
+
 // ------------------------------------------------------------------------------------------------- Claude Code
 
 test('claude code: the command is found on PATH or where its installers put it', () => {
@@ -430,9 +497,9 @@ test('claude code: the command is found on PATH or where its installers put it',
 });
 
 /** A fake `claude` CLI: remembers the user-scope entry like the real one. */
-function fakeClaude(opts: { projectEntry?: boolean; failAdd?: boolean; hang?: boolean } = {}) {
+function fakeClaude(opts: { projectEntry?: boolean; failAdd?: boolean; hang?: boolean; url?: string } = {}) {
   const calls: string[][] = [];
-  let user: string | null = null;
+  let user: string | null = opts.url ?? null;
   const ok = (code: number, stdout = '', stderr = ''): RunResult => ({ code, stdout, stderr });
   const run: Runner = async (file, args) => {
     calls.push([file, ...args]);

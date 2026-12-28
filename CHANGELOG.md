@@ -4,8 +4,8 @@
 
 - **Desktop app: page *KI verbinden*** – one click each for Claude Desktop, Claude Code, ChatGPT/Codex, Antigravity (app
   and `agy`), Cursor, VS Code and LM Studio; any other MCP client with an address or a command to copy. Only the app's
-  own entry is touched, a `.bak` copy is made, a file that cannot be read is left alone, and the assistants start the
-  app by themselves when it is not running.
+  own entry is touched (an entry of the same name for another server stays), a `.bak` copy is made, a file that cannot
+  be read is left alone, and all of them except Claude Code start the app by themselves when it is not running.
 - **Desktop app: the chat with an API key is gone.** The assistant connected over MCP does the same without a key. A
   stored key is deleted from the app's settings. With Nextcloud the chat in the panel stays.
 - **Panel: tab *KI*** instead of an unusable chat wherever the server has no model: can an assistant work on this

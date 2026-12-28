@@ -37,6 +37,8 @@
   var access = { status: 'off', detail: null };
   // GET /v1/meta of the configured proxy (auth mode, MCP, chat available); null = unknown / old proxy.
   var meta = null;
+  // The same for the saved address: "meta" may belong to one that is being typed in the settings.
+  var savedMeta = null;
   var login = null;
   var chatGeneration = 0;
   var started = false;
@@ -82,7 +84,7 @@
 
   /** The first tab: the chat, or "KI" when the server has no model (always with the app on this computer). */
   function updateMode() {
-    var ai = meta ? meta.chat === false : usesApp();
+    var ai = savedMeta ? savedMeta.chat === false : usesApp();
     var active = tabButton(ai ? 'chat' : 'ai').classList.contains('active');
     tabButton('chat').classList.toggle('hidden', ai);
     tabButton('ai').classList.toggle('hidden', !ai);
@@ -99,7 +101,7 @@
     if (access.status === 'origin') detail = 'CORS_ORIGINS';
     if (name === 'no-server' && usesApp()) name = 'no-app';
     if (name === 'off' && settings.mcpEnabled) name = 'connecting'; // the bridge starts in a moment
-    if (meta && !meta.mcp) name = 'unavailable';
+    if (savedMeta && !savedMeta.mcp) name = 'unavailable';
     else if (!settings.proxyUrl || (!settings.token && !usesApp())) name = 'signin';
     aiView.update({ name: name, detail: detail, local: usesApp(), url: mcpUrl() });
   }
@@ -294,7 +296,7 @@
         addChat('error', t('chat.notConfigured'));
         return;
       }
-      if (meta && meta.chat === false) { addChat('error', t('chat.disabled')); return; }
+      if (savedMeta && savedMeta.chat === false) { addChat('error', t('chat.disabled')); return; }
       $('chat-text').value = '';
       addChat('user', text);
       setLoading(true);
@@ -590,7 +592,7 @@
 
   /** The address for the user's AI program. */
   function mcpUrl() {
-    return settings.proxyUrl ? ((meta && meta.mcp && meta.mcp.url) || settings.proxyUrl + '/mcp') : '';
+    return settings.proxyUrl ? ((savedMeta && savedMeta.mcp && savedMeta.mcp.url) || settings.proxyUrl + '/mcp') : '';
   }
 
   function updateAuthUi() {
@@ -611,12 +613,13 @@
 
   /** Read GET /v1/meta (public) of the proxy. Proxies before 0.3 do not have it (token mode, no MCP). */
   function refreshMeta(proxyUrl) {
-    if (!proxyUrl) { meta = null; updateAuthUi(); return Promise.resolve(null); }
+    if (!proxyUrl) { meta = null; if (!settings.proxyUrl) savedMeta = null; updateAuthUi(); return Promise.resolve(null); }
     return window.MusicAgent.request({ proxyUrl: proxyUrl, token: '' }, '/v1/meta', null, null).then(function (m) {
       meta = m;
     }, function (err) {
       meta = err && err.status === 404 ? { auth_mode: 'token', chat: true, mcp: null } : null;
     }).then(function () {
+      if (proxyUrl === settings.proxyUrl) savedMeta = meta;
       updateAuthUi();
       return meta;
     });
@@ -627,7 +630,7 @@
     if (!(status === 'connecting' && access.status === 'error')) access = { status: status, detail: detail };
     updateAiView();
     // The server was not reachable before: now ask what it offers (chat, sign-in).
-    if (status === 'connected' && !meta) refreshMeta(settings.proxyUrl);
+    if (status === 'connected' && !savedMeta) refreshMeta(settings.proxyUrl);
     var el = $('s-mcp-status');
     var name = detail && typeof detail === 'object' ? (detail.display_name || detail.id || '') : '';
     el.textContent = t('settings.mcpStatus.' + status, { detail: typeof detail === 'string' ? detail : name });

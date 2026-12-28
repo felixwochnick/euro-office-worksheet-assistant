@@ -172,6 +172,12 @@ try {
     await frame.locator('#s-test').click();
     await frame.locator('#s-status.ok').waitFor();
     assert.doesNotMatch(await frame.locator('#s-status').textContent(), /Modell|none/);
+    // an address that is only typed does not change the tabs
+    await frame.locator('#s-url').fill('http://127.0.0.1:9');
+    await frame.locator('#s-test').click();
+    await frame.locator('#s-status.error').waitFor();
+    assert.equal(await frame.locator('.tab:visible').first().textContent(), 'KI');
+    await frame.locator('#s-url').fill(`http://127.0.0.1:${remotePort}`);
     // another language changes the whole view
     await frame.locator('#s-lang').selectOption('en');
     await frame.locator('#s-save').click();

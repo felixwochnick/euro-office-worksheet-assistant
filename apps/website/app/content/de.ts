@@ -262,7 +262,7 @@ const de: SiteContent = {
   parts: {
     headline: 'Was läuft wo',
     title: 'Ein Plugin, ein kleiner Server – und die KI deiner Wahl',
-    description: 'Das Plugin braucht keinen eigenen Server. Für KI-Chat, Bilder und MCP kommt ein kleiner Dienst dazu – auf dem Server oder in der App Arbeitsblatt-Assistent auf deinem Computer.',
+    description: 'Das Plugin braucht keinen eigenen Server. Für KI-Chat, Bilder und MCP kommt ein kleiner Dienst dazu – auf dem Server oder in der App Arbeitsblatt-Assistent auf deinem Computer (dort mit deinem eigenen KI-Programm statt des Chats).',
     items: [
       {
         title: 'Plugin',
@@ -346,7 +346,7 @@ const de: SiteContent = {
       {
         label: 'Braucht das Plugin einen eigenen Server?',
         content:
-          'Das Plugin selbst nicht – es besteht nur aus Dateien, die Euro-Office ausliefert. KI-Chat, Bildersuche und MCP brauchen den kleinen Server; auf dem eigenen Computer übernimmt die App Arbeitsblatt-Assistent diese Rolle. Der Noten-Tab funktioniert ganz ohne Server.'
+          'Das Plugin selbst nicht – es besteht nur aus Dateien, die Euro-Office ausliefert. KI-Chat, Bildersuche und MCP brauchen den kleinen Server; auf dem eigenen Computer übernimmt die App Arbeitsblatt-Assistent diese Rolle – mit deinem eigenen KI-Programm statt des Chats. Der Noten-Tab funktioniert ganz ohne Server.'
       },
       {
         label: 'Welche KI wird verwendet?',

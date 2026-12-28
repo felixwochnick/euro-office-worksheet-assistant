@@ -19,7 +19,19 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
-import { ClientError, readEntry, removeEntry, setEntry, startsCommand, switchedOff, type ConfigFile, type Json } from './config-files.js';
+import {
+  ClientError,
+  leadsElsewhere,
+  OUR_URL,
+  readEntry,
+  removeEntry,
+  setEntry,
+  startsCommand,
+  startsOurProgram,
+  switchedOff,
+  type ConfigFile,
+  type Json,
+} from './config-files.js';
 import { currentEnv, type Env } from './paths.js';
 
 export { ClientError } from './config-files.js';
@@ -82,7 +94,7 @@ export type ClientId = (typeof CLIENT_IDS)[number];
 interface FileClient {
   id: Exclude<ClientId, 'claude-code'>;
   name: string;
-  /** What to do after adding or removing the entry. */
+  /** What to do after adding the entry. */
   hint: string;
   format: ConfigFile['format'];
   /** Folder and name of its configuration file. */
@@ -186,7 +198,7 @@ const FILE_CLIENTS: FileClient[] = [
   },
 ];
 
-const CLAUDE_CODE = { id: 'claude-code', name: 'Claude Code', hint: 'Gilt ab der nächsten Sitzung von Claude Code.' } as const;
+const CLAUDE_CODE = { id: 'claude-code', name: 'Claude Code', hint: 'Gilt ab der nächsten Sitzung von Claude Code. Diese App muss dabei laufen.' } as const;
 
 export interface ClientStatus {
   id: ClientId;
@@ -196,7 +208,9 @@ export interface ClientStatus {
   registered: boolean | null;
   /** Our entry is switched on and leads to this program. */
   current: boolean;
-  /** What to do after a change. */
+  /** The entry of our name leads to another server (e.g. the school's): its address or command. */
+  other?: string;
+  /** What to do after connecting. */
   hint: string;
   config_path?: string;
   command_path?: string;
@@ -220,6 +234,7 @@ function fileStatus(c: FileClient, stdio: string[], e: Env, probe: Probe): Clien
     const entry = readEntry(f, ENTRY);
     status.registered = !!entry;
     status.current = !!entry && startsCommand(entry, stdio) && !switchedOff(entry);
+    if (entry) status.other = leadsElsewhere(entry);
   } catch (err) {
     status.registered = null;
     status.error = (err as Error).message;
@@ -227,9 +242,13 @@ function fileStatus(c: FileClient, stdio: string[], e: Env, probe: Probe): Clien
   return status;
 }
 
+const foreign = (owner: string, target: string) => new ClientError(`„${ENTRY}“ führt in ${owner} zu einem anderen Server (${target}) und wird nicht entfernt.`);
+
 function setFileClient(c: FileClient, add: boolean, stdio: string[], e: Env, probe: Probe): void {
   const f = configFile(c, e, probe);
   if (!add) {
+    const old = readEntry(f, ENTRY);
+    if (old && leadsElsewhere(old)) throw foreign(c.name, leadsElsewhere(old)!);
     removeEntry(f, ENTRY);
     return;
   }
@@ -341,13 +360,20 @@ async function codeStatus(mcpUrl: string, run: Runner, e: Env, probe: Probe): Pr
   const r = await run(cmd, ['mcp', 'get', ENTRY]);
   if (r.error) return { ...status, registered: null, error: `Claude Code antwortet nicht: ${detail(r)}` };
   status.registered = r.code === 0;
-  status.current = r.code === 0 && r.stdout.split(/\s+/).includes(mcpUrl);
+  const words = r.stdout.split(/\s+/);
+  status.current = r.code === 0 && words.includes(mcpUrl);
+  const url = words.find((w) => /^https?:\/\//.test(w));
+  if (r.code === 0 && url && !OUR_URL.test(url)) status.other = url;
   return status;
 }
 
 async function setCodeEntry(add: boolean, mcpUrl: string, run: Runner, e: Env, probe: Probe): Promise<void> {
   const cmd = findCommand('claude', e, probe);
   if (!cmd) throw new ClientError('Claude Code wurde nicht gefunden.');
+  if (!add) {
+    const { other } = await codeStatus(mcpUrl, run, e, probe);
+    if (other) throw foreign('Claude Code', other);
+  }
   // `claude mcp add` refuses an existing name: remove first, so that adding again also updates a changed port.
   const removed = await run(cmd, ['mcp', 'remove', '--scope', 'user', ENTRY]);
   if (add) {
@@ -408,8 +434,9 @@ export async function clientAction(ctx: ClientsContext, id: ClientId, action: 'a
 }
 
 /**
- * Entries that start another program (e.g. the standalone executable from before the desktop app, or the app in its
- * old place) are pointed to the current command; one the user switched off stays off. Returns the changed assistants.
+ * Entries that start our program in another place (e.g. the standalone executable from before the desktop app) are
+ * pointed to the current command; one the user switched off stays off, and entries that lead to another server are
+ * left alone. Returns the changed assistants.
  */
 export function repairClients(ctx: ClientsContext): string[] {
   const { e, probe } = resolved(ctx);
@@ -418,7 +445,7 @@ export function repairClients(ctx: ClientsContext): string[] {
     try {
       const f = configFile(c, e, probe);
       const entry = readEntry(f, ENTRY);
-      if (!entry || startsCommand(entry, ctx.stdio)) continue;
+      if (!entry || !startsOurProgram(entry) || startsCommand(entry, ctx.stdio)) continue;
       setEntry(f, ENTRY, ctx.stdio, c.extra, false);
       done.push(c.name);
     } catch {
@@ -432,7 +459,7 @@ export function repairClients(ctx: ClientsContext): string[] {
 export async function removeClients(ctx: ClientsContext): Promise<string[]> {
   const done: string[] = [];
   for (const s of (await clientsStatus(ctx)).clients) {
-    if (!s.registered) continue;
+    if (!s.registered || s.other) continue;
     try {
       await clientAction(ctx, s.id, 'remove');
       done.push(s.name);
