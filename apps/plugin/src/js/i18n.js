@@ -1,5 +1,5 @@
 /*
- * Minimal i18n for the panel. German is the default UI language.
+ * Minimal i18n for the panel: German in a German office program, English in all others.
  * Add a language by adding a dictionary with the same keys.
  * Elements use data-i18n (text), data-i18n-placeholder, data-i18n-title.
  */
@@ -204,6 +204,7 @@
       'settings.method.imageData': 'Bilddaten an Cursor (PutImageDataToSelection)',
       'settings.method.html': 'HTML einfügen (PasteHtml)',
       'settings.language': 'Sprache',
+      'settings.languageAuto': 'Wie im Office-Programm',
       'settings.save': 'Speichern',
       'settings.style': 'Hausstil für neue Arbeitsblätter',
       'settings.theme': 'Design',
@@ -458,6 +459,7 @@
       'settings.method.imageData': 'Image data at cursor (PutImageDataToSelection)',
       'settings.method.html': 'Paste HTML (PasteHtml)',
       'settings.language': 'Language',
+      'settings.languageAuto': 'Same as the office program',
       'settings.save': 'Save',
       'settings.style': 'House style for new worksheets',
       'settings.theme': 'Design',
@@ -526,7 +528,7 @@
       lang = (info && info.lang) || navigator.language || 'de';
     }
     lang = String(lang).slice(0, 2).toLowerCase();
-    return DICTS[lang] ? lang : 'de';
+    return DICTS[lang] ? lang : 'en';
   }
 
   function t(key, params) {

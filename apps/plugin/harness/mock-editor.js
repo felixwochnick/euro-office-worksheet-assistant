@@ -310,7 +310,7 @@
   function install(win) {
     var plugin = win.Asc.plugin;
     win.Asc.scope = win.Asc.scope || {};
-    plugin.info = { lang: 'de-DE', editorType: 'word', guid: plugin.guid };
+    plugin.info = { lang: new URLSearchParams(window.location.search).get('lang') || 'de-DE', editorType: 'word', guid: plugin.guid };
     plugin.theme = { type: 'light' };
 
     plugin.callCommand = function (fn, isClose, isCalc, callback) {
@@ -371,6 +371,8 @@
     plugin.resizeWindow = function () {};
     plugin.onThemeChangedBase = function () {};
     log('plugin_init: mock API installed');
+    // Like the real editor: without a translation file for its language it says so before it starts the plugin.
+    if (!/^de/.test(plugin.info.lang) && plugin.onTranslate) plugin.onTranslate();
     if (typeof plugin.init === 'function') plugin.init('');
   }
 

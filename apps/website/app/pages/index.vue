@@ -1,401 +1,217 @@
 <script setup lang="ts">
-import type { TabsItem } from '@nuxt/ui'
-import type { Item, Step } from '~/content/types'
-import { version as APP_VERSION } from '../../../desktop/package.json'
+import { EXAMPLE_IDS, KIT_IDS, type ExampleId } from '~/content/types'
 
-const REPO = 'https://github.com/felixwochnick/euro-office-worksheet-assistant'
-const RAW = 'https://raw.githubusercontent.com/felixwochnick/euro-office-worksheet-assistant/main'
-// The installers carry the version in their names: link the release of the desktop app's version in this checkout
-// (still valid after later releases; the app then updates itself).
-const DOWNLOAD = `${REPO}/releases/download/v${APP_VERSION}`
-const MINOR = APP_VERSION.split('.').slice(0, 2).join('.')
 const c = useContent()
-const img = (name: string) => `${useRuntimeConfig().app.baseURL}img/${name}`
+const sheets = useSheets()
+const base = useRuntimeConfig().app.baseURL
+usePageMeta(() => c.value.meta)
 
-// Screenshots in public/img/ with their pixel sizes (dev/eurooffice/website-screenshots.mjs).
-const shot = {
-  hero: { name: 'hero.webp', width: 1800, height: 1125 },
-  tasks: { name: 'tasks.webp', width: 1394, height: 1820 },
-  graphics: { name: 'graphics.webp', width: 1396, height: 1592 },
-  pictures: { name: 'pictures.webp', width: 1396, height: 1818 },
-  music: { name: 'music.webp', width: 1800, height: 1125 },
-  mcp: { name: 'mcp.webp', width: 1800, height: 1125 },
-  companion: { name: 'companion.webp', width: 1960, height: 1400 }
-}
-const themeShots = [
-  { name: 'theme-classic.webp', width: 1416, height: 1348 },
-  { name: 'theme-modern.webp', width: 1418, height: 1442 },
-  { name: 'theme-primary.webp', width: 1416, height: 1682 }
-]
-const diagramShots = [
-  { name: 'diagram-class.webp', width: 1004, height: 916 },
-  { name: 'diagram-sequence.webp', width: 822, height: 630 },
-  { name: 'diagram-automaton.webp', width: 610, height: 302 },
-  { name: 'diagram-structogram.webp', width: 908, height: 586 },
-  { name: 'diagram-flowchart.webp', width: 922, height: 750 },
-  { name: 'diagram-er.webp', width: 964, height: 630 }
-]
-
-// The overview: icon and the section that shows more, in the order of c.features.items.
-const featureLinks = [
-  { icon: 'i-lucide-messages-square', to: '#prompts' },
-  { icon: 'i-lucide-palette', to: '#designs' },
-  { icon: 'i-lucide-puzzle', to: '#tasks' },
-  { icon: 'i-lucide-chart-column', to: '#graphics' },
-  { icon: 'i-lucide-cuboid', to: '#graphics' },
-  { icon: 'i-lucide-image', to: '#pictures' },
-  { icon: 'i-lucide-workflow', to: '#informatics' },
-  { icon: 'i-lucide-music', to: '#music' },
-  { icon: 'i-lucide-file-cog', to: '#designs' },
-  { icon: 'i-lucide-list-checks', to: '#tasks' },
-  { icon: 'i-lucide-pencil-line', to: '#prompts' },
-  { icon: 'i-lucide-plug-zap', to: '#mcp' },
-  { icon: 'i-lucide-shield-check', to: '#parts' }
-]
-// Feature lists show plain text: drop the **bold** and `code` marks of the texts.
-const plain = (text: string) => text.replace(/\*\*|`/g, '')
-const withIcons = <T extends Item>(items: T[], icons: string[]) => items.map((it, i) => ({ ...it, description: plain(it.description), icon: icons[i] }))
-const features = computed(() => c.value.features.items.map((it, i) => ({ ...it, description: plain(it.description), ...featureLinks[i] })))
-
-const designIcons = ['i-lucide-list-ordered', 'i-lucide-sticky-note', 'i-lucide-languages']
-const taskIcons = ['i-lucide-text-cursor-input', 'i-lucide-puzzle', 'i-lucide-book-open-check', 'i-lucide-scissors']
-const graphicIcons = ['i-lucide-ruler', 'i-lucide-chart-pie', 'i-lucide-sigma', 'i-lucide-network', 'i-lucide-cuboid']
-const pictureIcons = ['i-lucide-smile', 'i-lucide-landmark', 'i-lucide-folder-heart']
-const informaticIcons = ['i-lucide-boxes', 'i-lucide-pencil-ruler', 'i-lucide-scaling']
-const musicIcons = ['i-lucide-layout-template', 'i-lucide-languages', 'i-lucide-printer']
-const mcpIcons = ['i-lucide-wrench', 'i-lucide-user-lock', 'i-lucide-hand']
-const companionIcons = ['i-lucide-package-check', 'i-lucide-plug', 'i-lucide-images']
-const wayIcons = ['i-lucide-cloud', 'i-lucide-laptop', 'i-lucide-plug-zap']
-const wayTargets = ['nextcloud', 'desktop', 'mcp']
-const promptIcons = ['i-lucide-file-text', 'i-lucide-shapes', 'i-lucide-music']
-const partIcons = ['i-lucide-puzzle', 'i-lucide-server', 'i-lucide-brain']
-
-const installTab = ref('nextcloud')
-function openInstall(tab: string) {
-  installTab.value = tab
-  if (import.meta.client) document.getElementById('install')?.scrollIntoView({ behavior: 'smooth' })
+const viewed = ref<ExampleId>(EXAMPLE_IDS[0])
+const viewing = ref(false)
+function view(id: ExampleId) {
+  viewed.value = id
+  viewing.value = true
 }
 
-// Commands are the same in every language.
-const code: Record<string, (string | null)[]> = {
-  nextcloud: [
-    `mkdir worksheet-server && cd worksheet-server
-curl -fsSLO ${RAW}/apps/server/compose.release.yml
-curl -fsSL ${RAW}/apps/server/.env.example -o .env
-nano .env   # AUTH_MODE=nextcloud, NEXTCLOUD_URL, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY
-docker compose -f compose.release.yml up -d`,
-    `curl -fsSL ${RAW}/scripts/install-aio.sh \\
-  | sudo bash -s -- --watch --server https://worksheets.example.org`,
-    null
-  ],
-  desktop: [null, null, null],
-  docker: [
-    `git clone ${REPO}.git && cd euro-office-worksheet-assistant
-bash scripts/build.sh --server https://worksheets.example.org   # -> dist/worksheet-assistant/`,
-    `cd deploy && cp .env.example .env
-nano .env   # JWT_SECRET, AUTH_MODE, NEXTCLOUD_URL, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY
-docker compose up -d`,
-    null
-  ],
-  mcp: [null, 'claude mcp add --transport http worksheet-assistant https://worksheets.example.org/mcp', null]
-}
+// Windows in public/img/ (dev/eurooffice/website-screenshots.mjs).
+const stepShots = computed(() => [`${base}img/app-office.webp`, `${base}img/app-ai.webp`, `${base}img/editor-${sheets.value.language}.webp`])
 
-const installer = (suffix: string) => `worksheet-assistant_${APP_VERSION}_${suffix}`
-const downloads = [
-  { label: 'Windows', file: installer('windows-x64-setup.exe'), icon: 'i-simple-icons-windows' },
-  { label: 'macOS (Apple silicon)', file: installer('macos-arm64.dmg'), icon: 'i-simple-icons-apple' },
-  { label: 'macOS (Intel)', file: installer('macos-x64.dmg'), icon: 'i-simple-icons-apple' },
-  { label: 'Linux x64 (AppImage)', file: installer('linux-x64.AppImage'), icon: 'i-simple-icons-linux' },
-  { label: 'Linux arm64 (AppImage)', file: installer('linux-arm64.AppImage'), icon: 'i-simple-icons-linux' },
-  { label: 'Debian/Ubuntu x64 (.deb)', file: installer('amd64.deb'), icon: 'i-simple-icons-debian' },
-  { label: 'Debian/Ubuntu arm64 (.deb)', file: installer('arm64.deb'), icon: 'i-simple-icons-debian' }
-]
+const kitTabs = computed(() => KIT_IDS.map((id) => ({ value: id, label: c.value.kit.groups[id].label, slot: 'kit' as const })))
+const themes = ['classic', 'modern', 'primary']
 
-const tabs = computed<TabsItem[]>(() => [
-  { label: c.value.install.tabs.nextcloud, value: 'nextcloud', icon: 'i-lucide-cloud', slot: 'steps' as const },
-  { label: c.value.install.tabs.desktop, value: 'desktop', icon: 'i-lucide-laptop', slot: 'steps' as const },
-  { label: c.value.install.tabs.docker, value: 'docker', icon: 'i-simple-icons-docker', slot: 'steps' as const },
-  { label: c.value.install.tabs.mcp, value: 'mcp', icon: 'i-lucide-plug-zap', slot: 'steps' as const }
+const downloads = computed(() => [
+  { label: c.value.download.windows, to: INSTALLERS.windows, icon: 'i-simple-icons-windows' },
+  { label: c.value.download.macArm, to: INSTALLERS.macArm, icon: 'i-simple-icons-apple' },
+  { label: c.value.download.macIntel, to: INSTALLERS.macIntel, icon: 'i-simple-icons-apple' },
+  { label: c.value.download.linux, to: INSTALLERS.linux, icon: 'i-simple-icons-linux' }
 ])
-const stepsOf = (tab: string): Step[] => (c.value.install as unknown as Record<string, Step[]>)[tab] ?? []
 </script>
 
 <template>
   <div>
-    <UPageHero
-      :title="c.hero.title"
-      :description="c.hero.description"
-      :links="[
-        { label: c.hero.install, to: '#install', icon: 'i-lucide-download', size: 'xl' },
-        { label: c.hero.more, to: '#features', color: 'neutral', variant: 'subtle', trailingIcon: 'i-lucide-arrow-right', size: 'xl' }
-      ]"
-    >
-      <template #headline>
-        <div class="flex flex-col items-center gap-3">
-          <UBadge
-            as="a"
-            href="#graphics"
-            color="primary"
-            variant="subtle"
-            size="lg"
-            icon="i-lucide-sparkles"
-            :label="fmt(c.hero.badge, { version: MINOR })"
-            class="rounded-full px-3 transition hover:bg-primary/15"
-          />
-          <span class="text-sm font-semibold text-primary">{{ c.hero.headline }}</span>
-        </div>
-      </template>
-      <ScreenShot v-bind="shot.hero" :alt="c.hero.imageAlt" eager class="shadow-2xl" />
-    </UPageHero>
+    <HeroCover @view="view" />
 
-    <UPageSection
-      id="features"
-      :headline="c.features.headline"
-      :title="c.features.title"
-      :description="c.features.description"
-      :features="features"
-    />
-
-    <UPageSection id="designs" :headline="c.designs.headline" :title="c.designs.title" :description="c.designs.description">
-      <div class="grid items-start gap-8 md:grid-cols-3">
-        <figure v-for="(t, i) in c.designs.themes" :key="i" class="space-y-4">
-          <ScreenShot v-bind="themeShots[i]!" :alt="fmt(c.designs.imageAlt, { theme: t.title })" zoom />
-          <figcaption>
-            <p class="font-semibold text-highlighted">
-              {{ t.title }}
-            </p>
-            <p class="text-sm text-muted">
-              {{ t.description }}
-            </p>
-          </figcaption>
-        </figure>
-      </div>
-      <UPageGrid class="mt-4">
-        <UPageFeature v-for="(f, i) in withIcons(c.designs.items, designIcons)" :key="i" v-bind="f" />
-      </UPageGrid>
-    </UPageSection>
-
-    <UPageSection
-      id="tasks"
-      :headline="c.tasks.headline"
-      :title="c.tasks.title"
-      :description="c.tasks.description"
-      orientation="horizontal"
-      :features="withIcons(c.tasks.items, taskIcons)"
-    >
-      <ScreenShot v-bind="shot.tasks" :alt="c.tasks.imageAlt" zoom class="mx-auto max-w-lg" />
-    </UPageSection>
-
-    <UPageSection
-      id="graphics"
-      :headline="c.graphics.headline"
-      :title="c.graphics.title"
-      :description="c.graphics.description"
-      orientation="horizontal"
-      reverse
-      :features="withIcons(c.graphics.items, graphicIcons)"
-    >
-      <ScreenShot v-bind="shot.graphics" :alt="c.graphics.imageAlt" zoom class="mx-auto max-w-lg" />
-    </UPageSection>
-
-    <UPageSection
-      id="pictures"
-      :headline="c.pictures.headline"
-      :title="c.pictures.title"
-      :description="c.pictures.description"
-      orientation="horizontal"
-      :features="withIcons(c.pictures.items, pictureIcons)"
-    >
-      <ScreenShot v-bind="shot.pictures" :alt="c.pictures.imageAlt" zoom class="mx-auto max-w-lg" />
-    </UPageSection>
-
-    <UPageSection id="informatics" :title="c.informatics.title" :description="c.informatics.description">
-      <template #headline>
-        <div class="flex items-center justify-center gap-2">
-          {{ c.informatics.headline }}
-          <UBadge :label="c.informatics.badge" color="primary" variant="solid" size="sm" class="rounded-full" />
-        </div>
-      </template>
-      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <figure v-for="(d, i) in c.informatics.diagrams" :key="i" class="overflow-hidden rounded-lg bg-default ring ring-default">
-          <a
-            :href="img(diagramShots[i]!.name)"
-            target="_blank"
-            :title="c.footer.zoom"
-            class="flex h-56 items-center justify-center bg-white p-4 transition hover:opacity-90"
+    <PageSection id="examples" :title="c.examples.title" :text="c.examples.text">
+      <ul class="grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+        <li v-for="id in EXAMPLE_IDS" :key="id" class="flex flex-col">
+          <button
+            type="button"
+            class="group block w-full cursor-zoom-in text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            @click="view(id)"
           >
-            <img
-              :src="img(diagramShots[i]!.name)"
-              :alt="`${d.title}: ${d.description}`"
-              :width="diagramShots[i]!.width"
-              :height="diagramShots[i]!.height"
-              loading="lazy"
-              class="h-auto max-h-full w-auto max-w-full"
-            >
-          </a>
-          <figcaption class="border-t border-default p-4">
-            <p class="font-semibold text-highlighted">
-              {{ d.title }}
+            <span class="cover ml-5 inline-block rounded-t-sm px-3 py-1 text-base font-bold" :style="COVERS[id]">{{ c.examples.items[id].subject }}</span>
+            <span class="sheet block aspect-[4/3] sm:aspect-[5/6] overflow-hidden border-t-4 transition-transform group-hover:-translate-y-1 motion-reduce:transform-none" :style="{ borderColor: COVERS[id]['--cover'] }">
+              <SheetImage :id="id" :page="1" sizes="(min-width: 1024px) 370px, (min-width: 640px) 45vw, 92vw" />
+            </span>
+          </button>
+          <h3 class="mt-5 text-xl font-bold">
+            {{ c.examples.items[id].title }}
+          </h3>
+          <p class="text-muted first-letter:uppercase">
+            {{ levelOf(c, id) }}, {{ sheets.pages(id) }} {{ c.examples.pages }}
+          </p>
+          <p class="mb-3 mt-2 grow">
+            <q>{{ c.examples.items[id].request }}</q>
+          </p>
+          <SheetFiles :id="id" />
+        </li>
+      </ul>
+    </PageSection>
+
+    <PageSection id="how" :title="c.how.title" class="bg-elevated/60">
+      <ol class="space-y-14">
+        <li v-for="(step, i) in c.how.steps" :key="i" class="grid items-center gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+          <div class="flex gap-4">
+            <PartNumber :value="i + 1" />
+            <div>
+              <h3 class="text-2xl font-bold leading-9">
+                {{ step.title }}
+              </h3>
+              <p class="mt-2 max-w-[52ch] text-lg">
+                <RichText :text="step.text" />
+              </p>
+            </div>
+          </div>
+          <img
+            :src="stepShots[i]"
+            :alt="c.how.alts[i]"
+            width="1800"
+            height="1125"
+            loading="lazy"
+            class="h-auto w-full rounded-md bg-white shadow-xl ring ring-default"
+          >
+        </li>
+      </ol>
+      <p v-if="c.how.note" class="mt-10 max-w-[62ch] text-muted">
+        {{ c.how.note }}
+      </p>
+    </PageSection>
+
+    <PageSection id="programs" :title="c.programs.title" :text="c.programs.text">
+      <table class="w-full border-collapse text-left max-md:block">
+        <thead class="max-md:sr-only">
+          <tr class="border-b-2 border-(--ui-text-highlighted)">
+            <th v-for="h in c.programs.head" :key="h" scope="col" class="py-3 pr-8 font-bold text-highlighted">
+              {{ h }}
+            </th>
+          </tr>
+        </thead>
+        <tbody class="max-md:block">
+          <tr v-for="row in c.programs.rows" :key="row[0]" class="border-b border-default align-top max-md:block max-md:py-4">
+            <th scope="row" class="py-4 pr-8 text-lg font-bold text-highlighted max-md:block max-md:py-0 md:w-1/4">
+              {{ row[0] }}
+            </th>
+            <td class="py-4 pr-8 max-md:mt-2 max-md:block max-md:py-0">
+              {{ row[1] }}
+            </td>
+            <td class="py-4 max-md:mt-2 max-md:block max-md:py-0 md:w-[30%]">
+              {{ row[2] }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="mt-10 max-w-[70ch]">
+        <p class="font-bold text-highlighted">
+          {{ c.programs.ai }}
+        </p>
+        <ul class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-lg">
+          <li v-for="name in AI_PROGRAMS" :key="name">
+            {{ name }}
+          </li>
+        </ul>
+        <p class="mt-4 text-muted">
+          {{ c.programs.aiOther }}
+        </p>
+      </div>
+    </PageSection>
+
+    <PageSection id="kit" :title="c.kit.title" :text="c.kit.text" class="bg-elevated/60">
+      <UTabs
+        :items="kitTabs"
+        :default-value="KIT_IDS[0]"
+        orientation="vertical"
+        variant="link"
+        :unmount-on-hide="false"
+        class="kit"
+        :ui="{ root: 'flex-col items-stretch gap-8 lg:flex-row lg:gap-14', list: 'w-full shrink-0 max-lg:flex-row max-lg:flex-wrap max-lg:border-s-0 lg:w-72', trigger: 'text-lg font-bold justify-start py-2.5 max-lg:ps-0 max-lg:pe-5 max-lg:py-1.5', indicator: 'max-lg:hidden' }"
+      >
+        <template #kit="{ item }">
+          <div v-for="group in [c.kit.groups[item.value]]" :key="group.label">
+            <p class="max-w-[62ch] text-lg">
+              {{ group.text }}
             </p>
-            <p class="mt-1 text-sm text-muted">
-              {{ d.description }}
-            </p>
+            <div class="sheet mt-6 w-fit">
+              <img v-bind="sheets.excerpt(`kit-${item.value}`)" :alt="group.alt" loading="lazy" class="h-auto max-h-[44rem] w-auto max-w-full">
+            </div>
+          </div>
+        </template>
+      </UTabs>
+    </PageSection>
+
+    <PageSection id="designs" :title="c.designs.title" :text="c.designs.text">
+      <div class="grid gap-10 md:grid-cols-3 md:gap-8">
+        <figure v-for="(theme, i) in c.designs.themes" :key="i">
+          <div class="sheet overflow-hidden md:aspect-[4/5]">
+            <img v-bind="sheets.excerpt(`theme-${themes[i]}`)" :alt="fmt(c.designs.alt, { theme: theme.title })" loading="lazy" class="h-auto w-full p-3">
+          </div>
+          <figcaption class="mt-4">
+            <h3 class="text-xl font-bold">
+              {{ theme.title }}
+            </h3>
+            <p>{{ theme.text }}</p>
           </figcaption>
         </figure>
       </div>
-      <UPageGrid class="mt-4">
-        <UPageFeature v-for="(f, i) in withIcons(c.informatics.items, informaticIcons)" :key="i" v-bind="f" />
-      </UPageGrid>
-    </UPageSection>
+    </PageSection>
 
-    <UPageSection
-      id="music"
-      :headline="c.music.headline"
-      :title="c.music.title"
-      :description="c.music.description"
-      orientation="horizontal"
-      reverse
-      :features="withIcons(c.music.items, musicIcons)"
-    >
-      <ScreenShot v-bind="shot.music" :alt="c.music.imageAlt" zoom />
-    </UPageSection>
-
-    <UPageSection id="prompts" :headline="c.prompts.headline" :title="c.prompts.title" :description="c.prompts.description">
-      <div class="grid gap-8 lg:grid-cols-3">
-        <div v-for="(group, g) in c.prompts.groups" :key="g" class="space-y-3">
-          <h3 class="flex items-center gap-2 text-lg font-semibold">
-            <UIcon :name="promptIcons[g]!" class="size-5 text-primary" />{{ group.label }}
+    <PageSection id="data" :title="c.data.title" class="bg-elevated/60">
+      <div class="grid gap-10 md:grid-cols-3">
+        <div v-for="item in c.data.items" :key="item.title">
+          <h3 class="text-xl font-bold leading-snug">
+            {{ item.title }}
           </h3>
-          <UPageCard v-for="p in group.items" :key="p" :description="`„${p}“`" variant="subtle" :ui="{ container: 'p-4 sm:p-4' }" />
+          <p class="mt-3">
+            {{ item.text }}
+          </p>
         </div>
       </div>
-    </UPageSection>
+    </PageSection>
 
-    <UPageSection
-      id="mcp"
-      :headline="c.mcp.headline"
-      :title="c.mcp.title"
-      :description="c.mcp.description"
-      orientation="horizontal"
-      :features="withIcons(c.mcp.items, mcpIcons)"
-    >
-      <div class="space-y-4">
-        <ScreenShot v-bind="shot.mcp" :alt="c.mcp.imageAlt" zoom />
-        <UAlert color="neutral" variant="subtle" icon="i-lucide-badge-check" :title="c.mcp.clientsTitle" :description="c.mcp.clientsText" />
+    <section id="download" class="grid lg:grid-cols-2" aria-labelledby="download-title">
+      <img :src="`${base}img/notebooks.webp`" alt="" width="1800" height="1013" loading="lazy" class="h-64 w-full object-cover object-[25%_50%] sm:h-80 lg:h-full">
+      <div class="px-4 py-14 sm:px-6 lg:max-w-[38rem] lg:py-20 lg:pl-14">
+        <h2 id="download-title" class="text-3xl font-bold leading-tight sm:text-4xl">
+          {{ c.download.title }}
+        </h2>
+        <p class="mt-4 text-lg text-muted">
+          {{ fmt(c.download.text, { version: APP_VERSION }) }}
+        </p>
+        <ul class="mt-6 grid gap-3 sm:grid-cols-2">
+          <li v-for="d in downloads" :key="d.to">
+            <UButton :to="d.to" :icon="d.icon" :label="d.label" size="xl" block class="h-full justify-start py-3" :ui="{ label: 'whitespace-normal text-left' }" />
+          </li>
+        </ul>
+        <p class="mt-4">
+          {{ c.download.otherLinux }}
+          <template v-for="(d, i) in MORE_LINUX" :key="d.to">
+            <ULink :to="d.to" class="font-bold text-primary underline decoration-primary/35 underline-offset-4 hover:decoration-primary">{{ d.label }}</ULink>{{ i < MORE_LINUX.length - 1 ? ', ' : '' }}
+          </template>
+        </p>
+        <ul class="mt-6 list-disc space-y-1.5 pl-5">
+          <li v-for="note in c.download.notes" :key="note">
+            <RichText :text="note" />
+          </li>
+        </ul>
+        <p class="mt-6">
+          <ULink :to="$localePath('/server')" class="font-bold text-primary underline decoration-primary/35 underline-offset-4 hover:decoration-primary">{{ c.download.server }}</ULink>
+        </p>
       </div>
-    </UPageSection>
+    </section>
 
-    <UPageSection
-      id="desktop"
-      :headline="c.companion.headline"
-      :title="c.companion.title"
-      :description="c.companion.description"
-      orientation="horizontal"
-      reverse
-      :features="withIcons(c.companion.items, companionIcons)"
-      :links="[{ label: c.ways.items[1]!.link, icon: 'i-lucide-download', onClick: () => openInstall('desktop') }]"
-    >
-      <ScreenShot v-bind="shot.companion" :alt="c.companion.imageAlt" />
-    </UPageSection>
+    <PageSection id="faq" :title="c.faq.title" class="bg-elevated/60">
+      <QuestionList :items="c.faq.items" />
+    </PageSection>
 
-    <UPageSection id="ways" :headline="c.ways.headline" :title="c.ways.title" :description="c.ways.description">
-      <UPageGrid>
-        <UPageCard
-          v-for="(w, i) in c.ways.items"
-          :key="i"
-          :icon="wayIcons[i]"
-          :title="w.title"
-          :description="w.description"
-          variant="outline"
-        >
-          <template #footer>
-            <div class="space-y-3">
-              <UBadge :label="w.badge" color="primary" variant="subtle" />
-              <ul class="space-y-1 text-sm text-muted">
-                <li v-for="b in w.bullets" :key="b" class="flex items-start gap-2">
-                  <UIcon name="i-lucide-check" class="mt-0.5 size-4 shrink-0 text-primary" />{{ b }}
-                </li>
-              </ul>
-              <UButton :label="w.link" variant="link" trailing-icon="i-lucide-arrow-right" class="px-0" @click="openInstall(wayTargets[i]!)" />
-            </div>
-          </template>
-        </UPageCard>
-      </UPageGrid>
-    </UPageSection>
-
-    <UPageSection id="parts" :headline="c.parts.headline" :title="c.parts.title" :description="c.parts.description">
-      <UPageGrid>
-        <UPageCard v-for="(p, i) in c.parts.items" :key="i" :icon="partIcons[i]" :title="p.title" :description="p.description" variant="outline">
-          <template #footer>
-            <div class="space-y-3">
-              <UBadge :label="p.badge" :color="i === 0 ? 'primary' : 'neutral'" variant="subtle" />
-              <ul class="space-y-1 text-sm text-muted">
-                <li v-for="b in p.bullets" :key="b" class="flex items-start gap-2">
-                  <UIcon name="i-lucide-check" class="mt-0.5 size-4 shrink-0 text-primary" />{{ b }}
-                </li>
-              </ul>
-            </div>
-          </template>
-        </UPageCard>
-      </UPageGrid>
-    </UPageSection>
-
-    <UPageSection id="install" :headline="c.install.headline" :title="c.install.title" :description="c.install.description">
-      <div class="mx-auto w-full max-w-3xl">
-        <UTabs v-model="installTab" :items="tabs" variant="link" class="w-full" :ui="{ list: 'flex-wrap' }">
-          <template #steps="{ item }">
-            <div class="space-y-8 pt-6">
-              <div v-for="(s, i) in stepsOf(String(item.value))" :key="i" class="flex gap-4">
-                <UBadge :label="String(i + 1)" size="xl" class="h-9 w-9 shrink-0 justify-center rounded-full" />
-                <div class="min-w-0 flex-1 space-y-3">
-                  <h3 class="text-lg font-semibold">
-                    {{ s.title }}
-                  </h3>
-                  <p class="text-muted">
-                    <RichText :text="s.description" />
-                  </p>
-                  <CodeBlock v-if="code[String(item.value)]?.[i]" :code="code[String(item.value)]![i]!" :label="s.codeLabel" />
-                  <div v-if="item.value === 'desktop' && i === 1" class="flex flex-wrap gap-2">
-                    <UButton
-                      v-for="d in downloads"
-                      :key="d.file"
-                      :to="`${DOWNLOAD}/${d.file}`"
-                      :label="d.label"
-                      :icon="d.icon"
-                      color="neutral"
-                      variant="subtle"
-                      size="sm"
-                    />
-                  </div>
-                </div>
-              </div>
-              <UButton :to="`${REPO}#installation`" target="_blank" :label="c.install.readme" variant="link" trailing-icon="i-lucide-arrow-up-right" class="px-0" />
-            </div>
-          </template>
-        </UTabs>
-      </div>
-    </UPageSection>
-
-    <UPageSection id="faq" :headline="c.faq.headline" :title="c.faq.title">
-      <div class="mx-auto w-full max-w-3xl">
-        <UAccordion :items="c.faq.items" type="multiple">
-          <template #body="{ item }">
-            <RichText :text="item.content" />
-          </template>
-        </UAccordion>
-      </div>
-    </UPageSection>
-
-    <UPageSection>
-      <UPageCTA
-        :title="c.cta.title"
-        :description="c.cta.description"
-        variant="subtle"
-        :links="[
-          { label: c.cta.repo, to: REPO, target: '_blank', icon: 'i-simple-icons-github' },
-          { label: c.cta.releases, to: `${REPO}/releases`, target: '_blank', color: 'neutral', variant: 'subtle', trailingIcon: 'i-lucide-arrow-right' }
-        ]"
-      />
-    </UPageSection>
+    <SheetViewer :id="viewed" v-model:open="viewing" />
   </div>
 </template>

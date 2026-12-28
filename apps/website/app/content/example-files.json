@@ -1,0 +1,168 @@
+{
+  "de": {
+    "fable": {
+      "pages": 2,
+      "docx": 51207,
+      "pdf": 132816
+    },
+    "solids": {
+      "pages": 2,
+      "docx": 337718,
+      "pdf": 299330
+    },
+    "negative-numbers": {
+      "pages": 2,
+      "docx": 218359,
+      "pdf": 362830
+    },
+    "school-day": {
+      "pages": 3,
+      "docx": 50782,
+      "pdf": 134239
+    },
+    "hedgehog": {
+      "pages": 2,
+      "docx": 111876,
+      "pdf": 272320
+    },
+    "water-cycle": {
+      "pages": 3,
+      "docx": 52927,
+      "pdf": 137858
+    },
+    "ohms-law": {
+      "pages": 2,
+      "docx": 90695,
+      "pdf": 307801
+    },
+    "class-diagram": {
+      "pages": 3,
+      "docx": 316231,
+      "pdf": 516123
+    },
+    "ode-to-joy": {
+      "pages": 2,
+      "docx": 242546,
+      "pdf": 439356
+    },
+    "kit-tasks": {
+      "width": 1240,
+      "height": 1636
+    },
+    "kit-graphics": {
+      "width": 1240,
+      "height": 1280
+    },
+    "kit-solids": {
+      "width": 1240,
+      "height": 1283
+    },
+    "kit-pictures": {
+      "width": 1240,
+      "height": 1116
+    },
+    "kit-diagrams": {
+      "width": 1159,
+      "height": 1687
+    },
+    "kit-music": {
+      "width": 1240,
+      "height": 1176
+    },
+    "theme-classic": {
+      "width": 1240,
+      "height": 1142
+    },
+    "theme-modern": {
+      "width": 1240,
+      "height": 1219
+    },
+    "theme-primary": {
+      "width": 1240,
+      "height": 1473
+    }
+  },
+  "en": {
+    "fable": {
+      "pages": 2,
+      "docx": 51131,
+      "pdf": 133390
+    },
+    "solids": {
+      "pages": 2,
+      "docx": 337707,
+      "pdf": 298461
+    },
+    "negative-numbers": {
+      "pages": 2,
+      "docx": 219579,
+      "pdf": 362811
+    },
+    "school-day": {
+      "pages": 3,
+      "docx": 50908,
+      "pdf": 134195
+    },
+    "hedgehog": {
+      "pages": 2,
+      "docx": 111768,
+      "pdf": 271476
+    },
+    "water-cycle": {
+      "pages": 3,
+      "docx": 52740,
+      "pdf": 136734
+    },
+    "ohms-law": {
+      "pages": 2,
+      "docx": 90686,
+      "pdf": 305424
+    },
+    "class-diagram": {
+      "pages": 3,
+      "docx": 324796,
+      "pdf": 520026
+    },
+    "ode-to-joy": {
+      "pages": 2,
+      "docx": 242518,
+      "pdf": 439803
+    },
+    "kit-tasks": {
+      "width": 1240,
+      "height": 1657
+    },
+    "kit-graphics": {
+      "width": 1240,
+      "height": 1275
+    },
+    "kit-solids": {
+      "width": 1240,
+      "height": 1283
+    },
+    "kit-pictures": {
+      "width": 1240,
+      "height": 1124
+    },
+    "kit-diagrams": {
+      "width": 1163,
+      "height": 1687
+    },
+    "kit-music": {
+      "width": 1240,
+      "height": 1176
+    },
+    "theme-classic": {
+      "width": 1240,
+      "height": 1142
+    },
+    "theme-modern": {
+      "width": 1240,
+      "height": 1219
+    },
+    "theme-primary": {
+      "width": 1240,
+      "height": 1473
+    }
+  }
+}

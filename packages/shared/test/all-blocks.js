@@ -34,7 +34,7 @@ const ALL_BLOCKS = [
   { type: 'chart', chart_type: 'column', title: 'Regentage', labels: ['Jan', 'Feb', 'Mär'], series: [{ name: '2024', values: [10, 8, 12] }], caption: 'Quelle: eigene Messung' },
   { type: 'mindmap', center: 'Wasser', branches: [{ text: 'Regen', children: ['Tropfen'] }, { text: 'Meer' }] },
   { type: 'qr_code', url: 'https://example.org/video', caption: 'Video' },
-  { type: 'picture', image_id: 'arasaac:2623', width_cm: 3, picture_meta: { title: 'Fuchs', credit: 'Piktogramm: Sergio Palao, ARASAAC (arasaac.org), CC BY-NC-SA 4.0', width: 500, height: 500 } },
+  { type: 'picture', image_id: 'arasaac:2623', width_cm: 3, picture_meta: { title: 'Fuchs', credit: 'Sergio Palao, ARASAAC (arasaac.org), CC BY-NC-SA 4.0', width: 500, height: 500 } },
   { type: 'svg', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="100" height="50"><rect x="5" y="5" width="90" height="40" fill="none" stroke="#000"/><script>alert(1)</script></svg>', caption: 'Rechteck' },
   { type: 'scene_3d', caption: 'Eine Stadt aus Körpern', bodies: [{ id: 'h', shape: 'cuboid', size: [3, 2, 3] }, { shape: 'triangular_prism', lying: true, size: [3, 1.2, 3], on: 'h' }, { shape: 'cylinder', radius: 1, height: 3, at: [4, 0], label: '1' }] },
   { type: 'cut_line' },

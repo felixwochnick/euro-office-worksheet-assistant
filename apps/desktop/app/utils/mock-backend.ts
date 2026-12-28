@@ -1,7 +1,8 @@
 /**
  * Simulated backend for `nuxt dev` in a browser and for UI checks (never used inside the app).
- * Scenario via URL: ?scenario=fresh (nothing set up, default) | ready | error | update | starting | temporary
- * (macOS app still on the disk image) | no-tray (Linux desktop without tray icons) | no-ai (no AI assistant found) |
+ * Scenario via URL: ?scenario=fresh (nothing set up, default) | ready (AI programs in every state) | connected (one AI
+ * program connected, for the website) | error | update | starting | temporary (macOS app still on the disk image) |
+ * no-tray (Linux desktop without tray icons) | no-ai (no AI assistant found) |
  * word, word-ready, word-expired (Windows with Microsoft Word), word-mac (macOS refuses the file for Word)
  */
 import { version as VERSION } from '../../package.json'
@@ -10,7 +11,9 @@ import type { AppInfo, ClientsStatus, CompanionState, ServerStatus, UpdateStatus
 type Handler = (payload: unknown) => void
 const listeners = new Map<string, Set<Handler>>()
 const scenario = typeof window === 'undefined' ? 'fresh' : new URLSearchParams(window.location.search).get('scenario') || 'fresh'
-const ready = scenario === 'ready' || scenario === 'update'
+const connected = scenario === 'connected'
+const ready = scenario === 'ready' || scenario === 'update' || connected
+const mixed = ready && !connected
 // The version of this checkout, and the next patch version for the update scenario.
 const NEXT = VERSION.replace(/\d+$/, n => String(Number(n) + 1))
 
@@ -54,10 +57,10 @@ const client = (id: string, name: string, installed: boolean, hint = `Danach ${n
 const clients: ClientsStatus = {
   clients: [
     { ...client('claude-desktop', 'Claude Desktop', scenario !== 'no-ai', 'Danach Claude ganz beenden und neu starten.'), registered: ready, current: ready },
-    client('claude-code', 'Claude Code', false, 'Gilt ab der nächsten Sitzung von Claude Code.'),
-    { ...client('chatgpt', 'ChatGPT / Codex', scenario !== 'no-ai'), registered: ready },
-    { ...client('antigravity', 'Google Antigravity', scenario !== 'no-ai'), registered: ready, other: ready ? 'https://arbeitsblatt.meine-schule.de/mcp' : undefined },
-    { ...client('cursor', 'Cursor', ready), registered: null, error: ready ? 'Die Konfiguration von Cursor ist kein gültiges JSON (Kommentare sind nicht möglich) und wird nicht verändert. Bitte die Datei prüfen: /home/lehrer/.cursor/mcp.json' : undefined },
+    client('claude-code', 'Claude Code', connected, 'Gilt ab der nächsten Sitzung von Claude Code.'),
+    { ...client('chatgpt', 'ChatGPT / Codex', scenario !== 'no-ai'), registered: mixed },
+    { ...client('antigravity', 'Google Antigravity', scenario !== 'no-ai'), registered: mixed, other: mixed ? 'https://arbeitsblatt.meine-schule.de/mcp' : undefined },
+    { ...client('cursor', 'Cursor', ready), registered: mixed ? null : false, error: mixed ? 'Die Konfiguration von Cursor ist kein gültiges JSON (Kommentare sind nicht möglich) und wird nicht verändert. Bitte die Datei prüfen: /home/lehrer/.cursor/mcp.json' : undefined },
     client('vscode', 'VS Code (GitHub Copilot)', false),
     client('lm-studio', 'LM Studio', false)
   ],

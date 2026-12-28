@@ -16,7 +16,7 @@
     widthCm: 16,
     dpi: 300,
     insertMethod: 'auto', // auto | api | imageData | html
-    language: 'de',
+    language: 'auto', // auto (the office program's) | de | en
     // Let MCP clients edit this document through the proxy's plugin bridge (bridge.js).
     mcpEnabled: false,
     // The user switched that access off: signing in does not switch it on again.

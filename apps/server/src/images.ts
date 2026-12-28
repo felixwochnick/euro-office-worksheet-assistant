@@ -88,7 +88,7 @@ const OWN_MAX_FOLDERS = 150;
 const PREVIEW_ONLY_MIME = /^image\/(heic|heif|tiff)$/;
 const META_CACHE_MAX = 3000;
 
-const ARASAAC_CREDIT = 'Piktogramm: Sergio Palao, ARASAAC (arasaac.org), CC BY-NC-SA 4.0';
+const ARASAAC_CREDIT = 'Sergio Palao, ARASAAC (arasaac.org), CC BY-NC-SA 4.0';
 
 function defaultHttpGet(url: string, opts: { maxBytes: number; accept?: string }): Promise<SafeResponse | null> {
   return fetchSafe(url, { maxBytes: opts.maxBytes, timeoutMs: TIMEOUT_MS, accept: opts.accept, allowedHosts: FREE_HOSTS, userAgent: USER_AGENT });
@@ -569,7 +569,7 @@ function commonsMeta(page: Record<string, unknown>): { meta: ImageMeta; thumb: s
     height: th,
     license: license || undefined,
     author: author || undefined,
-    credit: ['Bild: ' + (author || 'Wikimedia Commons'), license, author ? 'Wikimedia Commons' : ''].filter(Boolean).join(', '),
+    credit: [author || 'Wikimedia Commons', license, author ? 'Wikimedia Commons' : ''].filter(Boolean).join(', '),
   };
   return { meta, thumb };
 }

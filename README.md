@@ -149,7 +149,7 @@ packages are named `@worksheet-assistant/<name>`.
 | `scripts/install-aio.sh` | Installs the plugin into Nextcloud AIO's Euro-Office container (optionally with auto re-install) |
 | `scripts/build-desktop.mjs`, `scripts/collect-desktop.mjs`, `scripts/updater-json.mjs` | Build the desktop app; copy its installers under the release names to `dist/desktop/`; write `latest.json` for the app's updater |
 | `deploy/` | Example compose: Euro-Office as its own container with the plugin as a volume, plus the proxy |
-| `dev/` | Test setups with a real Euro-Office and Nextcloud (end-to-end tests, website screenshots) |
+| `dev/` | Test setups with a real Euro-Office and Nextcloud (end-to-end tests, website examples and screenshots) |
 | `.github/workflows/` | CI (tests, build, e2e, Docker, desktop app on all platforms), release (packages, desktop app installers, proxy image on GHCR), website (GitHub Pages) |
 
 Root scripts:
@@ -569,7 +569,7 @@ Tab **Einstellungen** (stored in the browser's `localStorage`; falls back to in-
   handwriting font – it must be installed on the Document Server), the school name and a logo for the page header
   (the logo is scaled to at most 600 px and stored with the settings). Existing documents keep the design they
   were made with (stored in the document's custom properties).
-- language
+- language: as in the office program (German, English for all other languages), or always German or English
 - **Erweitert** – address of the server (empty: the one the administrator set) and access code (`AUTH_MODE=token`),
   *Verbindung testen* (calls `/v1/info`), default width (cm), resolution (dpi), **Einfügemethode** (see Known limitations)
 
@@ -830,12 +830,16 @@ Actions*). Texts live in `apps/website/app/content/<language>.ts` (typed by `typ
 German is served at `/`, the other languages at `/en/`, `/fr/`, `/es/`, `/it/`, `/nl/`, `/pl/` (`@nuxtjs/i18n`, with
 hreflang links). The download buttons link to the release of the version in `apps/desktop/package.json`.
 
-The screenshots in `apps/website/public/img/` are taken in a real Euro-Office 9.3.8 by
-`dev/eurooffice/website-screenshots.mjs`: it inserts fixed worksheet blocks over MCP (no language model needed – the
-server's `mock` provider is enough; the pictures need access to ARASAAC), crops excerpts of the page (designs, task
-types, graphics, pictures, the computer science diagrams) and shoots the desktop app's window from its built UI with
-the simulated backend (which shows the version of `apps/desktop/package.json`). The commands are in the comment at the
-top of the script; `ONLY=themes,diagrams` retakes some of the pictures.
+The example worksheets (`apps/website/public/examples/<language>/`) are real: `dev/eurooffice/website-examples.mjs`
+inserts the blocks of `apps/website/examples/<language>.mjs` over MCP into a real Euro-Office 9.3.8, as an AI program does
+it, saves the document, and makes the PDF and the page pictures from the saved file. German visitors get the German sheets,
+all others the English ones. `examples/excerpts.mjs` holds the page excerpts (building blocks, designs). After a change of
+the shared layout code run it again, so that the site shows what the assistant makes today.
+
+`dev/eurooffice/website-screenshots.mjs` takes the pictures of the editor, the app (built UI, simulated backend; it shows
+the version of `apps/desktop/package.json`) and the link previews (`apps/website/public/img/`). The commands are in the
+comments at the top of both scripts; `ONLY=hedgehog,kit-tasks` or `ONLY=app` makes some of the pictures.
+`public/img/notebooks.webp` is the only generated picture (AI, mood only).
 
 ### Local test harness (no Euro-Office needed)
 

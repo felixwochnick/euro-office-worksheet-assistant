@@ -940,7 +940,8 @@
       applyTheme(theme);
     };
     plugin.onTranslate = function () {
-      if (settings.language === 'auto') { I18n.setLanguage('auto'); I18n.apply(); updateAuthUi(); signIn.render(); }
+      // The editor calls this before init() as well: start() then takes the language.
+      if (started && settings.language === 'auto') { I18n.setLanguage('auto'); I18n.apply(); updateAuthUi(); signIn.render(); }
     };
   }
 
