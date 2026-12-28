@@ -133,6 +133,19 @@ await withHarness(async ({ startServer, open }) => {
     console.log('ok - app not running, started, stopped, started again');
   };
 
+  // ---- 3) The panel speaks the language of the office program: German, English in all other languages ----
+  const languages = async () => {
+    for (const [lang, saved, tab] of [['de-AT', {}, 'Einstellungen'], ['en-GB', {}, 'Settings'], ['fr-FR', {}, 'Settings'], ['fr-FR', { language: 'de' }, 'Einstellungen']]) {
+      const { context, errors, frame } = await open(saved, null, `?lang=${lang}`);
+      await frame.locator('.tab[data-tab=settings]', { hasText: tab }).waitFor({ timeout: 10000 });
+      await frame.locator('#sign-in[data-state=address]').waitFor({ timeout: 10000 }); // the panel has started
+      assert.equal(await frame.locator('#s-lang').inputValue(), saved.language || 'auto');
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    console.log('ok - language of the office program, the choice in the settings wins');
+  };
+
   // Independent of each other (own browser profiles and servers)
-  await Promise.all([onServer(), withApp()]);
+  await Promise.all([onServer(), withApp(), languages()]);
 });

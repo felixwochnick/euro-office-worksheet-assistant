@@ -52,10 +52,11 @@ function xml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
 }
 
+/** English for every language Word has, German for German. */
 const TEXTS = {
-  name: ['Arbeitsblatt-Assistent', 'Worksheet Assistant'],
-  description: ['Erstellt und bearbeitet Arbeitsblätter mit deinem KI-Assistenten.', 'Creates and edits worksheets with your AI assistant.'],
-  tooltip: ['Öffnet den Arbeitsblatt-Assistenten neben dem Dokument.', 'Opens the Worksheet Assistant next to the document.'],
+  name: { en: 'Worksheet Assistant', de: 'Arbeitsblatt-Assistent' },
+  description: { en: 'Creates and edits worksheets with your AI assistant.', de: 'Erstellt und bearbeitet Arbeitsblätter mit deinem KI-Assistenten.' },
+  tooltip: { en: 'Opens the Worksheet Assistant next to the document.', de: 'Öffnet den Arbeitsblatt-Assistenten neben dem Dokument.' },
 } as const;
 
 /** The description of the add-in for Word (order of the elements: Microsoft's schema, [MS-OWEMXML]). */
@@ -65,14 +66,14 @@ export function wordManifest(opts: { url: string; version: string }): string {
   const panel = xml(`${opts.url}/word/word.html`);
   const icon = (size: number) => xml(`${opts.url}/word/resources/img/word-${size}.png`);
   const text = (key: keyof typeof TEXTS, tag: string, id = '', ns = '') =>
-    `<${ns}${tag}${id && ` id="${id}"`} DefaultValue="${xml(TEXTS[key][0])}"><${ns}Override Locale="en-US" Value="${xml(TEXTS[key][1])}"/></${ns}${tag}>`;
+    `<${ns}${tag}${id && ` id="${id}"`} DefaultValue="${xml(TEXTS[key].en)}"><${ns}Override Locale="de-DE" Value="${xml(TEXTS[key].de)}"/></${ns}${tag}>`;
   const icons = [16, 32, 80].map((size) => `<bt:Image size="${size}" resid="Icon.${size}"/>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xsi:type="TaskPaneApp">
   <Id>${ADDIN_ID}</Id>
   <Version>${version}</Version>
   <ProviderName>Worksheet Assistant</ProviderName>
-  <DefaultLocale>de-DE</DefaultLocale>
+  <DefaultLocale>en-US</DefaultLocale>
   ${text('name', 'DisplayName')}
   ${text('description', 'Description')}
   <IconUrl DefaultValue="${icon(32)}"/>

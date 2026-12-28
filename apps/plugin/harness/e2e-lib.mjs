@@ -83,7 +83,7 @@ export async function withHarness(test) {
   }
 
   /** The harness with the given plugin settings; localConfig = what the app or the installer writes into local-config.js. */
-  async function open(settings, localConfig) {
+  async function open(settings, localConfig, query = '') {
     const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
     await context.addInitScript(([key, value]) => {
@@ -98,12 +98,12 @@ export async function withHarness(test) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     // The harness presets a server when there is none; the panel must see what the test says.
-    await context.route(base, async (route) => {
+    await context.route((url) => url.origin + url.pathname === base, async (route) => {
       const response = await route.fetch();
       const body = (await response.text()).replace('if (!s.proxyUrl) {', 'if (false) {');
       await route.fulfill({ response, body });
     });
-    await page.goto(base);
+    await page.goto(base + query);
     const panel = () => page.frames().find((f) => /worksheet-assistant\/index\.html/.test(f.url()));
     /** Saved settings of the plugin. */
     const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);

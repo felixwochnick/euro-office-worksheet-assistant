@@ -369,7 +369,7 @@ test('manifest: well-formed, one version per release, every address at the right
     ['DisplayName', 'Description', 'IconUrl', 'HighResolutionIconUrl', 'SupportUrl', 'Hosts', 'Requirements', 'DefaultSettings', 'Permissions', 'VersionOverrides'],
   );
   assert.match(xml, new RegExp(`<Id>${ADDIN_ID}</Id>\\s*<Version>1\\.0\\.12\\.3</Version>`));
-  assert.match(xml, /<DefaultLocale>de-DE<\/DefaultLocale>\s*<DisplayName DefaultValue="Arbeitsblatt-Assistent"><Override Locale="en-US" Value="Worksheet Assistant"\/>/);
+  assert.match(xml, /<DefaultLocale>en-US<\/DefaultLocale>\s*<DisplayName DefaultValue="Worksheet Assistant"><Override Locale="de-DE" Value="Arbeitsblatt-Assistent"\/>/);
   assert.match(xml, /<Set Name="WordApi" MinVersion="1\.3"\/>/);
   assert.match(xml, /<SourceLocation DefaultValue="https:\/\/localhost:8791\/word\/word\.html"\/>/);
   const local = [...xml.matchAll(/https:\/\/localhost[^"]*/g)].map((m) => m[0]);
