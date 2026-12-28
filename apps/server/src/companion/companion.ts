@@ -10,7 +10,7 @@ import { countLocalPictures } from '../images.js';
 import { buildServer } from '../server.js';
 import { VERSION } from '../version.js';
 import { autostartEnabled, setAutostart, stdioCommand } from './autostart.js';
-import { claudeAction, ClaudeError, claudeStatus, type ClaudeContext, type Probe, type Runner } from './claude.js';
+import { clientAction, ClientError, clientsStatus, isClientId, type ClientsContext, type Probe, type Runner } from './clients.js';
 import { installedInfo, installPlugin, loadPluginFiles, pluginDir, pluginVersion, type PluginFiles } from './install.js';
 import { configDir as defaultConfigDir, desktopApps, detectedApps, type DesktopApp, type Env, currentEnv } from './paths.js';
 import {
@@ -41,8 +41,8 @@ export interface CompanionOptions {
   /** Running inside the desktop app (`--app`): reported in state(); the page at / does not carry the API secret. */
   app?: boolean;
   /**
-   * The app runs from a temporary place (macOS: the mounted .dmg or App Translocation): autostart and Claude entries
-   * would point to a path that is gone after ejecting or a restart, so they are refused.
+   * The app runs from a temporary place (macOS: the mounted .dmg or App Translocation): autostart and the
+   * assistants' entries would point to a path that is gone after ejecting or a restart, so they are refused.
    */
   temporary?: boolean;
   /** Called whenever the server listens: after start() and after every restart with new settings. */
@@ -51,8 +51,8 @@ export interface CompanionOptions {
   onRestartError?: (err: Error) => void;
   /** Where the server log goes (default stdout). */
   logStream?: { write(msg: string): void };
-  /** Claude Desktop / Claude Code integration: tests replace the file lookups and the `claude` command. */
-  claude?: { probe?: Probe; run?: Runner };
+  /** Connecting AI assistants: tests replace the file lookups and the `claude` command. */
+  clients?: { probe?: Probe; run?: Runner };
 }
 
 const TEMPORARY = 'Die App läuft noch aus dem Download (Disk-Image). Ziehe sie zuerst in den Ordner „Programme“ und starte sie von dort.';
@@ -79,8 +79,8 @@ export class Companion {
   private files: PluginFiles | null = null;
   private readonly secret: string;
   private restarting: Promise<void> | null = null;
-  /** Claude actions run one after another (they rewrite the same files). */
-  private claudeQueue: Promise<unknown> = Promise.resolve();
+  /** Changes to the assistants' settings run one after another (they rewrite the same files). */
+  private clientsQueue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly opts: CompanionOptions = {}) {
     this.secret = opts.secret && opts.secret.length >= 16 ? opts.secret : crypto.randomBytes(24).toString('base64url');
@@ -221,8 +221,8 @@ export class Companion {
     };
   }
 
-  claudeContext(): ClaudeContext {
-    return { stdio: stdioCommand(this.env), mcpUrl: `${this.url}/mcp`, env: this.env, ...this.opts.claude };
+  clientsContext(): ClientsContext {
+    return { stdio: stdioCommand(this.env), mcpUrl: `${this.url}/mcp`, env: this.env, ...this.opts.clients };
   }
 
   /** Pictures for worksheets: whether the folder can be read and how many pictures the assistant finds in it. */
@@ -363,19 +363,17 @@ export class Companion {
       setTimeout(() => this.opts.onQuit?.(), 100);
       return { ok: true };
     });
-    app.get('/companion/api/claude', { preHandler: guard }, async () => claudeStatus(this.claudeContext()));
-    app.post('/companion/api/claude', { preHandler: guard }, async (req, reply) => {
+    app.get('/companion/api/clients', { preHandler: guard }, async () => clientsStatus(this.clientsContext()));
+    app.post('/companion/api/clients', { preHandler: guard }, async (req, reply) => {
       const { client, action } = (req.body ?? {}) as { client?: unknown; action?: unknown };
-      if ((client !== 'desktop' && client !== 'code') || (action !== 'add' && action !== 'remove')) {
-        return reply.code(400).send({ ok: false, error: 'Ungültige Anfrage (client: desktop|code, action: add|remove).' });
-      }
+      if (!isClientId(client) || (action !== 'add' && action !== 'remove')) return reply.code(400).send({ ok: false, error: 'Ungültige Anfrage.' });
       if (action === 'add' && this.opts.temporary) return reply.code(400).send({ ok: false, error: TEMPORARY });
-      const run = this.claudeQueue.then(() => claudeAction(this.claudeContext(), client, action));
-      this.claudeQueue = run.catch(() => {});
+      const run = this.clientsQueue.then(() => clientAction(this.clientsContext(), client, action));
+      this.clientsQueue = run.catch(() => {});
       try {
         return { ok: true, status: await run };
       } catch (err) {
-        const known = err instanceof ClaudeError;
+        const known = err instanceof ClientError;
         return reply.code(known ? err.statusCode : 500).send({ ok: false, error: known ? err.message : `Unerwarteter Fehler: ${(err as Error).message}` });
       }
     });

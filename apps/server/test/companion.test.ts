@@ -12,6 +12,7 @@ import { Companion } from '../src/companion/companion.js';
 import { installedInfo, installPlugin, localConfigScript, pluginDir, uninstallPlugin } from '../src/companion/install.js';
 import { configDir, desktopApps, detectedApps, PLUGIN_GUID } from '../src/companion/paths.js';
 import { loadSettings, serverConfig } from '../src/companion/settings-store.js';
+import { graphicalSession } from '../src/companion/stdio.js';
 
 function tmp(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'wa-companion-'));
@@ -179,4 +180,32 @@ test('companion: settings page and API, plugin token, applying AI settings', asy
   } finally {
     await companion.stop();
   }
+});
+
+test('mcp-stdio on Linux: the graphical session is found when the assistant passes no display on', () => {
+  const linux = (env: Record<string, string>) => ({ platform: 'linux' as const, home: '/home/u', env });
+  const fail = () => {
+    throw new Error('no systemd');
+  };
+  assert.deepEqual(graphicalSession(linux({ DISPLAY: ':0' }), 1000, fail, () => []), {}, 'nothing is missing');
+  assert.deepEqual(graphicalSession({ platform: 'darwin', home: '/Users/u', env: {} }, 501, fail, () => []), {});
+  const seen: NodeJS.ProcessEnv[] = [];
+  const systemd = (env: NodeJS.ProcessEnv) => {
+    seen.push(env);
+    return "HOME=/home/u\nDISPLAY=:1\nWAYLAND_DISPLAY=wayland-0\nXAUTHORITY=/run/user/1000/.mutter-Xwaylandauth.X\nXDG_CURRENT_DESKTOP=GNOME\nODD=$'a b'\n";
+  };
+  assert.deepEqual(graphicalSession(linux({ PATH: '/usr/bin' }), 1000, systemd, (d) => (d === '/run/user/1000' ? ['bus'] : [])), {
+    XDG_RUNTIME_DIR: '/run/user/1000',
+    DISPLAY: ':1',
+    WAYLAND_DISPLAY: 'wayland-0',
+    XAUTHORITY: '/run/user/1000/.mutter-Xwaylandauth.X',
+    XDG_CURRENT_DESKTOP: 'GNOME',
+    DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus',
+  });
+  assert.equal(seen[0].XDG_RUNTIME_DIR, '/run/user/1000');
+  // without systemd: the sockets of the session
+  assert.deepEqual(graphicalSession(linux({ XDG_RUNTIME_DIR: '/run/me' }), 1000, fail, (d) => (d === '/run/me' ? ['wayland-1.lock', 'wayland-1'] : d === '/tmp/.X11-unix' ? ['X0'] : [])), {
+    WAYLAND_DISPLAY: 'wayland-1',
+    DISPLAY: ':0',
+  });
 });

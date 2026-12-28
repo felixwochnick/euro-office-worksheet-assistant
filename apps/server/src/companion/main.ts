@@ -18,8 +18,8 @@
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { VERSION } from '../version.js';
-import { repairAutostart, setAutostart, stdioCommand } from './autostart.js';
-import { repairDesktopEntry, setDesktopEntry } from './claude.js';
+import { repairAutostart, setAutostart } from './autostart.js';
+import { removeClients, repairClients } from './clients.js';
 import { Companion, type CompanionOptions } from './companion.js';
 import { uninstallPlugin } from './install.js';
 import fs from 'node:fs';
@@ -198,11 +198,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     case 'uninstall': {
       for (const a of desktopApps(companion.env)) if (uninstallPlugin(a)) log(`Plugin entfernt: ${a.name}`);
       setAutostart(false, companion.configDir, companion.env);
-      try {
-        if (setDesktopEntry(false, stdioCommand(companion.env), companion.env).registered === false) log('Eintrag in Claude Desktop entfernt.');
-      } catch {
-        /* no Claude Desktop or an unreadable config: leave it */
-      }
+      for (const name of await removeClients(companion.clientsContext())) log(`Verbindung entfernt: ${name}`);
       log(`Autostart entfernt. Einstellungen liegen noch in ${companion.configDir}`);
       return 0;
     }
@@ -238,11 +234,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       } catch (err) {
         log(`Autostart konnte nicht aktualisiert werden: ${(err as Error).message}`);
       }
-      try {
-        if (repairDesktopEntry(stdioCommand(companion.env), companion.env)) log('Eintrag in Claude Desktop aktualisiert.');
-      } catch (err) {
-        log(`Eintrag in Claude Desktop konnte nicht aktualisiert werden: ${(err as Error).message}`);
-      }
+      for (const name of repairClients(companion.clientsContext())) log(`Verbindung aktualisiert: ${name}`);
     }
   }
 
