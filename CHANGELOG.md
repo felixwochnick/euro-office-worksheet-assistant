@@ -55,6 +55,10 @@
   - text after a check box (multiple choice) was set in the font of the check box;
   - page numbers in the footer were larger and darker than the text around them;
   - status texts were hard to read in dark editor themes.
+- **AI programs find the 3D scenes:** ChatGPT drew a town of geometric bodies as `svg` and answered that it saw no
+  three.js function. The first paragraph of the MCP server instructions – the part clients weigh most – now sends
+  pictures of geometric bodies to `scene_3d`, also when somebody asks for three.js; the `insert_blocks` description and
+  the `svg` block point there too.
 - **Server:** `/v1/meta` no longer has `settings_url` and `settings_in_app`.
 - **Tests:** `pnpm e2e:ai` (panel without a chat) and `pnpm e2e:desktop` (the installed desktop app, every block type).
 
