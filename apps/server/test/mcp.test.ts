@@ -363,6 +363,30 @@ test('nextcloud mode: plugin sign-in with Login Flow v2, app passwords for MCP',
   }
 });
 
+test('nextcloud mode: a school behind one IP – limits count per person, the panels can always ask what the server offers', async () => {
+  const nc = await fakeNextcloud();
+  const app = await buildServer({ ...ncCfg(nc), rateLimitMax: 3 }, { store: new AuthStore(null) });
+  try {
+    const signIn = async () => {
+      const start = (await app.inject({ method: 'POST', url: '/v1/auth/login' })).json();
+      nc.grantLoginFlow();
+      return (await app.inject({ method: 'POST', url: '/v1/auth/login/poll', payload: { flow_id: start.flow_id } })).json().token as string;
+    };
+    const token = await signIn();
+    const info = (t: string) => app.inject({ method: 'GET', url: '/v1/info', headers: { authorization: `Bearer ${t}` } });
+    for (let i = 0; i < 3; i++) assert.equal((await info(token)).statusCode, 200);
+    assert.equal((await info(token)).statusCode, 429);
+    assert.equal((await info(await signIn())).statusCode, 429, 'a second sign-in of the same person counts for the same limit');
+    // without a valid sign-in the IP counts, whatever token is sent
+    for (let i = 0; i < 3; i++) assert.equal((await info(`wrong-${i}`)).statusCode, 401);
+    assert.equal((await info('wrong-3')).statusCode, 429);
+    for (let i = 0; i < 40; i++) assert.equal((await app.inject({ method: 'GET', url: '/v1/meta' })).statusCode, 200);
+  } finally {
+    await app.close();
+    await nc.close();
+  }
+});
+
 /** Follow the browser part of the OAuth flow: authorize -> Nextcloud -> callback -> consent. */
 async function browserFlow(base: string, authorizeUrl: string, decision: 'allow' | 'deny' = 'allow'): Promise<URL> {
   const r1 = await fetch(authorizeUrl, { redirect: 'manual' });
@@ -663,7 +687,7 @@ test('review fixes: double hello, failed sign-ins, CORS on /mcp, trusted proxies
   // TRUST_PROXY with presets: the client IP behind a reverse proxy in a private network
   const behind = await buildServer(cfg({ TRUST_PROXY: 'loopback,uniquelocal', RATE_LIMIT_MAX: '1' }));
   try {
-    const get = (ip: string) => behind.inject({ method: 'GET', url: '/v1/meta', headers: { 'x-forwarded-for': ip } });
+    const get = (ip: string) => behind.inject({ method: 'GET', url: '/v1/info', headers: { 'x-forwarded-for': ip, authorization: `Bearer ${TOKEN}` } });
     assert.equal((await get('203.0.113.1')).statusCode, 200);
     assert.equal((await get('203.0.113.2')).statusCode, 200, 'different clients are counted separately');
     assert.equal((await get('203.0.113.1')).statusCode, 429);
