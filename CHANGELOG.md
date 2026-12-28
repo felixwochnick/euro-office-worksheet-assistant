@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 – Microsoft Word
+
+- **The panel works in Microsoft Word** (2019 or later and Microsoft 365, Windows and macOS) with the same tools: whole
+  worksheets with every block type, music staves, change and delete, header and footer, worksheet check. Contents are
+  Word's own paragraphs, tables, lists and equations, so everything can be edited by hand; Ctrl+Z undoes changes.
+- **Desktop app: page *Office-Programme*** (was *Desktop-App*) sets up Euro-Office/Nextcloud Office and Word with one button
+  each and says what to do when something is in the way.
+- **Local and careful:** Word loads the panel from this computer over https. The certificate is made here, is valid for
+  `localhost` only, and the key that signed it is never stored. Removing Word from the app removes it as well.
+- **Tests:** `pnpm e2e:word` – every block type in a simulated Word.
+
 ## 0.11.0 – sign in with one click
 
 - **Nextcloud: teachers only click *Mit Nextcloud anmelden*.** The panel starts with a card that shows what is missing and
