@@ -56,7 +56,7 @@ const EXAMPLE = 'Erstelle in meinem geöffneten Dokument ein Arbeitsblatt zu den
 <template>
   <AppPage title="KI verbinden">
     <p class="text-muted">
-      Deine KI schreibt direkt in das Dokument, das in der Desktop-App geöffnet ist: Arbeitsblätter erstellen, Aufgaben
+      Deine KI schreibt direkt in das Dokument, das du gerade offen hast: Arbeitsblätter erstellen, Aufgaben
       einfügen, Noten setzen. Du nutzt dafür das KI-Programm, das du schon hast – ein API-Schlüssel ist nicht nötig.
     </p>
 
@@ -113,7 +113,7 @@ const EXAMPLE = 'Erstelle in meinem geöffneten Dokument ein Arbeitsblatt zu den
       <section v-if="assistantReady" class="space-y-3">
         <h2 class="font-semibold text-highlighted">So geht es weiter</h2>
         <ol class="list-decimal space-y-1 ps-5 text-muted">
-          <li>Ein Dokument in der Desktop-App öffnen und dort <b class="text-default">Plugins → Arbeitsblatt-Assistent</b> anklicken.</li>
+          <li>Ein Dokument öffnen und dort den <b class="text-default">Arbeitsblatt-Assistenten</b> anklicken: in Euro-Office unter Plugins, in Word unter Start.</li>
           <li>In deinem KI-Programm schreiben, was du brauchst – zum Beispiel:</li>
         </ol>
         <CopyField :value="EXAMPLE" prose />

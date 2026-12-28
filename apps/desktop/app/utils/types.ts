@@ -56,6 +56,23 @@ export interface CompanionState {
   app?: boolean
 }
 
+/** GET /companion/api/word: the add-in in Microsoft Word (apps/server/src/companion/word.ts). */
+export interface WordStatus {
+  /** Windows and macOS. */
+  supported: boolean
+  /** Word was found. */
+  installed: boolean
+  state: 'off' | 'ready' | 'repair'
+  problem: '' | 'certificate' | 'expired' | 'port' | 'manifest'
+  /** What the person can do ('' = nothing to say). */
+  message: string
+  url: string
+  /** For setting it up by hand. */
+  manifest_file: string
+  /** macOS: Word's folder for it. */
+  manifest_folder: string
+}
+
 /** GET /companion/api/pictures: pictures on worksheets. */
 export interface PicturesStatus {
   /** Free pictures from the internet (ARASAAC, Wikimedia Commons). */

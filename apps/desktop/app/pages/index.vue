@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Overview: the setup as a checklist on a ruled worksheet: the plugin and one AI assistant.
+ * Overview: the setup as a checklist on a ruled worksheet: one office program and one AI assistant.
  */
-const { clients, clientsLoading, pluginReady, appDetected, assistantReady, info } = useAssistant()
+const { clients, clientsLoading, pluginReady, word, wordReady, appDetected, assistantReady, info } = useAssistant()
 
 interface Step {
   done: boolean
@@ -14,17 +14,29 @@ interface Step {
 
 const connected = computed(() => clients.value?.clients.filter(c => c.current).map(c => c.name) ?? [])
 
+const officeReady = computed(() => pluginReady.value || wordReady.value)
+/** Where to open the assistant, for the programs that are set up. */
+const places = computed(() => [
+  ...(pluginReady.value ? ['in Euro-Office unter Plugins'] : []),
+  ...(wordReady.value ? ['in Word unter Start'] : [])
+].join(', '))
+const officeText = computed(() => {
+  const repair = word.value?.state === 'repair' ? ' In Word funktioniert er gerade nicht.' : ''
+  if (officeReady.value) return `Du findest den Arbeitsblatt-Assistenten ${places.value}.${repair}`
+  if (repair) return repair.trim()
+  if (appDetected.value || word.value?.installed) return 'Der Assistent ist noch in keinem Office-Programm eingerichtet.'
+  return word.value?.supported
+    ? 'Installiere Euro-Office, Nextcloud Office (Desktop) oder Microsoft Word und starte es einmal.'
+    : 'Installiere Euro-Office oder Nextcloud Office (Desktop) und starte es einmal.'
+})
+
 const steps = computed<Step[]>(() => [
   {
-    done: pluginReady.value,
-    title: 'Plugin in der Desktop-App',
-    text: pluginReady.value
-      ? 'Im Dokument unter Plugins → Arbeitsblatt-Assistent.'
-      : appDetected.value
-        ? 'Das Plugin fehlt oder ist veraltet.'
-        : 'Installiere Euro-Office oder Nextcloud Office (Desktop) und starte es einmal.',
-    action: pluginReady.value ? 'Details' : 'Plugin installieren',
-    to: '/desktop-app'
+    done: officeReady.value,
+    title: 'Office-Programm einrichten',
+    text: officeText.value,
+    action: officeReady.value ? 'Details' : 'Einrichten',
+    to: '/office'
   },
   {
     done: assistantReady.value,
@@ -56,7 +68,7 @@ const closeHint = computed(() => {
         {{ open === 2 ? 'Zwei Schritte bis zum ersten Arbeitsblatt' : open ? 'Noch ein Schritt bis zum ersten Arbeitsblatt' : 'Alles bereit' }}
       </h1>
       <p class="mt-1 text-muted">
-        {{ open ? 'Danach schreibt deine KI direkt in dein Dokument.' : 'Öffne ein Dokument in der Desktop-App, klicke auf Plugins → Arbeitsblatt-Assistent und sag deiner KI, was du brauchst.' }}
+        {{ open ? 'Danach schreibt deine KI direkt in dein Dokument.' : 'Öffne ein Dokument, dort den Arbeitsblatt-Assistenten, und sag deiner KI, was du brauchst.' }}
       </p>
     </div>
 
