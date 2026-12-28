@@ -27,8 +27,13 @@ const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => {
+  const url = m.location().url || '';
   // A proxy before 0.3 has no /v1/meta (the plugin then assumes token mode without MCP) – not an error.
-  if (m.type() === 'error' && !/\/v1\/meta$/.test(m.location().url || '')) errors.push(m.text());
+  if (/\/v1\/meta$/.test(url)) return;
+  // The vendored ONLYOFFICE plugin SDK sets window.onunload (it only detaches its message listener). Current Chrome
+  // blocks unload handlers (permissions policy, Chrome's unload deprecation) and logs this – harmless, the frame is gone.
+  if (/\/vendor\/plugins\.js$/.test(url) && /^Permissions policy violation: unload is not allowed/.test(m.text())) return;
+  if (m.type() === 'error') errors.push(m.text());
 });
 
 let d0;
