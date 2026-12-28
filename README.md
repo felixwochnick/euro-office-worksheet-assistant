@@ -70,7 +70,7 @@ boxes, page breaks and **music staves** (ABC notation, rendered as printable ima
   that is open in Euro-Office or Word (same tools as the chat). Sign-in with a Nextcloud app password or OAuth via Nextcloud.
   On a single computer the desktop app connects Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code and LM Studio with
   one click each, without sign-in and without an API key.
-- **Microsoft Word (Windows, macOS)** – the same panel and tools in Word 2019 or later and Microsoft 365, set up by the
+- **Microsoft Word (Windows, macOS)** – the same panel and tools in Word 2021 or later and Microsoft 365, set up by the
   desktop app with one button ([details](#microsoft-word)).
 - **Small server** (`apps/server/`, Node/TypeScript, Fastify) that keeps the API key on the server, solves CORS, runs the
   tool-calling agent loop and serves the MCP endpoint. Providers: **Mistral** (default), any **OpenAI-compatible**
@@ -417,7 +417,7 @@ without a key. A stored key is deleted from the settings when 0.10.0 starts for 
 in the panel stays, if the administrator sets up a model.)
 
 <a id="microsoft-word"></a>
-**Microsoft Word.** For Word 2019 or later and Microsoft 365, installed on Windows or a Mac (not Word in the browser, on a
+**Microsoft Word.** For Word 2021 or later and Microsoft 365, installed on Windows or a Mac (not Word in the browser, on a
 tablet or phone; there is no Word for Linux). Under *Office-Programme → Microsoft Word* click *Einrichten*:
 
 - The system asks once whether you trust a certificate (Windows: *Ja*; macOS: your password). Word only loads add-ins from
@@ -434,7 +434,9 @@ tablet or phone; there is no Word for Linux). Under *Office-Programme → Micros
 
 What is different from Euro-Office: formulas become Word equations. Page size, margins and columns can only be changed in
 current versions of Microsoft 365, otherwise the assistant says what to set under *Layout*; the same goes for the page
-numbers in the worksheet check.
+numbers in the worksheet check. With *Änderungen nachverfolgen* switched on, replaced and deleted text stays in the
+document, marked as deleted, until you accept the changes. The assistant does not change tables of contents, cover pages
+and form fields; it says so.
 
 **Updates.** The app checks the GitHub releases shortly after the start and every 6 hours (and with *Nach Updates
 suchen* under *Einstellungen*). On macOS, Windows and with the AppImage it shows a notice in the window and in the

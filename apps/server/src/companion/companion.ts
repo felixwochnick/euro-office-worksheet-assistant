@@ -96,6 +96,8 @@ export class Companion {
   private files: PluginFiles | null = null;
   private readonly secret: string;
   private restarting: Promise<void> | null = null;
+  /** The server is about to go down and come back. */
+  private down = false;
   /** Changes to the assistants' settings run one after another (they rewrite the same files). */
   private clientsQueue: Promise<unknown> = Promise.resolve();
   /** The configuration the server runs with. */
@@ -202,6 +204,12 @@ export class Companion {
     return run;
   }
 
+  /** A change the person asked for: not while the server restarts, which waits for the changes before it. */
+  private changeWord<T>(action: () => Promise<T>): Promise<T> {
+    if (this.down) return Promise.reject(new ClientError('Die App übernimmt gerade neue Einstellungen. Versuche es gleich noch einmal.'));
+    return this.queueWord(action);
+  }
+
   /**
    * (Re)start or stop the panel's https server, one after another. A busy port only concerns Word: its status says so,
    * everything else works.
@@ -229,10 +237,9 @@ export class Companion {
   }
 
   addToWord(): Promise<void> {
-    return this.queueWord(async () => {
+    return this.changeWord(async () => {
       const first = !this.word.isSetUp();
       await this.word.add(async () => {
-        await this.restarting;
         if (first || !this.settings.wordPort) {
           // Fixed from now on: the add-in's description and what the panel remembers depend on the address.
           const wordPort = await nextFreePort(this.settings.wordPort ?? DEFAULT_WORD_PORT);
@@ -246,7 +253,7 @@ export class Companion {
 
   /** True when Word was set up. */
   removeFromWord(): Promise<boolean> {
-    return this.queueWord(async () => {
+    return this.changeWord(async () => {
       const was = await this.word.remove();
       await this.serveWord(false);
       return was;
@@ -257,10 +264,14 @@ export class Companion {
   restart(): Promise<void> {
     if (!this.restarting) {
       this.restarting = (async () => {
+        // Setting up Word needs the server until its last step.
+        for (let last: unknown; last !== this.wordQueue; ) await (last = this.wordQueue);
+        this.down = true;
         await this.stop();
         await this.start();
       })().finally(() => {
         this.restarting = null;
+        this.down = false;
       });
     }
     return this.restarting;
@@ -458,8 +469,8 @@ export class Companion {
 
   /**
    * Whether the panel's own page asks. Every website can load a script from this address and would then have the access
-   * key; the browser tells who asks, and a page cannot change that. Without the header (old browsers): the address of
-   * the asking page.
+   * key; the browser tells who asks, and a page cannot change that. (Programs on this computer can send any header; they
+   * could also read the key in the settings file.) Without the header (old browsers): the address of the asking page.
    */
   private fromPanel(req: FastifyRequest): boolean {
     if (!(req.raw.socket as TLSSocket).encrypted) return false;

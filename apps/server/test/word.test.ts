@@ -686,6 +686,44 @@ test('two clicks: one question', async (t) => {
   assert.equal(pc.commands().filter((c) => c.includes('-addstore')).length, 1);
 });
 
+test('new settings while the question is open: first Word, then the restart', async (t) => {
+  const pc = new Windows();
+  let answer = () => {};
+  const asked = new Promise<void>((seen) => {
+    pc.run = ((run) => async (file, args) => {
+      if (args.includes('-addstore')) {
+        seen();
+        await new Promise<void>((r) => (answer = r));
+      }
+      return run(file, args);
+    })(pc.run);
+  });
+  let restarted: boolean | undefined;
+  let meanwhile = Promise.resolve('');
+  const s = await start(t, pc, {
+    // Until the server is completely back, another change is refused instead of waiting for it.
+    onListening: () => {
+      if (restarted === false) meanwhile = s.companion.addToWord().then(() => 'done', (err: Error) => err.message);
+    },
+  });
+  const adding = s.api({ action: 'add' });
+  await asked;
+  restarted = false;
+  const restart = s.companion.restart().then(() => (restarted = true));
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal((await s.api()).http, 200, 'the server still answers');
+  assert.equal(restarted, false);
+  answer();
+  const added = await adding;
+  assert.deepEqual([added.http, added.body.status?.state], [200, 'ready']);
+
+  await restart;
+  assert.match(await meanwhile, /gleich noch einmal/);
+  assert.equal((await get(s, '/word/word.html')).status, 200);
+  assert.equal((await s.api({ action: 'add' })).body.status.state, 'ready');
+  assert.equal((await s.api({ action: 'remove' })).http, 200);
+});
+
 // ------------------------------------------------------------------------------------------ starting the app
 
 test('the next start: same address, new manifest after an update without a question', async (t) => {

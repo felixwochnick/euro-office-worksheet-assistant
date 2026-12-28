@@ -422,7 +422,7 @@ export class WordAddin {
     if (!listening) {
       return [
         'port',
-        `Ein anderes Programm benutzt die Adresse ${this.opts.url()}. Beende es und starte diese App neu. Hilft das nicht, entferne den Assistenten hier aus Word und richte ihn wieder ein: Er bekommt dann eine freie Adresse.`,
+        `Ein anderes Programm benutzt die Adresse ${this.opts.url()}. Beende es und versuche es noch einmal. Hilft das nicht, entferne den Assistenten hier aus Word und richte ihn wieder ein: Er bekommt dann eine freie Adresse.`,
       ];
     }
     if (!(await this.isRegistered())) return ['manifest', this.env.platform === 'darwin' ? this.byHand() : 'Der Assistent ist nicht mehr in Word eingetragen. Richte Word neu ein.'];

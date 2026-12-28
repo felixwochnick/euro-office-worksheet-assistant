@@ -106,7 +106,7 @@ const parent = (file: string) => file.replace(/[\\/][^\\/]*$/, '')
         <UIcon name="i-lucide-file-type" class="mt-0.5 size-5 shrink-0 text-muted" />
         <div class="min-w-0 flex-1">
           <h2 class="font-semibold text-highlighted">Microsoft Word</h2>
-          <p class="text-sm text-muted">Word 2019 oder neuer oder Microsoft 365, auf diesem Computer installiert.</p>
+          <p class="text-sm text-muted">Word 2021 oder neuer, auch aus Microsoft 365, auf diesem Computer installiert.</p>
         </div>
         <UBadge :color="wordStatus.color" variant="subtle" :label="wordStatus.label" />
       </div>
@@ -123,7 +123,7 @@ const parent = (file: string) => file.replace(/[\\/][^\\/]*$/, '')
         <UButton color="neutral" variant="subtle" size="sm" icon="i-lucide-folder-open" @click="openFolder(word.manifest_folder)">Ordner von Word öffnen</UButton>
       </div>
 
-      <p v-if="word.state !== 'ready'" class="text-sm text-muted">
+      <p v-if="word.state !== 'ready' && word.problem !== 'port'" class="text-sm text-muted">
         {{ mac ? 'macOS fragt dabei nach deinem Passwort' : 'Windows fragt dabei, ob du ein Zertifikat installieren möchtest' }}:
         Word lädt den Assistenten von diesem Computer und verlangt dafür eine gesicherte Verbindung. Das Zertifikat gilt nur hier.
         {{ mac ? '' : 'Antworte bitte mit „Ja“.' }}
@@ -143,12 +143,12 @@ const parent = (file: string) => file.replace(/[\\/][^\\/]*$/, '')
       <div class="flex flex-wrap gap-2">
         <UButton
           v-if="word.state !== 'ready'"
-          icon="i-lucide-download"
+          :icon="word.problem === 'port' ? 'i-lucide-refresh-cw' : 'i-lucide-download'"
           :loading="busy === 'word'"
           :disabled="!!busy"
           @click="setUpWord('add')"
         >
-          {{ word.state === 'repair' ? 'Reparieren' : 'Einrichten' }}
+          {{ word.problem === 'port' ? 'Noch einmal versuchen' : word.state === 'repair' ? 'Reparieren' : 'Einrichten' }}
         </UButton>
         <UButton
           v-if="word.state !== 'off'"
