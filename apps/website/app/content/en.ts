@@ -185,11 +185,11 @@ const en: SiteContent = {
     title: 'The Worksheet Assistant app for your computer',
     description:
       'The Euro-Office and Nextcloud Office desktop apps have no plugin manager and no server. The Worksheet Assistant app does both: install it like any other app, start it once – then it works invisibly in the background. No terminal, no browser.',
-    imageAlt: 'Window of the Worksheet Assistant app, page “Übersicht” (overview): all three steps done – plugin in the desktop app, AI chat in the plugin, Claude connected',
+    imageAlt: 'Window of the Worksheet Assistant app, page “Übersicht” (overview): both steps done – plugin in the desktop app, AI connected',
     items: [
       { title: 'Plugin set up automatically', description: 'Installs the plugin in Euro-Office and Nextcloud Office, connects it and keeps it up to date – no settings in the editor.' },
-      { title: 'Your AI, your pictures', description: 'Mistral, OpenAI, Anthropic, Ollama or any OpenAI-compatible API – the key stays on your computer. Plus a folder of your own pictures.' },
-      { title: 'Claude in one click', description: 'Connects Claude Desktop or Claude Code. The app installs new versions with one click and starts with your computer if you like. Notarized by Apple on macOS.' }
+      { title: 'Your AI in one click', description: 'Connects Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code and LM Studio – without an API key. Any other AI program with MCP uses the address shown.' },
+      { title: 'Pictures and updates', description: 'A folder of your own for photos and graphics. The app installs new versions with one click and starts with your computer if you like. Notarized by Apple on macOS.' }
     ]
   },
   ways: {
@@ -208,7 +208,7 @@ const en: SiteContent = {
         title: 'On your computer',
         badge: 'Windows · macOS · Linux',
         description: 'The Euro-Office or Nextcloud Office desktop app with the Worksheet Assistant app – install it like any other app, no server of your own.',
-        bullets: ['Installs and updates the plugin by itself', 'Your own API key or a local model', 'Connect Claude Desktop with one click'],
+        bullets: ['Installs and updates the plugin by itself', 'Connects Claude, ChatGPT, Antigravity and others with one click', 'No API key needed'],
         link: 'Download the app'
       },
       {
@@ -313,7 +313,7 @@ const en: SiteContent = {
       },
       {
         title: 'Choose your AI',
-        description: 'In the app, on the page **KI-Chat** (AI chat), enter the provider and API key – or a local model via Ollama, or MCP only. On the page **Bilder** (pictures) you choose a folder of your own pictures. Then open a document in Euro-Office: **Plugins → Worksheet Assistant**. You can close the window – the app keeps running in the system tray (macOS: menu bar).'
+        description: 'In the app, on the page **KI verbinden** (connect AI), click **Verbinden** next to your AI program – no API key needed. On the page **Bilder** (pictures) you choose a folder of your own pictures. Then open a document in Euro-Office: **Plugins → Worksheet Assistant**. You can close the window – the app keeps running in the system tray (macOS: menu bar).'
       }
     ],
     docker: [
@@ -332,7 +332,7 @@ const en: SiteContent = {
       },
       {
         title: 'Connect your AI assistant',
-        description: 'Add the MCP address: in Claude, ChatGPT or Le Chat as a custom connector (sign-in via Nextcloud), in Claude Code with a command. The Worksheet Assistant app connects Claude Desktop and Claude Code with one click (page **Claude & MCP**).',
+        description: 'Add the MCP address: in Claude, ChatGPT or Le Chat as a custom connector (sign-in via Nextcloud), in Claude Code with a command. The Worksheet Assistant app connects Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code and LM Studio with one click (page **KI verbinden**).',
         codeLabel: 'Claude Code'
       },
       { title: 'Get started', description: '“Create a worksheet about fractions for grade 6 in the open document” – the changes appear in the editor right away.' }

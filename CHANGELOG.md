@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.10.0 – connect the AI assistant you already use
+
+- **Desktop app: page *KI verbinden*** – one click each for Claude Desktop, Claude Code, ChatGPT/Codex, Antigravity (app
+  and `agy`), Cursor, VS Code and LM Studio; any other MCP client with an address or a command to copy. Only the app's
+  own entry is touched, a `.bak` copy is made, a file that cannot be read is left alone, and the assistants start the
+  app by themselves when it is not running.
+- **Desktop app: the chat with an API key is gone.** The assistant connected over MCP does the same without a key. A
+  stored key is deleted from the app's settings. With Nextcloud the chat in the panel stays.
+- **Panel: tab *KI*** instead of an unusable chat wherever the server has no model: can an assistant work on this
+  document, example requests to copy, the latest changes. With the app the panel says when the app is not running and
+  connects within a few seconds once it is. The switch is now called *KI-Zugriff* (was *MCP-Zugriff*).
+- **Coloured 3D scenes work everywhere:** they are computed without WebGL now. The desktop editors on Linux have no
+  WebGL, so they only got the line drawing before. three.js is no longer needed and removed (plugin 540 KB smaller).
+- **Fixed, found in the installed desktop app:**
+  - several writing lines (block `lines`) became a single line after saving and opening the document again;
+  - text after a check box (multiple choice) was set in the font of the check box;
+  - page numbers in the footer were larger and darker than the text around them;
+  - status texts were hard to read in dark editor themes.
+- **Server:** `/v1/meta` no longer has `settings_url` and `settings_in_app`.
+- **Tests:** `pnpm e2e:ai` (panel without a chat) and `pnpm e2e:desktop` (the installed desktop app, every block type).
+
 ## 0.9.0 – 3D scenes of geometric bodies
 
 - **3D scenes for worksheets on geometric bodies:** a new block `scene_3d`. The AI describes the scene, the

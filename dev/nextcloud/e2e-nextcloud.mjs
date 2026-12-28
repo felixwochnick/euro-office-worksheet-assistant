@@ -72,7 +72,7 @@ for (let i = 0; i < 50; i++) {
   await new Promise((r) => setTimeout(r, 200));
 }
 
-const sdk = await import(pathToFileURL(path.join(root, 'node_modules/@modelcontextprotocol/client/dist/index.mjs')).href);
+const sdk = await import(pathToFileURL(path.join(root, 'apps/server/node_modules/@modelcontextprotocol/client/dist/index.mjs')).href);
 async function mcp(authorization) {
   const client = new sdk.Client({ name: 'e2e-nextcloud', version: '1.0.0' });
   await client.connect(new sdk.StreamableHTTPClientTransport(new URL(PROXY + '/mcp'), { requestInit: { headers: { authorization } } }));

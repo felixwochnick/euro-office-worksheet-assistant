@@ -66,9 +66,10 @@ boxes, page breaks and **music staves** (ABC notation, rendered as printable ima
   panel, edited and replaced.
 - **Change existing staves by chat** – „Bitte ändere Zeile 2: statt bc #c“ or „in der markierten Zeile …“: the AI
   edits the ABC of that staff and replaces it in place (tool `replace_staff`).
-- **MCP endpoint** – *either* the built-in AI chat *or* your own AI assistant: Claude, ChatGPT, Le Chat or any
-  other MCP client can read and edit the document that is open in Euro-Office (same tools as the chat). Sign-in
-  with a Nextcloud app password or OAuth via Nextcloud; on a single computer without sign-in.
+- **Your own AI assistant (MCP)** – Claude, ChatGPT, Le Chat or any other MCP client can read and edit the document
+  that is open in Euro-Office (same tools as the chat). Sign-in with a Nextcloud app password or OAuth via Nextcloud.
+  On a single computer the desktop app connects Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code and LM Studio with
+  one click each, without sign-in and without an API key.
 - **Small server** (`apps/server/`, Node/TypeScript, Fastify) that keeps the API key on the server, solves CORS, runs the
   tool-calling agent loop and serves the MCP endpoint. Providers: **Mistral** (default), any **OpenAI-compatible**
   API (e.g. Ollama), **Anthropic**, a deterministic **mock** for tests and demos – or **none** (MCP only).
@@ -96,7 +97,7 @@ service, the proxy.
 |-----------|-----------|---------------|------------|-----------|
 | **Plugin** (`worksheet-assistant/`) | Static files (HTML, JavaScript, icons, abcjs, qrcode-generator, dagre) | Served from the Document Server's `sdkjs-plugins` folder; **executed in the browser** inside the editor | Everything: inserting and editing worksheet content, rendering staves, lyrics, manual mode | ≈ 2 MB of files, no process |
 | **Proxy** (`apps/server/`) | Small Node.js server (Docker image) | Any host with Docker that browsers reach via **HTTPS** – e.g. the Nextcloud AIO host behind its reverse proxy. With the desktop editors: inside the desktop app on the user's computer (installation D) | **Only the AI chat and MCP** | Image ≈ 255 MB, ≈ 30 MB RAM, ≈ 0 % CPU when idle (measured locally) |
-| **Language model** | Mistral / OpenAI-compatible / Anthropic API, or a local model via Ollama | At the provider (or your Ollama host) | Only the AI chat (MCP clients bring their own) | Billed by the provider / your hardware |
+| **Language model** | Mistral / OpenAI-compatible / Anthropic API, or a local model via Ollama | At the provider (or your Ollama host) | Only the AI chat (MCP clients bring their own; the desktop app has no chat) | Billed by the provider / your hardware |
 
 - **Without the proxy** the music features work in the *Noten* tab (ABC editor, templates, German note names,
   lyrics, load/replace staves). The chat tab then asks for a proxy URL.
@@ -126,7 +127,7 @@ packages are named `@worksheet-assistant/<name>`.
 |------|---------|
 | `apps/plugin/` | The Euro-Office plugin: source in `src/` (`config.json`, `index.html`, `css/`, `js/`, icons); `harness/` – local test harness (mocked `window.Asc.plugin` and builder API) and an end-to-end test |
 | `apps/server/` | The server (proxy, TypeScript, Fastify): AI chat, MCP endpoint, `Dockerfile`, `docker-compose.yml`, `compose.release.yml`, `.env.example` |
-| `apps/server/src/companion/` | The desktop app's server program `worksheet-assistant` (plugin installation, local server, autostart, MCP over stdio; `claude.ts`: Claude Desktop / Claude Code entries); `scripts/build-companion.mjs` builds it as a single executable |
+| `apps/server/src/companion/` | The desktop app's server program `worksheet-assistant` (plugin installation, local server, autostart, MCP over stdio; `clients.ts`: connects Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code and LM Studio, `config-files.ts`: edits their JSON/TOML files); `scripts/build-companion.mjs` builds it as a single executable |
 | `apps/desktop/` | Desktop app for the desktop editors (installation D): UI of the window in `app/` (Nuxt 4 + Nuxt UI 4), Tauri 2 shell in `src-tauri/` (`src/sidecar.rs` starts and supervises the server program, `src/tray.rs` tray / menu bar icon, `src/updates.rs` update check); icon sources in `icon-src/` |
 | `apps/website/` | Project website (Nuxt 4 + Nuxt UI, static on GitHub Pages) in seven languages |
 | `packages/shared/` | Modules shared by the plugin (browser globals) and the server (CommonJS, also in the desktop app's server program), with their unit tests in `test/`: |
@@ -155,7 +156,8 @@ Root scripts:
 | `pnpm test` | Unit tests of `packages/shared` and `apps/server` |
 | `pnpm build` | Plugin (`scripts/build.sh`) and server (`tsc`) |
 | `pnpm build:companion` / `build:desktop` / `build:website` | The desktop app's server program / the desktop app / the website |
-| `pnpm e2e` | End-to-end test of the plugin in the harness (see [Local test harness](#local-test-harness-no-euro-office-needed)) |
+| `pnpm e2e` / `pnpm e2e:ai` | End-to-end test of the plugin in the harness (see [Local test harness](#local-test-harness-no-euro-office-needed)) with the chat / with the tab *KI* |
+| `pnpm e2e:desktop` | End-to-end test in the installed Euro-Office desktop app (see [Testing in the installed desktop app](#testing-in-the-installed-desktop-app-linux)) |
 | `pnpm dev:server` / `dev:desktop` / `dev:website` | Server with `apps/server/.env` / the desktop app (`tauri dev`) / the website |
 
 ## Build
@@ -194,7 +196,7 @@ checks that the server program starts on a minimal Ubuntu.
 Working on the window's UI:
 
 - without Rust: `pnpm --filter @worksheet-assistant/desktop dev` opens the UI in the browser with a simulated backend
-  (URL parameter `?scenario=fresh|ready|error|update|starting`);
+  (URL parameter `?scenario=fresh|ready|no-ai|error|update|starting`);
 - with Rust: `node scripts/build-desktop.mjs --stub` (placeholders for the server program), then
   `pnpm dev:desktop` (`tauri dev`).
 
@@ -316,8 +318,8 @@ Reopen the document. The plugin is gone after the next AIO update – use A to a
 
 The desktop editors (Euro-Office, Nextcloud Office) have no plugin manager, and there is no Document Server to put
 a proxy next to. The **desktop app "Worksheet Assistant"** (German UI: Arbeitsblatt-Assistent) does both on your computer: it installs the plugin
-into the desktop editors and runs the local server (AI chat and MCP) invisibly in the background. No terminal, no
-browser.
+into the desktop editors, runs the local server invisibly in the background and connects the AI assistant you already
+use – Claude, ChatGPT, Antigravity, Cursor, VS Code, LM Studio. No terminal, no browser, no API key.
 
 You need the Euro-Office or Nextcloud Office desktop editor: install it and start it once.
 
@@ -349,15 +351,12 @@ On Windows it has no developer signature yet: SmartScreen may warn on the first 
 desktop editors and starts the local server in the background. The page *Übersicht* (overview) shows what is set up:
 
 1. *Plugin in der Desktop-App* – done automatically. Open a new document in the desktop editor (or restart it):
-   **Plugins → Arbeitsblatt-Assistent**. The plugin is already connected to the app; *MCP-Zugriff erlauben* is on.
-2. *KI-Chat* (optional) – on the page *KI-Chat* choose the provider (Mistral, OpenAI, Anthropic, Ollama, any
-   OpenAI-compatible API – or none) and enter the API key, the model and, if needed, the URL. The key stays on your
-   computer.
-3. *Claude verbinden* (optional) – see *Claude* below.
+   **Plugins → Arbeitsblatt-Assistent**. The panel's tab *KI* says *Bereit für deine KI*.
+2. *KI verbinden* – see *AI assistants* below.
 
 The other pages: *Desktop-App* (plugin status per desktop editor, button to install or update the plugin),
 *Bilder* (pictures from the internet on or off; *Ordner wählen* for your own picture folder, e.g. comic panels or
-own photos – see [Pictures](#pictures)), *Claude & MCP*, *Einstellungen* (autostart, updates, settings and log
+own photos – see [Pictures](#pictures)), *KI verbinden*, *Einstellungen* (autostart, updates, settings and log
 folders, quit).
 
 **4. Closing the window** does not quit the app. It keeps running with an icon in the system tray (Windows, Linux)
@@ -366,33 +365,49 @@ when an update exists, and *Beenden* (quit). You can also quit under *Einstellun
 the window of the running app.
 
 **Autostart** is off by default. Switch it on under *Einstellungen* (recommended): the app then starts hidden in the
-tray when you log in, so the AI chat and Claude work without opening it first.
+tray when you log in, so your AI assistant can work on the document without opening it first.
 
 **Linux tray:** GNOME shows tray icons only with the extension *AppIndicator and KStatusNotifierItem Support*. The app
 checks for it: without a tray, closing the window only minimizes it (quit under *Einstellungen*).
 
-**Claude.** On the page *Claude & MCP*:
+**AI assistants.** The page *KI verbinden* lists the assistants it finds on this computer, with one button each:
 
-- **Claude Desktop** – one click adds (or removes) the entry in Claude Desktop's configuration. Other entries are
-  kept and a `.bak` backup is written. Quit Claude Desktop completely and start it again afterwards. If the app is
-  not running, Claude Desktop starts it in the background.
-- **Claude Code** – one click if its `claude` command is found, otherwise the page shows the command to copy.
-- **Other MCP clients** – the page shows the MCP URL `http://127.0.0.1:8787/mcp` and the command entry to copy.
+| Assistant | Where the entry goes |
+|---|---|
+| Claude Desktop | `claude_desktop_config.json` |
+| Claude Code | through its own command `claude mcp add` (HTTP) |
+| ChatGPT desktop app and Codex (CLI, IDE extension) | `~/.codex/config.toml` (they share it) |
+| Antigravity (app and `agy`) | `~/.gemini/config/mcp_config.json` |
+| Cursor | `~/.cursor/mcp.json` |
+| VS Code (Copilot) | `~/.copilot/mcp-config.json` |
+| LM Studio | `~/.lmstudio/mcp.json` |
+
+- Only the entry `worksheet-assistant` is written or removed; everything else in these files stays as it is, and a `.bak`
+  copy is made before. A file the app cannot read is not changed – the page says so.
+- Restart the assistant afterwards if the page asks for it. If the app is not running, the assistant starts it in the
+  background.
+- **Any other MCP client:** the page shows the address `http://127.0.0.1:8787/mcp` and the command entry to copy.
+- Then write what you need, e.g. *„Erstelle in meinem geöffneten Dokument ein Arbeitsblatt zu den Bundesländern mit
+  Lückentext, Zuordnung und Lösung.“* The panel in the document lists the changes; Ctrl+Z undoes them.
+
+Up to 0.9.0 the app also had a chat with an API key of your own. It is gone: the assistant you already use does the same
+without a key. A stored key is deleted from the settings when 0.10.0 starts for the first time. (With Nextcloud the chat
+in the panel stays, if the administrator sets up a model.)
 
 **Updates.** The app checks the GitHub releases shortly after the start and every 6 hours (and with *Nach Updates
 suchen* under *Einstellungen*). On macOS, Windows and with the AppImage it shows a notice in the window and in the
 tray menu; one click downloads and installs the update and restarts the app. It does not update silently, because
-the restart briefly interrupts a running AI chat. The `.deb` package cannot replace itself: the app shows the new
+the restart briefly interrupts an assistant at work. The `.deb` package cannot replace itself: the app shows the new
 version with a link to the download page. The new app version updates the plugin in the desktop editors
 automatically.
 
 **Updating from 0.4/0.5** (formerly: companion app – the standalone program `worksheet-assistant` that was
 started from a terminal): install the app and start it. It stops a still running old program automatically and
-rewrites the old autostart entry and the Claude Desktop entry to point to the app. Your settings (AI provider, API
-key, port, plugin token) are kept – the app uses the same settings folder. The old executable can be deleted.
+rewrites the old autostart entry and the Claude Desktop entry to point to the app. Your settings (port, plugin token,
+pictures) are kept – the app uses the same settings folder. The old executable can be deleted.
 
 **Uninstalling** on Windows (*Settings → Apps*) also removes the plugin from the desktop editors, the autostart entry
-and the entry in Claude Desktop; elsewhere run `worksheet-assistant uninstall` (see the command line below) before
+and the entries in the AI assistants; elsewhere run `worksheet-assistant uninstall` (see the command line below) before
 deleting the app.
 
 Reference:
@@ -400,8 +415,8 @@ Reference:
 | | |
 |---|---|
 | Plugin folders | Linux `~/.local/share/euro-office/desktopeditors/sdkjs-plugins/` and Windows `%LOCALAPPDATA%\Euro-Office\DesktopEditors\data\sdkjs-plugins\` (shared by Euro-Office and Nextcloud Office), macOS `~/Library/Application Support/asc.euro-office.Euro-Office/data/sdkjs-plugins/` resp. `…/asc.nextcloud-office.Nextcloud-Office/data/sdkjs-plugins/`. The plugin folder must be a real folder (no symlink) named after the plugin GUID `{DA7D8078-28E2-4FFC-A41B-02BD1B9CE490}`. The installed plugin contains `local-config.js` with the server address and a random token. New documents pick up a newly installed plugin without restarting the desktop editor |
-| Settings | Linux `~/.config/worksheet-assistant/`, Windows `%APPDATA%\Worksheet Assistant\`, macOS `~/Library/Application Support/Worksheet Assistant/` (`config.json`, mode 0600 – contains the API key); the same folders as the standalone program of 0.4/0.5 |
-| Server | The app runs its server program `worksheet-assistant` invisibly (`--app` mode) on `127.0.0.1:8787` (AI chat proxy and MCP). `AUTH_MODE=local`: listens on `127.0.0.1` only; the plugin uses the token, MCP needs no sign-in (Host and Origin are checked) |
+| Settings | Linux `~/.config/worksheet-assistant/`, Windows `%APPDATA%\Worksheet Assistant\`, macOS `~/Library/Application Support/Worksheet Assistant/` (`config.json`, mode 0600 – contains the plugin's token); the same folders as the standalone program of 0.4/0.5 |
+| Server | The app runs its server program `worksheet-assistant` invisibly (`--app` mode) on `127.0.0.1:8787` (MCP and the connection to the panel). `AUTH_MODE=local`: listens on `127.0.0.1` only; the plugin uses the token, MCP needs no sign-in (Host and Origin are checked) |
 | Autostart | Off by default; switch under *Einstellungen*. Linux XDG autostart, macOS LaunchAgent, Windows `HKCU\…\Run`; starts the app hidden in the tray / menu bar |
 | MCP | Streamable HTTP `http://127.0.0.1:8787/mcp`, or `<app executable> mcp-stdio` for clients that start a command. Claude Desktop entry (`claude_desktop_config.json`): `{"mcpServers":{"worksheet-assistant":{"command":"<app executable>","args":["mcp-stdio"]}}}`, e.g. macOS `/Applications/Worksheet Assistant.app/Contents/MacOS/worksheet-assistant-app` |
 | Command line | The server program `worksheet-assistant` inside the app: Linux (`.deb`) `/usr/bin/worksheet-assistant`, macOS `Worksheet Assistant.app/Contents/MacOS/worksheet-assistant`, Windows next to `worksheet-assistant-app.exe` in the install folder. Same commands as before: `status`, `install-plugin [--force]`, `uninstall`, `autostart on\|off`, `mcp-stdio`, `help`. `--app` is only for the desktop app (JSON events on stdout, quits when stdin closes) |
@@ -502,10 +517,11 @@ body, balanced brackets …). Invalid ABC is sent back to the model with the err
 Tab **Einstellungen** (stored in the browser's `localStorage`; falls back to in-memory if storage is blocked):
 
 - **Proxy-URL** and **Zugangs-Token** – "Verbindung testen" calls `/v1/info`
-- **Automatisch einfügen** – otherwise every AI insertion is shown as a preview with *Einfügen* / *Verwerfen*
+- **Automatisch einfügen** (only with a chat) – otherwise every AI insertion is shown as a preview with *Einfügen* / *Verwerfen*
 - default width (cm), resolution (dpi), **Einfügemethode** (see Known limitations), language
 - **Mit Nextcloud anmelden** (only when the proxy runs with `AUTH_MODE=nextcloud`; replaces the token field)
-- **MCP-Zugriff erlauben** – connects this editor to the proxy so MCP clients can work on the document (off by default)
+- **KI-Zugriff erlauben** – connects this editor to the proxy so that MCP clients can work on the document (off by default,
+  on with the desktop app; the same switch as in the tab *KI*)
 - **Hausstil** – design for new worksheets (Modern, Grundschule, Klassisch), optionally an own font (e.g. a school
   handwriting font – it must be installed on the Document Server), the school name and a logo for the page header
   (the logo is scaled to at most 600 px and stored with the settings). Existing documents keep the design they
@@ -513,12 +529,15 @@ Tab **Einstellungen** (stored in the browser's `localStorage`; falls back to in-
 
 ## MCP: Claude, ChatGPT, Le Chat …
 
-Instead of the built-in chat you can use your own AI assistant. The proxy offers an
+Instead of the built-in chat you can use your own AI assistant. When the server has no model (`LLM_PROVIDER=none`, and
+always with the desktop app), the panel's first tab is **KI** instead of *KI-Chat*: it shows whether an assistant can
+work on the document, how to connect one, example requests to copy and the latest changes. The proxy offers an
 [MCP](https://modelcontextprotocol.io) endpoint at `<PUBLIC_URL>/mcp`; the assistant then works on the document
 that is open in Euro-Office:
 
-1. Open the document, open the panel **Arbeitsblatt-Assistent**, switch on **MCP-Zugriff erlauben** in
-   *Einstellungen* (status: *MCP: verbunden*). The panel must stay open – it executes the assistant's changes.
+1. Open the document, open the panel **Arbeitsblatt-Assistent** and switch on the AI access: in the tab *KI*, or
+   **KI-Zugriff erlauben** in *Einstellungen* if the panel has a chat. The panel must stay open – it executes the
+   assistant's changes.
 2. Add the MCP address to your assistant (see below) and ask, e.g. *„Erstelle im geöffneten Dokument ein
    Arbeitsblatt zum Wasserkreislauf für Klasse 5“*.
 
@@ -526,8 +545,8 @@ The assistant gets the same tools as the chat (`get_document_outline`, `get_elem
 `replace_elements`, `delete_elements`, `insert_staff`, `insert_empty_staves`, `replace_staff`,
 `convert_german_notes`, `add_lyrics`) plus `list_open_documents` (several open documents: pass `document_id`),
 and the worksheet/ABC guidelines as server instructions. Arguments are validated by the proxy before they reach
-the editor. Changes are applied **without preview** (MCP clients ask before calling tools); every call appears in
-the panel's chat and can be undone in the editor (Ctrl+Z).
+the editor. Changes are applied **without preview** (MCP clients ask before calling tools); every change appears in
+the panel and can be undone in the editor (Ctrl+Z, one step per change).
 
 **Sign-in** (`AUTH_MODE`):
 
@@ -581,8 +600,8 @@ Serve the proxy at the root of its own (sub)domain for OAuth: clients look for t
   servers:** add the URL as a custom connector; they sign in with OAuth (`AUTH_MODE=nextcloud` with an OAuth
   client). Hosted assistants call the proxy from the internet – it must be publicly reachable via HTTPS.
 - **`AUTH_MODE=token`:** clients that can send headers use `Authorization: Bearer <PROXY_TOKEN>`.
-- **Desktop app (installation D):** one click on the app's page *Claude & MCP* adds the entry to Claude Desktop or
-  Claude Code; other clients use `http://127.0.0.1:8787/mcp` without sign-in.
+- **Desktop app (installation D):** one click on the app's page *KI verbinden* connects Claude, ChatGPT/Codex,
+  Antigravity, Cursor, VS Code or LM Studio; other clients use `http://127.0.0.1:8787/mcp` without sign-in.
 
 ## Example prompts for teachers
 
@@ -788,7 +807,20 @@ Note: with `LLM_PROVIDER=mock` the chat is **not an AI** – the mock only recog
 note names in the message), a task heading ("Aufgabe 2") and "leere Zeile". Use a real provider to test free-form requests.
 
 `pnpm e2e` drives the harness with Playwright (needs a Chromium binary, `CHROMIUM_PATH`, default
-`/usr/bin/chromium`).
+`/usr/bin/chromium`). `pnpm e2e:ai` tests the panel without a chat (tab *KI*): it starts the file server and its own
+servers on free ports, so nothing has to run (only `bash scripts/build.sh` and `pnpm build:server` before).
+
+### Testing in the installed desktop app (Linux)
+
+```bash
+bash scripts/build.sh && pnpm build:server
+pnpm e2e:desktop [<output folder>]        # about a minute; the folder gets screenshots, the .docx and a PDF
+```
+
+Starts the installed Euro-Office desktop app without a visible window (gamescope or `xvfb-run`) and with a throwaway
+profile – your own editor, settings and assistants are not touched. The server program installs the plugin, an MCP
+client inserts every block type into the open document, and the saved `.docx` is checked (pictures, colours of the 3D
+scene, writing lines, fonts, page numbers). The editor's DevTools always use port 8080, which must be free.
 
 ### Testing with a real Nextcloud (sign-in, MCP, OAuth)
 
@@ -1011,7 +1043,7 @@ Other versions may differ. Every call that is not guaranteed has a **primary pat
   entry *Arbeitsblatt-Assistent* under *Devices & sessions* (that is where it is revoked). Revoked app passwords and
   tokens may keep working for about 10 seconds (Nextcloud caches token checks). Two-factor authentication and SSO
   logins were not tested. Signing out in the plugin deletes its app password in Nextcloud.
-- **MCP.** The editor must be open with the panel *Arbeitsblatt-Assistent* and *MCP-Zugriff erlauben* switched on –
+- **MCP.** The editor must be open with the panel *Arbeitsblatt-Assistent* and *KI-Zugriff* switched on –
   the panel executes the changes (closing it disconnects the document). With several open documents the assistant
   works on the most recently used one unless it passes `document_id`. MCP changes are applied without preview. Tested
   with the MCP TypeScript SDK client (protocol 2026-07-28) and plain 2025-era JSON-RPC requests, OAuth with a scripted

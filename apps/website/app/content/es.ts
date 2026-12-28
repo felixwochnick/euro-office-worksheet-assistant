@@ -185,11 +185,11 @@ const es: SiteContent = {
     title: 'La aplicación Worksheet Assistant para tu ordenador',
     description:
       'Las aplicaciones de escritorio de Euro-Office y Nextcloud Office no tienen gestor de plugins ni servidor. La aplicación Worksheet Assistant se encarga de ambas cosas: se instala como cualquier otra aplicación, la abres una vez – y después trabaja de forma invisible en segundo plano. Sin terminal ni navegador.',
-    imageAlt: 'Ventana de la aplicación Worksheet Assistant, página «Übersicht» (resumen): los tres pasos completados – plugin en la aplicación de escritorio, chat de IA en el plugin, Claude conectado',
+    imageAlt: 'Ventana de la aplicación Worksheet Assistant, página «Übersicht» (resumen): los dos pasos completados – plugin en la aplicación de escritorio, IA conectada',
     items: [
       { title: 'Plugin configurado automáticamente', description: 'Instala el plugin en Euro-Office y Nextcloud Office, lo conecta y lo mantiene actualizado – sin ajustes en el editor.' },
-      { title: 'Tu IA, tus imágenes', description: 'Mistral, OpenAI, Anthropic, Ollama o cualquier API compatible con OpenAI – la clave se queda en tu ordenador. Además, una carpeta de imágenes propia.' },
-      { title: 'Claude con un clic', description: 'Conecta Claude Desktop o Claude Code. La aplicación instala las nuevas versiones con un clic y, si quieres, se inicia con el ordenador. En macOS, notarizada por Apple.' }
+      { title: 'Tu IA con un clic', description: 'Conecta Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code y LM Studio – sin clave de API. Cualquier otro programa de IA con MCP usa la dirección que se muestra.' },
+      { title: 'Imágenes y actualizaciones', description: 'Una carpeta propia para tus fotos y gráficos. La aplicación instala las nuevas versiones con un clic y, si quieres, se inicia con el ordenador. En macOS, notarizada por Apple.' }
     ]
   },
   ways: {
@@ -208,7 +208,7 @@ const es: SiteContent = {
         title: 'En tu ordenador',
         badge: 'Windows · macOS · Linux',
         description: 'La aplicación de escritorio de Euro-Office o Nextcloud Office con la aplicación Worksheet Assistant – se instala como cualquier otra aplicación, sin servidor propio.',
-        bullets: ['Instala y actualiza el plugin por sí sola', 'Tu propia clave de API o un modelo local', 'Conecta Claude Desktop con un clic'],
+        bullets: ['Instala y actualiza el plugin por sí sola', 'Conecta Claude, ChatGPT, Antigravity y otros con un clic', 'Sin clave de API'],
         link: 'Descargar la aplicación'
       },
       {
@@ -313,7 +313,7 @@ const es: SiteContent = {
       },
       {
         title: 'Elegir tu IA',
-        description: 'En la aplicación, en la página **KI-Chat** (chat de IA), introduce el proveedor y la clave de API – o un modelo local con Ollama, o solo MCP. En la página **Bilder** (imágenes) eliges una carpeta de imágenes propia. Después abre un documento en Euro-Office: **Plugins → Asistente de fichas**. Puedes cerrar la ventana – la aplicación sigue funcionando en el área de notificación (macOS: barra de menús).'
+        description: 'En la aplicación, en la página **KI verbinden** (conectar la IA), haz clic en **Verbinden** junto a tu programa de IA – no hace falta clave de API. En la página **Bilder** (imágenes) eliges una carpeta de imágenes propia. Después abre un documento en Euro-Office: **Plugins → Asistente de fichas**. Puedes cerrar la ventana – la aplicación sigue funcionando en el área de notificación (macOS: barra de menús).'
       }
     ],
     docker: [
@@ -332,7 +332,7 @@ const es: SiteContent = {
       },
       {
         title: 'Conectar tu asistente de IA',
-        description: 'Añade la dirección MCP: en Claude, ChatGPT o Le Chat como conector personalizado (inicio de sesión con Nextcloud), en Claude Code con un comando. La aplicación Worksheet Assistant conecta Claude Desktop y Claude Code con un clic (página **Claude & MCP**).',
+        description: 'Añade la dirección MCP: en Claude, ChatGPT o Le Chat como conector personalizado (inicio de sesión con Nextcloud), en Claude Code con un comando. La aplicación Worksheet Assistant conecta Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code y LM Studio con un clic (página **KI verbinden**).',
         codeLabel: 'Claude Code'
       },
       { title: 'Manos a la obra', description: '«Crea en el documento abierto una ficha sobre fracciones para 6.º de primaria» – los cambios aparecen al instante en el editor.' }

@@ -185,11 +185,11 @@ const pl: SiteContent = {
     title: 'Aplikacja Worksheet Assistant na twój komputer',
     description:
       'Aplikacje desktopowe Euro-Office i Nextcloud Office nie mają menedżera wtyczek ani serwera. Aplikacja Worksheet Assistant zapewnia jedno i drugie: instalujesz ją jak każdą inną aplikację, uruchamiasz raz – a potem działa niewidocznie w tle. Bez terminala, bez przeglądarki.',
-    imageAlt: 'Okno aplikacji Worksheet Assistant, strona „Übersicht” (przegląd): wszystkie trzy kroki wykonane – wtyczka w aplikacji desktopowej, czat AI we wtyczce, Claude podłączony',
+    imageAlt: 'Okno aplikacji Worksheet Assistant, strona „Übersicht” (przegląd): oba kroki wykonane – wtyczka w aplikacji desktopowej, AI podłączona',
     items: [
       { title: 'Wtyczka konfiguruje się sama', description: 'Instaluje wtyczkę w Euro-Office i Nextcloud Office, podłącza ją i dba o jej aktualizacje – bez żadnych ustawień w edytorze.' },
-      { title: 'Twoja AI, twoje obrazy', description: 'Mistral, OpenAI, Anthropic, Ollama lub dowolne API zgodne z OpenAI – klucz zostaje na twoim komputerze. Do tego własny folder z obrazami.' },
-      { title: 'Claude jednym kliknięciem', description: 'Podłącza Claude Desktop lub Claude Code. Nowe wersje aplikacja instaluje jednym kliknięciem; na życzenie uruchamia się razem z komputerem. Na macOS poświadczona notarialnie przez Apple.' }
+      { title: 'Twoja AI jednym kliknięciem', description: 'Podłącza Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code i LM Studio – bez klucza API. Każdy inny program AI z MCP używa podanego adresu.' },
+      { title: 'Obrazy i aktualizacje', description: 'Własny folder na zdjęcia i grafiki. Nowe wersje aplikacja instaluje jednym kliknięciem; na życzenie uruchamia się razem z komputerem. Na macOS poświadczona notarialnie przez Apple.' }
     ]
   },
   ways: {
@@ -208,7 +208,7 @@ const pl: SiteContent = {
         title: 'Na twoim komputerze',
         badge: 'Windows · macOS · Linux',
         description: 'Aplikacja desktopowa Euro-Office lub Nextcloud Office z aplikacją Worksheet Assistant – instalujesz ją jak każdą inną aplikację, bez własnego serwera.',
-        bullets: ['Sama instaluje i aktualizuje wtyczkę', 'Własny klucz API albo lokalny model', 'Claude Desktop podłączony jednym kliknięciem'],
+        bullets: ['Sama instaluje i aktualizuje wtyczkę', 'Claude, ChatGPT, Antigravity i inne podłączone jednym kliknięciem', 'Bez klucza API'],
         link: 'Pobierz aplikację'
       },
       {
@@ -313,7 +313,7 @@ const pl: SiteContent = {
       },
       {
         title: 'Wybierz AI',
-        description: 'W aplikacji na stronie **KI-Chat** (czat AI) wpisz dostawcę i klucz API – albo wybierz lokalny model przez Ollama lub samo MCP. Na stronie **Bilder** (obrazy) wybierasz własny folder z obrazami. Potem otwórz dokument w Euro-Office: **Plugins → Asystent kart pracy**. Okno możesz zamknąć – aplikacja działa dalej w zasobniku systemowym (macOS: na pasku menu).'
+        description: 'W aplikacji na stronie **KI verbinden** (podłącz AI) kliknij **Verbinden** przy swoim programie AI – klucz API nie jest potrzebny. Na stronie **Bilder** (obrazy) wybierasz własny folder z obrazami. Potem otwórz dokument w Euro-Office: **Plugins → Asystent kart pracy**. Okno możesz zamknąć – aplikacja działa dalej w zasobniku systemowym (macOS: na pasku menu).'
       }
     ],
     docker: [
@@ -332,7 +332,7 @@ const pl: SiteContent = {
       },
       {
         title: 'Połącz asystenta AI',
-        description: 'Dodaj adres MCP: w Claude, ChatGPT lub Le Chat jako własny konektor (logowanie przez Nextcloud), w Claude Code poleceniem. Aplikacja Worksheet Assistant podłącza Claude Desktop i Claude Code jednym kliknięciem (strona **Claude & MCP**).',
+        description: 'Dodaj adres MCP: w Claude, ChatGPT lub Le Chat jako własny konektor (logowanie przez Nextcloud), w Claude Code poleceniem. Aplikacja Worksheet Assistant podłącza Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code i LM Studio jednym kliknięciem (strona **KI verbinden**).',
         codeLabel: 'Claude Code'
       },
       { title: 'Do dzieła', description: '„Przygotuj w otwartym dokumencie kartę pracy o ułamkach dla klasy 6” – zmiany od razu pojawią się w edytorze.' }

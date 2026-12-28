@@ -185,11 +185,11 @@ const nl: SiteContent = {
     title: 'De Worksheet Assistant-app voor je computer',
     description:
       'De desktopapps van Euro-Office en Nextcloud Office hebben geen pluginbeheer en geen server. De Worksheet Assistant-app regelt allebei: installeer hem zoals elke andere app, start hem één keer – daarna werkt hij onzichtbaar op de achtergrond. Geen terminal, geen browser.',
-    imageAlt: 'Venster van de Worksheet Assistant-app, pagina “Übersicht” (overzicht): alle drie de stappen afgerond – plugin in de desktopapp, AI-chat in de plugin, Claude gekoppeld',
+    imageAlt: 'Venster van de Worksheet Assistant-app, pagina “Übersicht” (overzicht): beide stappen afgerond – plugin in de desktopapp, AI gekoppeld',
     items: [
       { title: 'Plugin automatisch ingesteld', description: 'Installeert de plugin in Euro-Office en Nextcloud Office, koppelt hem en houdt hem up-to-date – geen instellingen in de editor.' },
-      { title: 'Jouw AI, jouw afbeeldingen', description: 'Mistral, OpenAI, Anthropic, Ollama of elke OpenAI-compatibele API – de sleutel blijft op je computer. Daarbij een eigen afbeeldingenmap.' },
-      { title: 'Claude met één klik', description: 'Koppelt Claude Desktop of Claude Code. Nieuwe versies installeert de app met één klik; als je wilt start hij automatisch mee met je computer. Op macOS genotariseerd door Apple.' }
+      { title: 'Jouw AI met één klik', description: 'Koppelt Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code en LM Studio – zonder API-sleutel. Elk ander AI-programma met MCP gebruikt het getoonde adres.' },
+      { title: 'Afbeeldingen en updates', description: 'Een eigen map voor je foto’s en illustraties. Nieuwe versies installeert de app met één klik; als je wilt start hij automatisch mee met je computer. Op macOS genotariseerd door Apple.' }
     ]
   },
   ways: {
@@ -208,7 +208,7 @@ const nl: SiteContent = {
         title: 'Op je computer',
         badge: 'Windows · macOS · Linux',
         description: 'De desktopapp van Euro-Office of Nextcloud Office met de Worksheet Assistant-app – te installeren zoals elke andere app, zonder eigen server.',
-        bullets: ['Installeert en werkt de plugin zelf bij', 'Eigen API-sleutel of een lokaal model', 'Claude Desktop met één klik koppelen'],
+        bullets: ['Installeert en werkt de plugin zelf bij', 'Claude, ChatGPT, Antigravity en andere met één klik koppelen', 'Zonder API-sleutel'],
         link: 'Download de app'
       },
       {
@@ -313,7 +313,7 @@ const nl: SiteContent = {
       },
       {
         title: 'Kies je AI',
-        description: 'Vul in de app op de pagina **KI-Chat** (AI-chat) de aanbieder en de API-sleutel in – of kies een lokaal model via Ollama, of alleen MCP. Op de pagina **Bilder** (afbeeldingen) kies je een eigen afbeeldingenmap. Open daarna een document in Euro-Office: **Plugins → Werkblad-assistent**. Je kunt het venster sluiten – de app blijft actief in het systeemvak (macOS: menubalk).'
+        description: 'Klik in de app op de pagina **KI verbinden** (AI koppelen) bij jouw AI-programma op **Verbinden** – een API-sleutel is niet nodig. Op de pagina **Bilder** (afbeeldingen) kies je een eigen afbeeldingenmap. Open daarna een document in Euro-Office: **Plugins → Werkblad-assistent**. Je kunt het venster sluiten – de app blijft actief in het systeemvak (macOS: menubalk).'
       }
     ],
     docker: [
@@ -332,7 +332,7 @@ const nl: SiteContent = {
       },
       {
         title: 'AI-assistent koppelen',
-        description: 'Voeg het MCP-adres toe: in Claude, ChatGPT of Le Chat als aangepaste connector (inloggen via Nextcloud), in Claude Code met een commando. De Worksheet Assistant-app koppelt Claude Desktop en Claude Code met één klik (pagina **Claude & MCP**).',
+        description: 'Voeg het MCP-adres toe: in Claude, ChatGPT of Le Chat als aangepaste connector (inloggen via Nextcloud), in Claude Code met een commando. De Worksheet Assistant-app koppelt Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code en LM Studio met één klik (pagina **KI verbinden**).',
         codeLabel: 'Claude Code'
       },
       { title: 'Aan de slag', description: '“Maak in het geopende document een werkblad over breuken voor groep 8” – de wijzigingen verschijnen meteen in de editor.' }

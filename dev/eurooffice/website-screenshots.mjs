@@ -485,7 +485,7 @@ async function companion() {
     return route.fulfill({ contentType: types[path.extname(target)] || 'application/octet-stream', body: fs.readFileSync(target) });
   });
   await page.goto('http://app.local/?scenario=ready#/');
-  await page.getByText('Claude kann das geöffnete Dokument bearbeiten.').waitFor();
+  await page.getByText(/ das geöffnete Dokument bearbeiten\.$/).first().waitFor();
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, 'companion.png') });
   console.log('companion.png');

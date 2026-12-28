@@ -185,11 +185,11 @@ const de: SiteContent = {
     title: 'Die App Arbeitsblatt-Assistent für deinen Computer',
     description:
       'Die Desktop-Apps von Euro-Office und Nextcloud Office haben keinen Plugin-Manager und keinen Server. Die App Arbeitsblatt-Assistent erledigt beides: installieren wie jede andere App, einmal starten – danach arbeitet sie unsichtbar im Hintergrund. Kein Terminal, kein Browser.',
-    imageAlt: 'Fenster der App Arbeitsblatt-Assistent, Seite „Übersicht“: alle drei Schritte erledigt – Plugin in der Desktop-App, KI-Chat im Plugin, Claude verbunden',
+    imageAlt: 'Fenster der App Arbeitsblatt-Assistent, Seite „Übersicht“: beide Schritte erledigt – Plugin in der Desktop-App, KI verbunden',
     items: [
       { title: 'Plugin automatisch', description: 'Installiert das Plugin in Euro-Office und Nextcloud Office, verbindet es und hält es aktuell – keine Einstellungen im Editor.' },
-      { title: 'Deine KI, deine Bilder', description: 'Mistral, OpenAI, Anthropic, Ollama oder jede OpenAI-kompatible API – der Schlüssel bleibt auf deinem Computer. Dazu ein eigener Bilderordner.' },
-      { title: 'Claude mit einem Klick', description: 'Verbindet Claude Desktop oder Claude Code. Neue Versionen installiert die App mit einem Klick; auf Wunsch startet sie mit dem Computer. Unter macOS von Apple beglaubigt.' }
+      { title: 'Deine KI mit einem Klick', description: 'Verbindet Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code und LM Studio – ohne API-Schlüssel. Jedes andere KI-Programm mit MCP nutzt die angezeigte Adresse.' },
+      { title: 'Bilder und Updates', description: 'Ein eigener Bilderordner für deine Fotos und Grafiken. Neue Versionen installiert die App mit einem Klick; auf Wunsch startet sie mit dem Computer. Unter macOS von Apple beglaubigt.' }
     ]
   },
   ways: {
@@ -208,7 +208,7 @@ const de: SiteContent = {
         title: 'Auf dem Computer',
         badge: 'Windows · macOS · Linux',
         description: 'Die Desktop-App von Euro-Office bzw. Nextcloud Office mit der App Arbeitsblatt-Assistent – installieren wie jede andere App, ohne eigenen Server.',
-        bullets: ['Installiert und aktualisiert das Plugin selbst', 'Eigener API-Schlüssel oder lokales Modell', 'Claude Desktop mit einem Klick verbinden'],
+        bullets: ['Installiert und aktualisiert das Plugin selbst', 'Claude, ChatGPT, Antigravity und andere mit einem Klick verbinden', 'Ohne API-Schlüssel'],
         link: 'App herunterladen'
       },
       {
@@ -313,7 +313,7 @@ const de: SiteContent = {
       },
       {
         title: 'KI wählen',
-        description: 'In der App auf der Seite **KI-Chat** Anbieter und API-Schlüssel eintragen – oder ein lokales Modell über Ollama, oder nur MCP. Auf der Seite **Bilder** wählst du einen eigenen Bilderordner. Dann in Euro-Office ein Dokument öffnen: **Plugins → Arbeitsblatt-Assistent**. Das Fenster darfst du schließen – die App läuft im Infobereich (macOS: in der Menüleiste) weiter.'
+        description: 'In der App auf der Seite **KI verbinden** bei deinem KI-Programm auf **Verbinden** klicken – ein API-Schlüssel ist nicht nötig. Auf der Seite **Bilder** wählst du einen eigenen Bilderordner. Dann in Euro-Office ein Dokument öffnen: **Plugins → Arbeitsblatt-Assistent**. Das Fenster darfst du schließen – die App läuft im Infobereich (macOS: in der Menüleiste) weiter.'
       }
     ],
     docker: [
@@ -332,7 +332,7 @@ const de: SiteContent = {
       },
       {
         title: 'KI-Assistent verbinden',
-        description: 'Die MCP-Adresse eintragen: bei Claude, ChatGPT oder Le Chat als eigenen Connector (Anmeldung über Nextcloud), in Claude Code per Befehl. Mit der App Arbeitsblatt-Assistent verbindest du Claude Desktop und Claude Code mit einem Klick (Seite **Claude & MCP**).',
+        description: 'Die MCP-Adresse eintragen: bei Claude, ChatGPT oder Le Chat als eigenen Connector (Anmeldung über Nextcloud), in Claude Code per Befehl. Die App Arbeitsblatt-Assistent verbindet Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code und LM Studio mit einem Klick (Seite **KI verbinden**).',
         codeLabel: 'Claude Code'
       },
       { title: 'Loslegen', description: '„Erstelle im geöffneten Dokument ein Arbeitsblatt zu Brüchen für Klasse 6“ – die Änderungen erscheinen sofort im Editor.' }
