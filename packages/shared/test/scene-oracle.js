@@ -3,8 +3,7 @@
  * Independent check of the 3D scene line drawings (test helper, packages/shared/worksheet-3d.js).
  *
  * Ray-casts an id buffer (which body and which face is seen at each point of the picture) from the render
- * description – the world -> clip matrix and the bodies in their local frames, built the way the plugin builds them
- * for three.js (apps/plugin/src/js/scene3d.js) – and compares it with the visible SVG lines:
+ * description – the world -> clip matrix and the bodies in their local frames – and compares it with the visible SVG lines:
  *  - GAP: a boundary between two different faces with no line within gapTol mm (a region that would leak when
  *    coloured in); faces in one plane (merged faces of two bodies) need no line;
  *  - LINE-THROUGH-FACE: a line whose neighbourhood shows only one face.
@@ -103,6 +102,7 @@ function analyse(block, opts) {
       planeKey[j*nx+i] = nW.map(v=>v.toFixed(4)).join(',') + '|' + dot(nW, hp).toFixed(4);
     }
   }
+  if (opts.overlay) Object.assign(opts.overlay, { id, nx, ny, res });
   // visible segments
   const segs = [];
   const m = /stroke-linecap="round" stroke-linejoin="round" d="([^"]*)"/.exec(r.svg);

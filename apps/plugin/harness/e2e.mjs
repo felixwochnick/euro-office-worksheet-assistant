@@ -229,7 +229,7 @@ try {
   assert.equal(uml[0].wMm, uml[1].wMm, 'same layout');
   console.log('ok - class diagram to fill in and its solution');
 
-  // 1i) 3D scene of geometric bodies: colouring picture and coloured solution (three.js/WebGL in the panel)
+  // 1i) 3D scene of geometric bodies: colouring picture and coloured solution (filled in the panel)
   const cardsBefore3d = await frame.locator('.card').count();
   await frame.locator('#chat-text').fill('Füge eine Körper-Stadt zum Ausmalen mit farbiger Lösung ein');
   await frame.locator('#chat-send').click();

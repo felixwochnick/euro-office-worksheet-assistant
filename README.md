@@ -94,7 +94,7 @@ service, the proxy.
 
 | Component | What it is | Where it runs | Needed for | Resources |
 |-----------|-----------|---------------|------------|-----------|
-| **Plugin** (`worksheet-assistant/`) | Static files (HTML, JavaScript, icons, abcjs, qrcode-generator, dagre, three.js) | Served from the Document Server's `sdkjs-plugins` folder; **executed in the browser** inside the editor | Everything: inserting and editing worksheet content, rendering staves, lyrics, manual mode | ≈ 2 MB of files, no process |
+| **Plugin** (`worksheet-assistant/`) | Static files (HTML, JavaScript, icons, abcjs, qrcode-generator, dagre) | Served from the Document Server's `sdkjs-plugins` folder; **executed in the browser** inside the editor | Everything: inserting and editing worksheet content, rendering staves, lyrics, manual mode | ≈ 2 MB of files, no process |
 | **Proxy** (`apps/server/`) | Small Node.js server (Docker image) | Any host with Docker that browsers reach via **HTTPS** – e.g. the Nextcloud AIO host behind its reverse proxy. With the desktop editors: inside the desktop app on the user's computer (installation D) | **Only the AI chat and MCP** | Image ≈ 255 MB, ≈ 30 MB RAM, ≈ 0 % CPU when idle (measured locally) |
 | **Language model** | Mistral / OpenAI-compatible / Anthropic API, or a local model via Ollama | At the provider (or your Ollama host) | Only the AI chat (MCP clients bring their own) | Billed by the provider / your hardware |
 
@@ -137,8 +137,9 @@ packages are named `@worksheet-assistant/<name>`.
 | ↳ `worksheet-svg.js` | Icons, task badges, lineatures, number lines, coordinate systems, charts, mind maps, QR codes, SVG sanitiser |
 | ↳ `worksheet-diagrams.js` | Computer science diagrams: UML class, object, sequence, state, activity and use case diagrams, finite automata, structograms, flowcharts (PAP), ER diagrams (layout with dagre; fill-in and solution versions) |
 | ↳ `worksheet-3d.js` | 3D scenes of geometric bodies: placement, camera (perspective, isometric, oblique) and the line drawing – exact outlines, hidden lines removed, intersection curves (analytic, no dependencies) |
+| ↳ `worksheet-3d-fill.js` | Colours the bodies of a 3D scene at print resolution (depth buffer in plain JavaScript, no WebGL) |
 | ↳ `german-syllables.js`, `worksheet-check.js` | Syllables for Silbenfärbung; the worksheet quality check |
-| `vendor/` | Pinned third-party files: ONLYOFFICE `v1/plugins.js` + `plugins-ui.js`, `abcjs-basic-min.js`, `qrcode-generator`, `dagre`, a subset of `three.js` built by `scripts/build-three.mjs` (see `vendor/SOURCES.md`) |
+| `vendor/` | Pinned third-party files: ONLYOFFICE `v1/plugins.js` + `plugins-ui.js`, `abcjs-basic-min.js`, `qrcode-generator`, `dagre` (see `vendor/SOURCES.md`) |
 | `scripts/build.sh` | Builds the plugin: `dist/worksheet-assistant/`, `.plugin`, `.tar.gz` and `.zip` |
 | `scripts/install-aio.sh` | Installs the plugin into Nextcloud AIO's Euro-Office container (optionally with auto re-install) |
 | `scripts/build-desktop.mjs`, `scripts/collect-desktop.mjs`, `scripts/updater-json.mjs` | Build the desktop app; copy its installers under the release names to `dist/desktop/`; write `latest.json` for the app's updater |
@@ -920,8 +921,9 @@ outlines of spheres, cylinders and cones are exact smooth curves, hidden lines a
 tree crown sunk into its trunk) their intersection curve is drawn – every visible face is a closed region to colour
 in. The unit tests compare the drawings of tricky scenes (touching, stacked, flush and overlapping bodies) with an
 independent ray-cast picture (`packages/shared/test/scene-oracle.js`; `test/scene-battery.js` runs ~330 scenes). **The coloured version** is rendered
-in the plugin with [three.js](https://threejs.org/) 0.187.0 (WebGL) at print resolution, with soft shading and the
-same vector lines on top. Without WebGL the plugin inserts the line drawing and reports a warning.
+in the plugin at print resolution (`packages/shared/worksheet-3d-fill.js`), with soft shading and the same vector lines
+on top. It needs no WebGL: the desktop editors on Linux run without a graphics card, so the picture is computed in plain
+JavaScript and is the same everywhere.
 
 Typical use: the task with `outline`, the solution with the same scene `colored`. What the AI cannot see comes back as
 a warning: a body completely inside another or hidden behind others, a label on a body that cannot be seen, a stacked
@@ -1033,8 +1035,6 @@ Other versions may differ. Every call that is not guaranteed has a **primary pat
   © Kazuhiko Arase, **MIT** (`vendor/qrcode-generator/LICENSE`) – QR codes on worksheets.
 - `vendor/dagre/dagre.min.js`: [dagre](https://github.com/dagrejs/dagre) with graphlib © Chris Pettitt, **MIT**
   (`vendor/dagre/LICENSE`) – layout of the computer science diagrams.
-- `vendor/three/three.min.js`: a subset of [three.js](https://github.com/mrdoob/three.js) © three.js authors,
-  **MIT** (`vendor/three/LICENSE`) – coloured 3D scenes.
 
 Exact versions and checksums: `vendor/SOURCES.md`.
 

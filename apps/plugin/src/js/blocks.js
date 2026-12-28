@@ -708,20 +708,18 @@
     });
   }
 
-  var SCENE_FALLBACK = 'scene_3d: the coloured version needs WebGL, which is not available here – inserted the line drawing instead.';
+  var SCENE_FALLBACK = 'scene_3d: the coloured version could not be drawn – inserted the line drawing instead.';
 
   /**
-   * A coloured 3D scene: the bodies filled with three.js (scene3d.js) under the vector lines, rasterised as one SVG.
-   * Without WebGL (or when it fails) the line drawing is inserted and a warning is added.
+   * A coloured 3D scene: the filled bodies (scene3d.js) under the vector lines, rasterised as one SVG.
+   * When that fails (out of memory, …) the line drawing is inserted and a warning is added.
    */
   function rasterScene(img, settings, warnings) {
     var fill = null;
-    if (window.Scene3dRenderer && window.Scene3dRenderer.available()) {
-      try {
-        fill = window.Scene3dRenderer.renderColored(img.scene3d, settings.dpi);
-      } catch (e) {
-        fill = null;
-      }
+    try {
+      fill = window.Scene3dRenderer.renderColored(img.scene3d, settings.dpi);
+    } catch (e) {
+      fill = null;
     }
     if (!fill) {
       if (warnings) warnings.push(SCENE_FALLBACK);

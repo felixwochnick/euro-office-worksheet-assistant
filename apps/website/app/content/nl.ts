@@ -405,7 +405,7 @@ const nl: SiteContent = {
       {
         label: 'Is het open source?',
         content:
-          'Ja, onder de MIT-licentie. Meegeleverd worden abcjs, dagre, qrcode-generator en three.js (allemaal MIT) en de ONLYOFFICE-pluginbestanden (AGPL-3.0); de Worksheet Assistant-app bevat Node.js en npm-pakketten – allemaal met hun licentieteksten.'
+          'Ja, onder de MIT-licentie. Meegeleverd worden abcjs, dagre en qrcode-generator (allemaal MIT) en de ONLYOFFICE-pluginbestanden (AGPL-3.0); de Worksheet Assistant-app bevat Node.js en npm-pakketten – allemaal met hun licentieteksten.'
       }
     ]
   },
@@ -417,7 +417,7 @@ const nl: SiteContent = {
   },
   footer: {
     license: 'Worksheet Assistant · MIT-licentie',
-    uses: 'gebruikt abcjs, dagre, qrcode-generator en three.js (MIT) en de ONLYOFFICE-plugin-SDK (AGPL-3.0) · Pictogrammen: Sergio Palao, ARASAAC (CC BY-NC-SA)',
+    uses: 'gebruikt abcjs, dagre en qrcode-generator (MIT) en de ONLYOFFICE-plugin-SDK (AGPL-3.0) · Pictogrammen: Sergio Palao, ARASAAC (CC BY-NC-SA)',
     copy: 'Kopiëren',
     copied: 'Gekopieerd',
     zoom: 'Afbeelding op volledige grootte openen'

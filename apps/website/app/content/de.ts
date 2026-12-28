@@ -406,7 +406,7 @@ const de: SiteContent = {
       {
         label: 'Ist das Open Source?',
         content:
-          'Ja, unter MIT-Lizenz. Mitgeliefert werden abcjs, dagre, qrcode-generator und three.js (alle MIT) und die ONLYOFFICE-Plugin-Dateien (AGPL-3.0); die App Arbeitsblatt-Assistent enthält Node.js und npm-Pakete – alle mit ihren Lizenztexten.'
+          'Ja, unter MIT-Lizenz. Mitgeliefert werden abcjs, dagre und qrcode-generator (alle MIT) und die ONLYOFFICE-Plugin-Dateien (AGPL-3.0); die App Arbeitsblatt-Assistent enthält Node.js und npm-Pakete – alle mit ihren Lizenztexten.'
       }
     ]
   },
@@ -418,7 +418,7 @@ const de: SiteContent = {
   },
   footer: {
     license: 'Arbeitsblatt-Assistent · MIT-Lizenz',
-    uses: 'nutzt abcjs, dagre, qrcode-generator und three.js (MIT) und das ONLYOFFICE-Plugin-SDK (AGPL-3.0) · Piktogramme: Sergio Palao, ARASAAC (CC BY-NC-SA)',
+    uses: 'nutzt abcjs, dagre und qrcode-generator (MIT) und das ONLYOFFICE-Plugin-SDK (AGPL-3.0) · Piktogramme: Sergio Palao, ARASAAC (CC BY-NC-SA)',
     copy: 'Kopieren',
     copied: 'Kopiert',
     zoom: 'Bild in voller Größe öffnen'

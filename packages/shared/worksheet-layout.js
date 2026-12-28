@@ -27,7 +27,7 @@
  *           { dataUrl, wEmu, hEmu, widthMm, heightMm, alt, kind: 'picture' } when the plugin loaded them
  *           (block.picture_data), otherwise without dataUrl (layout check in the proxy).
  *           3D scenes (block scene_3d): { svg, widthMm, heightMm, alt, kind: 'scene_3d', scene3d? } – scene3d (the
- *           camera and bodies from worksheet-3d.js) only for style "colored": the plugin fills the bodies with three.js
+ *           camera and bodies from worksheet-3d.js) only for style "colored": the plugin fills the bodies (worksheet-3d-fill.js)
  *           under the vector lines.
  */
 (function (root, factory) {
@@ -975,7 +975,7 @@
 
   /**
    * 3D scene of geometric bodies (worksheet-3d.js): a line drawing (colouring picture, Schrägbild) or, with
-   * style "colored", the same drawing filled by the plugin (three.js). Problems the model cannot see in the picture
+   * style "colored", the same drawing filled by the plugin (worksheet-3d-fill.js). Problems the model cannot see in the picture
    * (hidden bodies, invisible labels) are warnings.
    */
   builders.scene_3d = function (b, c) {
