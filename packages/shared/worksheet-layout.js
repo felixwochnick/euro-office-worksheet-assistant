@@ -412,10 +412,11 @@
     if (style === 'plain') {
       var spacing = b.spacing_cm != null ? clamp(num(b.spacing_cm, 0.9), 0.6, 2) * 10 : t.writingLineMm;
       for (var i = 0; i < count; i++) {
-        // Alternating border spacing keeps the editor from merging the lines into one bordered group.
+        // Paragraphs with the same borders form one group, with a line only below the last one: "between" draws the
+        // others. (Different border spacings do not help: a small spacing is lost when the document is saved.)
         out.push(para([], {
           line: { value: tw(spacing), rule: 'exact' }, before: 0, after: 0,
-          borders: { bottom: border(4, t.colors.line || '#000000', i % 2) }, keepNext: i < count - 1 && count <= 12
+          borders: { bottom: border(4, t.colors.line || '#000000'), between: border(4, t.colors.line || '#000000') }, keepNext: i < count - 1 && count <= 12
         }));
       }
       out.push(para([], { after: 0, line: { value: tw(3), rule: 'exact' } }));

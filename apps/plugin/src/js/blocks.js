@@ -89,18 +89,26 @@
     }
 
     // --- runs ----------------------------------------------------------------
-    function buildRuns(p, runs) {
-      // A new text run inherits the formatting of the previous one. Set a property only when it
-      // changes – setting "not bold" everywhere would override bold heading styles. After an image
-      // or tab the next text run additionally sets everything it specifies (force).
-      var prev = { b: false, i: false, u: false, font: null, size: null, color: null, known: true };
+    function format(run, r, bold) {
+      if (!run) return; // editors before 7.x return nothing for page numbers
+      if (r.b || bold) run.SetBold(true);
+      if (r.i) run.SetItalic(true);
+      if (r.u) run.SetUnderline(true);
+      if (r.font) run.SetFontFamily(r.font);
+      if (r.size) run.SetFontSize(Math.round(r.size * 2));
+      var c = r.color && rgb(r.color);
+      if (c) run.SetColor(c[0], c[1], c[2]);
+    }
+    function buildRuns(p, runs, bold) {
+      // Every run is created on its own: ApiParagraph.AddText() would copy the formatting of the run before it (the
+      // font of a check box would continue in the text). Only set what the run asks for, so that styles still apply.
       for (var i = 0; i < (runs || []).length; i++) {
         var r = runs[i];
         try {
           if (r.br) { p.AddLineBreak(); continue; }
-          if (r.tab) { p.AddTabStop(); prev.known = false; continue; }
-          if (r.pageNum) { p.AddPageNumber(); prev.known = false; continue; }
-          if (r.pagesCount) { p.AddPagesCount(); prev.known = false; continue; }
+          if (r.tab) { p.AddTabStop(); continue; }
+          if (r.pageNum) { format(p.AddPageNumber(), r, bold); continue; }
+          if (r.pagesCount) { format(p.AddPagesCount(), r, bold); continue; }
           if (r.image) {
             var im = r.image;
             if (!im.dataUrl) continue;
@@ -108,7 +116,6 @@
             try { img.SetWrappingStyle('inline'); } catch (e) {}
             if (im.alt) setAlt(img, im.alt, im.title || (im.kind === 'staff' || im.kind === 'empty_staves' ? 'ABC-Notation' : null));
             p.AddDrawing(img);
-            prev.known = false;
             continue;
           }
           var text = r.text;
@@ -117,19 +124,10 @@
             maths.push({ ph: text, latex: r.math });
           }
           if (!text) continue;
-          var run = p.AddText(text);
-          var force = !prev.known;
-          var flags = [['b', 'SetBold'], ['i', 'SetItalic'], ['u', 'SetUnderline']];
-          for (var f = 0; f < flags.length; f++) {
-            var k = flags[f][0];
-            var want = !!r[k];
-            if (want !== prev[k] || (force && r[k] !== undefined)) run[flags[f][1]](want);
-            prev[k] = want;
-          }
-          if (r.font && (force || r.font !== prev.font)) { run.SetFontFamily(r.font); prev.font = r.font; }
-          if (r.size && (force || r.size !== prev.size)) { run.SetFontSize(Math.round(r.size * 2)); prev.size = r.size; }
-          if (r.color && (force || r.color !== prev.color)) { var c = rgb(r.color); if (c) run.SetColor(c[0], c[1], c[2]); prev.color = r.color; }
-          prev.known = true;
+          var run = Api.CreateRun();
+          run.AddText(text);
+          p.AddElement(run);
+          format(run, r, bold);
         } catch (e) {
           warnings.push('run: ' + String((e && e.message) || e));
         }
@@ -150,12 +148,13 @@
     }
     function buildParagraph(e) {
       var p = Api.CreateParagraph();
+      var bold = false;
       if (e.style) {
         var st = style(e.style);
         if (st) { try { p.SetStyle(st); } catch (x) {} }
         else if (/^Heading (\d)/.test(e.style)) {
-          // Documents without heading styles: bold, larger text instead.
-          try { p.SetBold(true); } catch (x) {}
+          // Documents without heading styles: bold text instead.
+          bold = true;
         }
       }
       try {
@@ -171,7 +170,7 @@
         if (e.tabs && e.tabs.length) p.SetTabs(e.tabs.map(function (t) { return t.pos; }), e.tabs.map(function (t) { return t.type; }));
         if (e.shd) { var s = rgb(e.shd); if (s) p.SetShd('clear', s[0], s[1], s[2], false); }
         if (e.borders) {
-          ['Top', 'Bottom', 'Left', 'Right'].forEach(function (side) {
+          ['Top', 'Bottom', 'Left', 'Right', 'Between'].forEach(function (side) {
             var b = e.borders[side.toLowerCase()];
             if (!b) return;
             var c = rgb(b.color) || [0, 0, 0];
@@ -185,7 +184,7 @@
       } catch (x) {
         warnings.push('paragraph: ' + String((x && x.message) || x));
       }
-      buildRuns(p, e.runs);
+      buildRuns(p, e.runs, bold);
       if (e.pageBreak) p.AddPageBreak();
       return p;
     }
@@ -928,8 +927,8 @@
     var out = [];
     String(text || '').split(/(\{page\}|\{pages\})/).forEach(function (part) {
       if (!part) return;
-      if (part === '{page}') out.push({ pageNum: true });
-      else if (part === '{pages}') out.push({ pagesCount: true });
+      if (part === '{page}') out.push(Object.assign({}, base, { pageNum: true }));
+      else if (part === '{pages}') out.push(Object.assign({}, base, { pagesCount: true }));
       else window.WorksheetLayout.textRuns(part, base).forEach(function (r) { out.push(r); });
     });
     return out;

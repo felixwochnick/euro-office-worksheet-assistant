@@ -149,7 +149,7 @@ try {
 
     // reading is only noted, changes and errors are listed, the newest first
     await mcp(remotePort, 'get_document_outline', {});
-    await frame.locator('#ai-activity', { hasText: /Zuletzt aktiv um \d\d:\d\d/ }).waitFor();
+    await frame.locator('#ai-activity', { hasText: /Zuletzt aktiv: \d\d:\d\d/ }).waitFor();
     assert.equal(await frame.locator('#ai-changes li').count(), 0, 'reading is not a change');
     await mcp(remotePort, 'insert_blocks', { blocks: [{ type: 'paragraph', text: 'Von der KI <b>eingefügt</b>' }] });
     await frame.locator('#ai-changes li').first().waitFor();

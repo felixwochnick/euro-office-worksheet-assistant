@@ -104,15 +104,10 @@
   ApiParagraph.prototype.GetText = function () { return this._el.text; };
   ApiParagraph.prototype.GetStyle = function () { var n = this._el.style; return { GetName: function () { return n; } }; };
   ApiParagraph.prototype.GetPosInParent = function () { return state.elements.indexOf(this._el); };
-  ApiParagraph.prototype.AddText = function (t) {
-    var el = this._el;
-    el.text += t;
-    var run = { text: t, b: false, i: false, u: false };
-    // Like the real editor: a new run inherits the previous run's formatting.
-    var prevRun = el.runs && el.runs[el.runs.length - 1];
-    if (prevRun) { run.b = prevRun.b; run.i = prevRun.i; run.u = prevRun.u; run.color = prevRun.color; run.size = prevRun.size; run.font = prevRun.font; }
-    (el.runs = el.runs || []).push(run);
+  function ApiRun(run) {
     return {
+      _run: run,
+      AddText: function (t) { run.text += t; },
       SetBold: function (v) { run.b = !!v; },
       SetItalic: function (v) { run.i = !!v; },
       SetUnderline: function (v) { run.u = !!v; },
@@ -121,7 +116,19 @@
       SetColor: function (r, g, b) { run.color = 'rgb(' + r + ',' + g + ',' + b + ')'; },
       GetTextPr: function () { return { GetFontFamily: function () { return run.font; }, GetFontSize: function () { return run.size ? run.size * 2 : null; }, GetBold: function () { return run.b; } }; }
     };
+  }
+  function newRun() { return { text: '', b: false, i: false, u: false }; }
+  ApiParagraph.prototype.AddText = function (t) {
+    var run = newRun();
+    // Like the real editor: a new run inherits the previous run's formatting.
+    var prevRun = this._el.runs && this._el.runs[this._el.runs.length - 1];
+    if (prevRun) { run.b = prevRun.b; run.i = prevRun.i; run.u = prevRun.u; run.color = prevRun.color; run.size = prevRun.size; run.font = prevRun.font; }
+    var api = ApiRun(run);
+    api.AddText(t);
+    this.AddElement(api);
+    return api;
   };
+  ApiParagraph.prototype.AddElement = function (api) { this._el.text += api._run.text; (this._el.runs = this._el.runs || []).push(api._run); return true; };
   ApiParagraph.prototype.AddLineBreak = function () { this._el.text += '\n'; (this._el.runs = this._el.runs || []).push({ text: '\n' }); };
   ApiParagraph.prototype.AddTabStop = function () { this._el.text += '\t'; (this._el.runs = this._el.runs || []).push({ text: '\t', tab: true }); };
   ApiParagraph.prototype.AddPageNumber = function () { this._el.text += '1'; (this._el.runs = this._el.runs || []).push({ text: '1' }); };
@@ -133,7 +140,7 @@
   ApiParagraph.prototype.SetKeepNext = function (v) { this._el.keepNext = !!v; return true; };
   ApiParagraph.prototype.SetKeepLines = function (v) { this._el.keepLines = !!v; return true; };
   ApiParagraph.prototype.SetShd = function (t, r, g, b) { this._el.shd = 'rgb(' + r + ',' + g + ',' + b + ')'; return true; };
-  ['Top', 'Left', 'Right'].forEach(function (side) {
+  ['Top', 'Left', 'Right', 'Between'].forEach(function (side) {
     ApiParagraph.prototype['Set' + side + 'Border'] = function () { (this._el.borders = this._el.borders || {})[side] = true; return true; };
   });
   ApiParagraph.prototype.SetStyle = function (st) { if (st) this._el.style = st.GetName(); };
@@ -281,6 +288,7 @@
         return doc;
       },
       CreateParagraph: function () { return new ApiParagraph(para('', 'Normal')); },
+      CreateRun: function () { return ApiRun(newRun()); },
       CreateTable: function (cols, rows) {
         var r = [];
         for (var i = 0; i < rows; i++) { var row = []; for (var j = 0; j < cols; j++) row.push({ paras: [para('', 'Normal')] }); r.push(row); }

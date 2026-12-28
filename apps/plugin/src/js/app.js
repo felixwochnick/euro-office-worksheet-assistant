@@ -782,6 +782,9 @@
     Object.keys(map).forEach(function (k) {
       if (map[k]) document.documentElement.style.setProperty(k, map[k]);
     });
+    // Dark editor themes: lighter green and red, dark scroll bars (panel.css)
+    var bg = (window.getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+    document.documentElement.classList.toggle('dark', bg.length >= 3 && 0.3 * bg[0] + 0.59 * bg[1] + 0.11 * bg[2] < 110);
   }
 
   function start() {

@@ -13,6 +13,8 @@
   --font: Arial, Helvetica, sans-serif;
 }
 
+:root.dark { color-scheme: dark; --ok: #81c784; --error: #ff8a80; }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
@@ -114,8 +116,8 @@ button.danger { background: #c0392b; border-color: #c0392b; color: #fff; }
 .row > .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mcp-box { border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
 .mcp-box code { word-break: break-all; }
-#s-mcp-status.ok { color: #2e7d32; }
-#s-mcp-status.bad { color: #c62828; }
+#s-mcp-status.ok { color: var(--ok); }
+#s-mcp-status.bad { color: var(--error); }
 .msg.mcp { border-left: 3px solid var(--accent); }
 .msg a { color: inherit; text-decoration: underline; word-break: break-all; }
 
