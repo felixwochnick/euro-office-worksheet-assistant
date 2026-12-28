@@ -215,8 +215,9 @@ test('companion: endpoints for the AI assistants (fake claude command, temporary
     const state = await (await api(base, SECRET, 'state')).json();
     assert.equal(state.app, true);
     assert.deepEqual(state.stdio_command, [APP, 'mcp-stdio']);
-    // the plugin points to the app's window, not to a settings page, when the chat is not set up
-    assert.equal((await (await fetch(`${base}/v1/meta`)).json()).settings_in_app, true);
+    // the app has no chat of its own: the plugin shows the assistants instead
+    assert.equal((await (await fetch(`${base}/v1/meta`)).json()).chat, false);
+    assert.equal((await api(base, SECRET, 'settings', {})).status, 404);
 
     assert.equal((await fetch(`${base}/companion/api/clients`)).status, 403, 'no secret');
     const configPath = path.join(home, '.config', 'Claude', 'claude_desktop_config.json');
@@ -271,7 +272,7 @@ test('app mode: ready line, API with the app secret, restart, repaired entries, 
   const base = `http://127.0.0.1:${port}`;
   const p = startCli(['--app', '--port', String(port)], env);
   try {
-    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION, chat_error: '' });
+    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION });
 
     assert.equal((await api(base, 'wrong', 'state')).status, 403);
     const state = await (await api(base, SECRET, 'state')).json();
@@ -285,8 +286,8 @@ test('app mode: ready line, API with the app secret, restart, repaired entries, 
     assert.ok(fs.existsSync(path.join(home, '.local', 'share', 'euro-office', 'desktopeditors', 'sdkjs-plugins', PLUGIN_GUID, 'local-config.js')));
 
     // saving settings restarts the server: a new ready line
-    assert.equal((await api(base, SECRET, 'settings', { provider: 'none' })).status, 200);
-    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION, chat_error: '' });
+    assert.equal((await api(base, SECRET, 'pictures', { online: false })).status, 200);
+    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION });
     assert.equal((await api(base, SECRET, 'state')).status, 200);
 
     p.child.stdin.end(); // the desktop app quits (or dies)
@@ -366,7 +367,7 @@ test('app mode: an older companion on the same port is stopped and replaced', as
     }
     assert.ok(up, `the old companion did not start: ${old.stderr()}`);
     p = startCli(['--app', '--port', String(port)], sandbox({ WORKSHEET_ASSISTANT_UI_SECRET: SECRET }).env);
-    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION, chat_error: '' });
+    assert.deepEqual(await p.next(), { event: 'ready', url: base, version: VERSION });
     assert.equal(await exitWithin(old), 0, 'the old companion quit');
     assert.equal((await api(base, SECRET, 'state')).status, 200, 'the new one answers with the app secret');
     p.child.stdin.end();

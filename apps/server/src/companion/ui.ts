@@ -26,7 +26,7 @@ pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;paddin
 details summary{cursor:pointer;font-weight:600;margin-top:8px}
 </style></head><body><main>
 <header><h1>Arbeitsblatt-Assistent</h1><span class="pill" id="running">läuft</span></header>
-<p class="muted">Begleitprogramm für die Euro-Office-Desktop-App: KI-Chat mit eigenem Schlüssel und MCP für KI-Assistenten wie Claude – alles auf diesem Computer.</p>
+<p class="muted">Verbindet deinen KI-Assistenten (Claude, ChatGPT und andere) mit der Euro-Office-Desktop-App – auf diesem Computer, ohne API-Schlüssel.</p>
 
 <section><h2>1. Plugin in der Desktop-App</h2>
 <div id="apps"></div>
@@ -34,26 +34,16 @@ details summary{cursor:pointer;font-weight:600;margin-top:8px}
 <p><small>Danach in der Desktop-App ein neues Dokument öffnen (oder die App neu starten): <b>Plugins → Arbeitsblatt-Assistent</b>. Das Plugin ist bereits mit diesem Programm verbunden – keine Einstellungen nötig.</small></p>
 </section>
 
-<section><h2>2. KI-Chat im Plugin</h2>
-<p class="muted">Welches Sprachmodell der Chat im Plugin nutzt. Der Schlüssel bleibt auf diesem Computer.</p>
-<label for="provider">Anbieter</label><select id="provider"></select>
-<div id="key-row"><label for="key">API-Schlüssel</label><input type="password" id="key" autocomplete="off" placeholder=""></div>
-<label for="model">Modell <small>(leer = Standard)</small></label><input type="text" id="model" autocomplete="off">
-<div id="url-row"><label for="base">API-URL</label><input type="text" id="base" autocomplete="off" placeholder="http://127.0.0.1:11434/v1"></div>
-<div class="row"><button class="primary" id="save">Speichern</button><span class="msg" id="save-msg"></span></div>
-<p class="bad" id="chat-error"></p>
+<section><h2>2. KI verbinden</h2>
+<p>Deine KI bearbeitet dann das Dokument, das in der Desktop-App geöffnet ist. Im Plugin muss dazu <b>„KI-Zugriff“</b> eingeschaltet sein (bei diesem Programm voreingestellt).</p>
+<div id="clients"><p class="muted">Suche nach KI-Programmen …</p></div>
+<span class="msg" id="clients-msg"></span>
+<details><summary>Andere KI-Programme (MCP)</summary>
+<p>Adresse (Streamable HTTP, ohne Anmeldung, nur auf diesem Computer):</p><pre id="mcp-url"></pre><button data-copy="mcp-url">Kopieren</button>
+<p>Oder als Programm, das die KI selbst startet:</p><pre id="mcp-json"></pre><button data-copy="mcp-json">Kopieren</button></details>
 </section>
 
-<section><h2>3. KI-Assistenten über MCP</h2>
-<p>Claude, ChatGPT und andere KI-Assistenten können das in der Desktop-App geöffnete Dokument bearbeiten. Im Plugin muss dazu <b>„MCP-Zugriff erlauben“</b> eingeschaltet sein (bei diesem Programm voreingestellt).</p>
-<details open><summary>Claude Desktop</summary>
-<p>In <code id="claude-config-path"></code> eintragen (Claude → Einstellungen → Entwickler → Konfiguration bearbeiten) und Claude neu starten:</p>
-<pre id="claude-config"></pre><button data-copy="claude-config">Kopieren</button></details>
-<details><summary>Claude Code</summary><pre id="claude-code"></pre><button data-copy="claude-code">Kopieren</button></details>
-<details><summary>Andere MCP-Clients (Streamable HTTP, ohne Anmeldung)</summary><pre id="mcp-url"></pre><button data-copy="mcp-url">Kopieren</button></details>
-</section>
-
-<section><h2>4. Start</h2>
+<section><h2>3. Start</h2>
 <label style="font-weight:400"><input type="checkbox" id="autostart"> Beim Anmelden am Computer automatisch starten</label>
 <span class="msg" id="autostart-msg"></span>
 <div class="row"><button id="quit">Programm beenden</button></div>
@@ -95,32 +85,33 @@ function render() {
     p.textContent = 'Keine Desktop-App gefunden. Installiere Euro-Office oder Nextcloud Office (Desktop), starte es einmal und klicke dann auf „Plugin installieren“.';
     $('apps').appendChild(p);
   }
-  $('provider').innerHTML = '';
-  for (const p of s.providers) { const o = document.createElement('option'); o.value = p.id; o.textContent = p.label; $('provider').appendChild(o); }
-  $('provider').value = s.settings.provider;
-  $('model').value = s.settings.model; $('base').value = s.settings.base_url;
-  $('key').value = ''; $('key').placeholder = s.settings.has_key ? 'gespeichert – leer lassen, um ihn zu behalten' : '';
-  updateProvider();
-  $('chat-error').textContent = s.chat_error ? 'Der KI-Chat ist aus: ' + s.chat_error : '';
-  $('mcp-url').textContent = s.mcp_url;
-  $('claude-code').textContent = 'claude mcp add --transport http worksheet-assistant ' + s.mcp_url;
-  const cmd = s.stdio_command;
-  $('claude-config').textContent = JSON.stringify({ mcpServers: { 'worksheet-assistant': { command: cmd[0], args: cmd.slice(1) } } }, null, 2);
-  $('claude-config-path').textContent = s.platform === 'win32' ? '%APPDATA%\\\\Claude\\\\claude_desktop_config.json'
-    : s.platform === 'darwin' ? '~/Library/Application Support/Claude/claude_desktop_config.json' : '~/.config/Claude/claude_desktop_config.json';
   $('autostart').checked = s.autostart;
   $('footer').textContent = 'Version ' + s.version + ' · Server ' + s.url + ' · Einstellungen in ' + s.config_dir;
 }
-function updateProvider() {
-  const p = state.providers.find((x) => x.id === $('provider').value);
-  $('key-row').style.display = p.needs_key ? '' : 'none';
-  $('url-row').style.display = p.id === 'ollama' || p.id === 'openai-compatible' ? '' : 'none';
-  $('model').placeholder = p.model;
-  if (!$('base').value && p.base_url) $('base').placeholder = p.base_url;
-  $('model').disabled = p.id === 'none';
+function renderClients(c) {
+  $('clients').innerHTML = '';
+  for (const a of c.clients.filter((x) => x.installed || x.registered)) {
+    const div = document.createElement('div'); div.className = 'app';
+    const left = document.createElement('div'); const name = document.createElement('b'); name.textContent = a.name; left.appendChild(name);
+    const sub = document.createElement('div'); sub.innerHTML = '<small></small>';
+    sub.firstChild.textContent = a.error || (a.registered ? (a.current ? 'Verbunden.' : 'Der Eintrag ist veraltet oder ausgeschaltet.') : 'Nicht verbunden.');
+    if (a.error) sub.firstChild.className = 'bad'; else if (a.current) sub.firstChild.className = 'ok';
+    left.appendChild(sub);
+    const b = document.createElement('button'); b.textContent = a.current ? 'Trennen' : a.registered ? 'Neu verbinden' : 'Verbinden';
+    if (!a.current) b.className = 'primary';
+    b.addEventListener('click', async () => {
+      b.disabled = true; msg('clients-msg', '…');
+      const action = a.current ? 'remove' : 'add';
+      try { const r = await api('clients', { client: a.id, action }); renderClients(r.status); msg('clients-msg', a.name + (action === 'add' ? ' ist verbunden. ' : ' ist getrennt. ') + a.hint, true); }
+      catch (e) { b.disabled = false; msg('clients-msg', e.message, false); }
+    });
+    div.appendChild(left); div.appendChild(b); $('clients').appendChild(div);
+  }
+  if (!$('clients').children.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Kein bekanntes KI-Programm gefunden (Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code, LM Studio).'; $('clients').appendChild(p); }
+  $('mcp-url').textContent = c.mcp_url;
+  $('mcp-json').textContent = JSON.stringify({ mcpServers: { 'worksheet-assistant': { command: c.stdio_command[0], args: c.stdio_command.slice(1) } } }, null, 2);
 }
-async function load() { state = await api('state'); render(); }
-$('provider').addEventListener('change', updateProvider);
+async function load() { state = await api('state'); render(); renderClients(await api('clients')); }
 $('install').addEventListener('click', async () => {
   msg('install-msg', '…');
   try {
@@ -130,20 +121,12 @@ $('install').addEventListener('click', async () => {
     await load();
   } catch (e) { msg('install-msg', e.message, false); }
 });
-$('save').addEventListener('click', async () => {
-  msg('save-msg', '…');
-  try {
-    await api('settings', { provider: $('provider').value, model: $('model').value, base_url: $('base').value, api_key: $('key').value });
-    msg('save-msg', 'Gespeichert – der Server startet neu.', true);
-    setTimeout(load, 1500);
-  } catch (e) { msg('save-msg', e.message, false); }
-});
 $('autostart').addEventListener('change', async () => {
   try { const r = await api('autostart', { enabled: $('autostart').checked }); $('autostart').checked = r.autostart; msg('autostart-msg', r.autostart ? 'Eingerichtet.' : 'Ausgeschaltet.', true); }
   catch (e) { msg('autostart-msg', e.message, false); }
 });
 $('quit').addEventListener('click', async () => {
-  if (!confirm('Programm beenden? KI-Chat und MCP funktionieren dann nicht mehr, bis es wieder gestartet wird.')) return;
+  if (!confirm('Programm beenden? Deine KI kann die Dokumente dann nicht mehr bearbeiten, bis es wieder gestartet wird.')) return;
   await api('quit', {}).catch(() => {});
   $('running').textContent = 'beendet'; $('running').className = 'pill bad';
 });

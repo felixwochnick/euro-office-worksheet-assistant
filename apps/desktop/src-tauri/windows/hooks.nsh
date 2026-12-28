@@ -1,7 +1,7 @@
 ; Hooks for the Windows installer (Tauri's NSIS template; tauri.conf.json → bundle.windows.nsis.installerHooks).
 
-; Stop this user's server program (worksheet-assistant.exe). The template only closes the app itself, but Claude
-; Desktop keeps a server program running for each MCP connection, and Windows cannot replace or delete a running
+; Stop this user's server program (worksheet-assistant.exe). The template only closes the app itself, but AI
+; assistants keep a server program running for each MCP connection, and Windows cannot replace or delete a running
 ; program.
 !macro StopServerProgram
   ReadEnvStr $1 USERNAME
@@ -10,8 +10,8 @@
 !macroend
 
 ; Up to version 0.8.1 the app was installed as "Arbeitsblatt-Assistent" (folder, Start menu entry, entry under Apps).
-; Remove that installation the way an update does: /UPDATE keeps the plugin, the autostart entry and the entry in
-; Claude Desktop (the new app points them to itself when it starts), but also the shortcuts and the install location
+; Remove that installation the way an update does: /UPDATE keeps the plugin, the autostart entry and the entries in
+; AI assistants (the new app points them to itself when it starts), but also the shortcuts and the install location
 ; in the registry – those go here.
 !macro RemoveGermanNamedInstall
   Push $R9
@@ -36,7 +36,7 @@
 !macroend
 
 ; Uninstalling (not as part of an update): first remove what the app set up outside its folder – the plugin in
-; the Euro-Office / Nextcloud Office desktop editors, the autostart entry and the entry in Claude Desktop.
+; the Euro-Office / Nextcloud Office desktop editors, the autostart entry and the entries in AI assistants.
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode <> 1
     nsExec::Exec '"$INSTDIR\worksheet-assistant.exe" uninstall'

@@ -1,5 +1,5 @@
 //! The icon in the system tray (menu bar on macOS): the app keeps running there when its window is closed,
-//! because the plugin's AI chat and MCP need the server.
+//! because the plugin and the AI assistants need the server.
 
 use crate::sidecar::{ServerState, Sidecar};
 use crate::updates::{UpdateState, Updates};
@@ -41,8 +41,7 @@ fn status_text(app: &AppHandle) -> String {
     let status = app.state::<Sidecar>().status();
     match status.state {
         ServerState::Starting => "Startet …".into(),
-        ServerState::Running if status.chat_error.is_some() => "Läuft – MCP bereit, KI-Chat aus".into(),
-        ServerState::Running => "Läuft – KI-Chat und MCP bereit".into(),
+        ServerState::Running => "Läuft – bereit für deine KI".into(),
         ServerState::Error => "Fehler – Fenster öffnen für Details".into(),
         ServerState::Stopped => "Angehalten".into(),
     }

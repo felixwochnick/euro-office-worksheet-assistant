@@ -5,7 +5,6 @@ export interface ServerStatus {
   version: string | null
   code: 'already_running' | 'port_in_use' | 'failed' | 'crashed' | 'missing' | null
   message: string | null
-  chat_error: string | null
 }
 
 /** Update check (Rust: updates.rs UpdateStatus). */
@@ -42,14 +41,6 @@ export interface DesktopAppState {
   version: string
 }
 
-export interface Provider {
-  id: string
-  label: string
-  model: string
-  needs_key: boolean
-  base_url: string
-}
-
 /** GET /companion/api/state (apps/server/src/companion/companion.ts). */
 export interface CompanionState {
   version: string
@@ -58,9 +49,7 @@ export interface CompanionState {
   config_dir: string
   apps: DesktopAppState[]
   plugin_version: string
-  settings: { provider: string, model: string, base_url: string, has_key: boolean, extra_origins: string[], online_pictures: boolean, image_folder: string }
-  providers: Provider[]
-  chat_error: string
+  settings: { extra_origins: string[], online_pictures: boolean, image_folder: string }
   autostart: boolean
   stdio_command: string[]
   platform: string
@@ -79,25 +68,25 @@ export interface PicturesStatus {
   error: string
 }
 
-export interface ClaudeDesktopStatus {
+/** An AI assistant on this computer (apps/server/src/companion/clients.ts ClientStatus). */
+export interface AssistantClient {
+  id: string
+  name: string
   installed: boolean
-  config_path: string
-  registered: boolean
-  current: boolean
-  error?: string
-}
-
-export interface ClaudeCodeStatus {
-  installed: boolean
-  command_path?: string
+  /** Our entry exists; null: unknown. */
   registered: boolean | null
+  /** Our entry is switched on and leads to this program. */
+  current: boolean
+  /** What to do after a change. */
+  hint: string
+  config_path?: string
+  command_path?: string
   error?: string
 }
 
-/** GET /companion/api/claude */
-export interface ClaudeStatus {
-  desktop: ClaudeDesktopStatus
-  code: ClaudeCodeStatus
+/** GET /companion/api/clients */
+export interface ClientsStatus {
+  clients: AssistantClient[]
   stdio_command: string[]
   mcp_url: string
 }

@@ -1,6 +1,6 @@
-import type { AppInfo, ClaudeStatus, CompanionState, ServerStatus, UpdateStatus } from '~/utils/types'
+import type { AppInfo, ClientsStatus, CompanionState, ServerStatus, UpdateStatus } from '~/utils/types'
 
-const INITIAL_SERVER: ServerStatus = { state: 'starting', url: null, version: null, code: null, message: null, chat_error: null }
+const INITIAL_SERVER: ServerStatus = { state: 'starting', url: null, version: null, code: null, message: null }
 
 /**
  * Shared state of the window: the server (child process), the update check and the companion's settings.
@@ -12,8 +12,8 @@ export function useAssistant() {
   const info = useState<AppInfo | null>('info', () => null)
   const state = useState<CompanionState | null>('companion', () => null)
   const stateError = useState<string>('companion-error', () => '')
-  const claude = useState<ClaudeStatus | null>('claude', () => null)
-  const claudeLoading = useState<boolean>('claude-loading', () => false)
+  const clients = useState<ClientsStatus | null>('clients', () => null)
+  const clientsLoading = useState<boolean>('clients-loading', () => false)
 
   async function refresh() {
     if (server.value.state !== 'running') return
@@ -25,15 +25,15 @@ export function useAssistant() {
     }
   }
 
-  async function refreshClaude() {
+  async function refreshClients() {
     if (server.value.state !== 'running') return
-    claudeLoading.value = true
+    clientsLoading.value = true
     try {
-      claude.value = await companion<ClaudeStatus>('claude')
+      clients.value = await companion<ClientsStatus>('clients')
     } catch (err) {
       stateError.value = errorText(err)
     } finally {
-      claudeLoading.value = false
+      clientsLoading.value = false
     }
   }
 
@@ -45,7 +45,7 @@ export function useAssistant() {
       server.value = payload
       if (payload.state === 'running' && !wasRunning) {
         refresh()
-        refreshClaude()
+        refreshClients()
       }
     })
     await onEvent<UpdateStatus>('update-status', (payload) => {
@@ -61,7 +61,7 @@ export function useAssistant() {
     update.value = u
     if (s.state === 'running') {
       await refresh()
-      refreshClaude()
+      refreshClients()
     }
     // Desktop apps may be installed or started meanwhile: keep the plugin status current while visible.
     setInterval(() => {
@@ -72,8 +72,8 @@ export function useAssistant() {
   /** Plugin installed, current and connected in at least one desktop app. */
   const pluginReady = computed(() => !!state.value?.apps.some(a => a.detected && a.installed && a.configured && a.version === state.value?.plugin_version))
   const appDetected = computed(() => !!state.value?.apps.some(a => a.detected))
-  const chatReady = computed(() => !!state.value && state.value.settings.provider !== 'none' && !state.value.chat_error)
-  const claudeReady = computed(() => !!claude.value && ((claude.value.desktop.registered && claude.value.desktop.current) || claude.value.code.registered === true))
+  /** At least one AI assistant is connected. */
+  const assistantReady = computed(() => !!clients.value?.clients.some(c => c.current))
 
-  return { server, update, info, state, stateError, claude, claudeLoading, refresh, refreshClaude, start, pluginReady, appDetected, chatReady, claudeReady }
+  return { server, update, info, state, stateError, clients, clientsLoading, refresh, refreshClients, start, pluginReady, appDetected, assistantReady }
 }

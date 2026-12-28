@@ -1,6 +1,6 @@
 /**
  * The companion app: runs the server in AUTH_MODE=local on 127.0.0.1, keeps the plugin installed in the
- * desktop apps and serves a small settings page (http://127.0.0.1:8787/) for the AI provider, MCP and autostart.
+ * desktop apps and serves a small settings page (http://127.0.0.1:8787/) for the AI assistants and autostart.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -16,10 +16,8 @@ import { configDir as defaultConfigDir, desktopApps, detectedApps, type DesktopA
 import {
   loadSettings,
   localUrl,
-  PROVIDERS,
   saveSettings,
   serverConfig,
-  type CompanionProvider,
   type CompanionSettings,
 } from './settings-store.js';
 import { settingsPage } from './ui.js';
@@ -73,8 +71,6 @@ export class Companion {
   readonly env: Env;
   settings: CompanionSettings;
   readonly firstRun: boolean;
-  /** Problem with the AI settings (the server then runs without chat). */
-  chatError = '';
   private app: FastifyInstance | null = null;
   private files: PluginFiles | null = null;
   private readonly secret: string;
@@ -145,18 +141,7 @@ export class Companion {
   }
 
   async start(): Promise<void> {
-    let cfg;
-    try {
-      cfg = serverConfig(this.settings, this.opts.logLevel);
-      this.chatError = '';
-    } catch (err) {
-      // e.g. a provider without API key: run without chat, show the problem on the settings page.
-      this.chatError = (err as Error).message;
-      cfg = serverConfig({ ...this.settings, provider: 'none' }, this.opts.logLevel);
-    }
-    this.app = await buildServer(cfg, {
-      settingsUrl: `${this.url}/`,
-      settingsInApp: !!this.opts.app,
+    this.app = await buildServer(serverConfig(this.settings, this.opts.logLevel), {
       extend: (app) => this.routes(app),
       logStream: this.opts.logStream,
     });
@@ -204,16 +189,10 @@ export class Companion {
         }
       })(),
       settings: {
-        provider: s.provider,
-        model: s.model,
-        base_url: s.baseUrl,
-        has_key: !!s.apiKey,
         extra_origins: s.extraOrigins,
         online_pictures: s.onlinePictures,
         image_folder: s.imageFolder,
       },
-      providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, label: p.label, model: p.model, needs_key: p.needsKey, base_url: p.baseUrl })),
-      chat_error: this.chatError,
       autostart: autostartEnabled(this.configDir, this.env),
       stdio_command: stdioCommand(this.env),
       platform: this.env.platform,
@@ -270,30 +249,6 @@ export class Companion {
     return null;
   }
 
-  /** Validate and store new AI settings; returns an error message or null. */
-  updateSettings(body: Record<string, unknown>): string | null {
-    const provider = String(body.provider ?? this.settings.provider) as CompanionProvider;
-    if (!(provider in PROVIDERS)) return 'Unbekannter Anbieter.';
-    const next: CompanionSettings = {
-      ...this.settings,
-      provider,
-      model: String(body.model ?? '').trim().slice(0, 200),
-      baseUrl: String(body.base_url ?? '').trim().slice(0, 500),
-      apiKey: typeof body.api_key === 'string' && body.api_key.trim() ? body.api_key.trim() : body.clear_key ? '' : this.settings.apiKey,
-      extraOrigins: Array.isArray(body.extra_origins)
-        ? (body.extra_origins as unknown[]).map((o) => String(o).trim().replace(/\/+$/, '')).filter((o) => /^https?:\/\/[^\s/]+$/.test(o)).slice(0, 10)
-        : this.settings.extraOrigins,
-    };
-    try {
-      serverConfig(next);
-    } catch (err) {
-      return (err as Error).message;
-    }
-    this.settings = next;
-    saveSettings(this.configDir, next);
-    return null;
-  }
-
   private routes(app: FastifyInstance): void {
     const guard = async (req: FastifyRequest, reply: FastifyReply) => {
       // Only this page may call the API: secret from the page (other websites cannot read it) + same origin.
@@ -313,20 +268,6 @@ export class Companion {
         .send(this.opts.app ? appPage() : settingsPage(this.secret)),
     );
     app.get('/companion/api/state', { preHandler: guard }, async () => this.state());
-    app.post('/companion/api/settings', { preHandler: guard }, async (req, reply) => {
-      const error = this.updateSettings((req.body ?? {}) as Record<string, unknown>);
-      if (error) return reply.code(400).send({ ok: false, error });
-      // Answer first, then restart the server with the new settings.
-      setTimeout(
-        () =>
-          void this.restart().catch((err: Error) => {
-            if (this.opts.onRestartError) this.opts.onRestartError(err);
-            else process.stderr.write(`Neustart fehlgeschlagen: ${err.message}\n`);
-          }),
-        50,
-      );
-      return { ok: true };
-    });
     app.get('/companion/api/pictures', { preHandler: guard }, async () => this.pictures());
     app.post('/companion/api/pictures', { preHandler: guard }, async (req, reply) => {
       const error = this.updatePictures((req.body ?? {}) as Record<string, unknown>);

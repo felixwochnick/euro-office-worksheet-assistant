@@ -61,11 +61,13 @@ test('companion settings: created with a token (mode 0600), mapped to the local 
   assert.equal(none.host, '127.0.0.1');
   assert.equal(none.provider, 'none');
   assert.ok(none.corsOrigins.includes('null'));
-  const ollama = serverConfig({ ...settings, provider: 'ollama' });
-  assert.equal(ollama.provider, 'openai');
-  assert.equal(ollama.baseUrl, 'http://127.0.0.1:11434/v1');
-  assert.throws(() => serverConfig({ ...settings, provider: 'mistral', apiKey: '' }), /API key/);
-  assert.equal(serverConfig({ ...settings, provider: 'mistral', apiKey: 'k' }).model, 'mistral-large-latest');
+
+  // version 0.9 had a chat with its own API key: that key is deleted, the rest stays
+  const old = { ...settings, port: 9123, onlinePictures: false, imageFolder: dir, provider: 'mistral', model: 'm', apiKey: 'sk-secret', baseUrl: 'https://x' };
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(old));
+  assert.deepEqual(loadSettings(dir).settings, { port: 9123, token: settings.token, extraOrigins: [], onlinePictures: false, imageFolder: dir });
+  assert.ok(!fs.readFileSync(path.join(dir, 'config.json'), 'utf8').includes('sk-secret'));
+  assert.deepEqual(loadSettings(dir).settings.port, 9123);
 
   // Worksheet pictures: internet sources by default, own pictures only with a folder.
   assert.equal(settings.onlinePictures, true);
@@ -122,7 +124,7 @@ test('companion autostart entries', () => {
   assert.equal(autostartBytes(linux, { platform: 'linux', home: '/home/u', env: {} }).toString('utf8'), linux.content);
 });
 
-test('companion: settings page and API, plugin token, applying AI settings', async () => {
+test('companion: settings page and API, plugin token, applying settings', async () => {
   const home = tmp();
   fs.mkdirSync(path.join(home, '.local/share/euro-office/desktopeditors'), { recursive: true });
   const port = await freePort();
@@ -147,36 +149,27 @@ test('companion: settings page and API, plugin token, applying AI settings', asy
         body: body ? JSON.stringify(body) : undefined,
       });
     assert.equal((await fetch(`${base}/companion/api/state`)).status, 403, 'no secret');
-    assert.equal((await api('settings', {}, { origin: 'https://evil.example' })).status, 403, 'foreign origin');
+    assert.equal((await api('pictures', {}, { origin: 'https://evil.example' })).status, 403, 'foreign origin');
     const state = await (await api('state')).json();
     assert.equal(state.apps[0].installed, true);
-    assert.equal(state.settings.has_key, false);
 
     // the plugin authenticates with the companion's token
     const info = await fetch(`${base}/v1/info`, { headers: { authorization: `Bearer ${companion.settings.token}` } });
     assert.equal(info.status, 200);
     const meta = await (await fetch(`${base}/v1/meta`)).json();
-    assert.equal(meta.settings_url, `${base}/`);
-    assert.equal(meta.settings_in_app, false);
+    assert.equal(meta.chat, false);
 
-    // a provider without key is refused; with a key the server restarts with chat enabled
-    const bad = await api('settings', { provider: 'mistral' });
-    assert.equal(bad.status, 400);
-    assert.equal((await api('settings', { provider: 'mistral', api_key: 'test-key' })).status, 200);
-    let chat = false;
-    for (let i = 0; i < 40 && !chat; i++) {
+    // new settings: the server restarts with them (and keeps its token)
+    const token = companion.settings.token;
+    assert.equal((await api('pictures', { folder: path.join(home, 'missing') })).status, 400);
+    assert.equal((await api('pictures', { online: false })).status, 200);
+    let online = true;
+    for (let i = 0; i < 40 && online; i++) {
       await new Promise((r) => setTimeout(r, 100));
-      chat = await fetch(`${base}/v1/meta`).then((r) => r.json()).then((m) => m.chat, () => false);
+      const fresh = await fetch(`${base}/v1/info`, { headers: { authorization: `Bearer ${token}` } }).then((r) => r.status, () => 0);
+      online = fresh !== 200 || JSON.parse(fs.readFileSync(path.join(home, 'cfg', 'config.json'), 'utf8')).onlinePictures;
     }
-    assert.equal(chat, true);
-    const saved = JSON.parse(fs.readFileSync(path.join(home, 'cfg', 'config.json'), 'utf8'));
-    assert.equal(saved.apiKey, 'test-key');
-    const state2 = await (await fetch(`${base}/`).then((r) => r.text()).then((p2) => {
-      const s2 = /const SECRET = "([^"]+)"/.exec(p2)![1];
-      return fetch(`${base}/companion/api/state`, { headers: { 'x-companion-secret': s2 } });
-    })).json();
-    assert.equal(state2.settings.has_key, true);
-    assert.equal(JSON.stringify(state2).includes('test-key'), false, 'the key is never sent back');
+    assert.equal(online, false);
   } finally {
     await companion.stop();
   }
