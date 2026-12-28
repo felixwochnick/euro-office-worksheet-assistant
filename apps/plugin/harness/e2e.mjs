@@ -27,22 +27,31 @@ const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => {
+  if (m.type() !== 'error') return;
   // A proxy before 0.3 has no /v1/meta (the plugin then assumes token mode without MCP) – not an error.
-  if (m.type() === 'error' && !/\/v1\/meta$/.test(m.location().url || '')) errors.push(m.text());
+  if (/\/v1\/meta$/.test(m.location().url || '')) return;
+  // Newer Chromium versions report the "unload" handler of the editor's plugin SDK (vendor/onlyoffice/plugins.js).
+  if (/^Permissions policy violation: unload/.test(m.text())) return;
+  errors.push(m.text());
 });
 
 let d0;
 const doc = () => page.evaluate(() => window.HarnessMock.state.elements.map((e) => ({ text: e.text, alts: e.drawings.map((d) => d.descr) })));
 
 try {
-  await page.goto(BASE);
   if (process.env.PROXY_URL) {
-    // Point the plugin at another proxy (e.g. a mock instance next to a real one).
-    await page.locator('#h-url').fill(process.env.PROXY_URL);
-    await page.locator('#h-apply').click();
+    // Point the plugin at another proxy (e.g. a mock instance next to a real one) before it asks the default one.
+    await page.addInitScript((proxyUrl) => {
+      const key = 'music-notation-plugin.settings.v1';
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ proxyUrl, token: 'dev-token-change-me-0123' }));
+    }, process.env.PROXY_URL);
   }
+  await page.goto(BASE);
   const frame = page.frameLocator('#panel');
   await frame.locator('#chat-text').waitFor();
+  // The server has a model: the chat is the first tab, the tab "KI" (e2e-ai.mjs) is not shown.
+  assert.equal(await frame.locator('.tab:visible').first().textContent(), 'KI-Chat');
+  assert.equal(await frame.locator('.tab[data-tab=ai]').isVisible(), false);
 
   // 0) "Neuer Chat" while a preview is waiting must not block the chat (regression)
   await frame.locator('#chat-text').fill('Füge eine Notenzeile mit c – d – e ein');

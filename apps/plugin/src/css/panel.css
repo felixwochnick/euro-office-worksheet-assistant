@@ -119,6 +119,28 @@ button.danger { background: #c0392b; border-color: #c0392b; color: #fff; }
 .msg.mcp { border-left: 3px solid var(--accent); }
 .msg a { color: inherit; text-decoration: underline; word-break: break-all; }
 
+/* Tab "KI": state of the connection, examples to copy, latest changes */
+#view-ai { gap: 14px; }
+.ai-state { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-left: 4px solid var(--text-muted); border-radius: 4px; background: var(--bg-alt); }
+.ai-state strong { font-size: 13px; }
+.ai-state[data-state=connected] { border-left-color: var(--ok); }
+.ai-state[data-state=no-app], .ai-state[data-state=no-server], .ai-state[data-state=signin] { border-left-color: #e6a23c; }
+.ai-state[data-state=refused], .ai-state[data-state=unavailable] { border-left-color: var(--error); }
+.ai-section { display: flex; flex-direction: column; gap: 6px; }
+.ai-section h2 { margin: 0; font-size: 12px; }
+.ai-section p { margin: 0; color: var(--text-muted); }
+.ai-section code { font-family: Consolas, "DejaVu Sans Mono", monospace; user-select: all; }
+.copied:empty { display: none; }
+.copied { color: var(--ok); font-weight: bold; }
+.ai-examples { display: flex; flex-direction: column; gap: 6px; }
+.ai-example { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; background: var(--bg-alt); }
+.ai-example:hover, .ai-example:focus-visible { border-color: var(--accent); }
+.ai-example .text { user-select: text; }
+.ai-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ai-list time { color: var(--text-muted); }
+.ai-list .error { color: var(--error); }
+.offscreen { position: fixed; top: 0; left: -9999px; width: 10px; height: 10px; }
+
 /* House style settings */
 .style-box { border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px 8px; margin: 8px 0; }
 .style-box legend { font-weight: 600; padding: 0 4px; }

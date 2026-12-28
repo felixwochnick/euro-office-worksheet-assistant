@@ -16,6 +16,7 @@
     "test:shared": "pnpm --filter @worksheet-assistant/shared test",
     "harness": "bash scripts/build.sh && node scripts/serve.mjs",
     "e2e": "node apps/plugin/harness/e2e.mjs",
+    "e2e:ai": "node apps/plugin/harness/e2e-ai.mjs",
     "e2e:real": "node dev/eurooffice/e2e-real-editor.mjs",
     "dev:server": "pnpm --filter @worksheet-assistant/server dev",
     "dev:desktop": "pnpm --filter @worksheet-assistant/desktop tauri dev",

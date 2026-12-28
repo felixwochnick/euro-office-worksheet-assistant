@@ -48,6 +48,11 @@ jobs:
           for i in $(seq 1 30); do curl -fs http://localhost:8788/healthz && curl -fs -o /dev/null http://localhost:8080/apps/plugin/harness/ && break; sleep 1; done
           pnpm e2e
 
+      - name: End-to-end test (panel without a chat, starts its own servers)
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: pnpm e2e:ai
+
       - name: Server Docker image builds
         run: docker build -f apps/server/Dockerfile -t worksheet-assistant-server:ci .
 

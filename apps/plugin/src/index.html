@@ -13,7 +13,9 @@
 </head>
 <body>
   <nav class="tabs" role="tablist">
+    <!-- One of the two is shown: the chat needs a model on the server, "KI" is for the user's own AI program. -->
     <button class="tab active" role="tab" data-tab="chat" data-i18n="tab.chat">KI-Chat</button>
+    <button class="tab hidden" role="tab" data-tab="ai" data-i18n="tab.ai">KI</button>
     <button class="tab" role="tab" data-tab="manual" data-i18n="tab.manual">Noten</button>
     <button class="tab" role="tab" data-tab="settings" data-i18n="tab.settings">Einstellungen</button>
   </nav>
@@ -31,6 +33,39 @@
         <button id="chat-new" class="secondary" data-i18n="chat.new">Neuer Chat</button>
         <button id="chat-send" class="primary" data-i18n="chat.send">Senden</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ===================== The user's own AI program (js/ai-view.js) ===================== -->
+  <section id="view-ai" class="view" role="tabpanel">
+    <div id="ai-notice" class="message error hidden"></div>
+    <div id="ai-state" class="ai-state" data-state="off" aria-live="polite">
+      <strong id="ai-title"></strong>
+      <span id="ai-text"></span>
+      <div class="row">
+        <button id="ai-action" class="primary hidden"></button>
+        <span id="ai-activity" class="hint grow"></span>
+        <button id="ai-off" class="link hidden" data-i18n="ai.disable">Ausschalten</button>
+      </div>
+    </div>
+    <div id="ai-connect" class="ai-section">
+      <h2 data-i18n="ai.connect">Deine KI verbinden</h2>
+      <p id="ai-connect-text"></p>
+      <div id="ai-url-row" class="row hidden">
+        <code id="ai-url" class="grow"></code>
+        <button id="ai-url-copy" class="secondary" data-i18n="ai.copy">Kopieren</button>
+      </div>
+      <div id="ai-url-copied" class="copied" aria-live="polite"></div>
+    </div>
+    <div class="ai-section">
+      <h2 data-i18n="ai.examples">Das kannst du deiner KI schreiben</h2>
+      <p data-i18n="ai.examplesHint">Anklicken kopiert den Text – dann in dein KI-Programm einfügen.</p>
+      <div id="ai-examples" class="ai-examples"></div>
+    </div>
+    <div id="ai-changes" class="ai-section">
+      <h2 data-i18n="ai.changes">Letzte Änderungen</h2>
+      <p id="ai-empty" data-i18n="ai.noChanges">Noch keine Änderungen.</p>
+      <ul id="ai-list" class="ai-list" aria-live="polite"></ul>
     </div>
   </section>
 
@@ -114,11 +149,11 @@
     <label class="field" id="s-token-field"><span data-i18n="settings.token">Zugangs-Token</span>
       <input id="s-token" type="password" autocomplete="off"></label>
     <small class="hint" id="s-origin-hint"><span data-i18n="settings.originHint">Im Proxy unter CORS_ORIGINS eintragen:</span> <code id="s-origin"></code></small>
-    <label class="check"><input id="s-auto" type="checkbox"> <span data-i18n="settings.autoInsert">automatisch einfügen</span></label>
+    <label class="check" id="s-auto-field"><input id="s-auto" type="checkbox"> <span data-i18n="settings.autoInsert">automatisch einfügen</span></label>
     <div class="mcp-box">
-      <label class="check"><input id="s-mcp" type="checkbox"> <span data-i18n="settings.mcp">MCP-Zugriff erlauben</span></label>
+      <label class="check"><input id="s-mcp" type="checkbox"> <span data-i18n="settings.mcp">KI-Zugriff erlauben</span></label>
       <small class="hint" data-i18n="settings.mcpHint"></small>
-      <small class="hint"><span data-i18n="settings.mcpUrl">MCP-Adresse:</span> <code id="s-mcp-url"></code></small>
+      <small class="hint"><span data-i18n="settings.mcpUrl">Adresse für dein KI-Programm:</span> <code id="s-mcp-url"></code></small>
       <div id="s-mcp-status" class="hint"></div>
     </div>
     <div class="row">
@@ -193,6 +228,7 @@
   <script src="js/blocks.js"></script>
   <script src="js/agent.js"></script>
   <script src="js/bridge.js"></script>
+  <script src="js/ai-view.js"></script>
   <script src="js/update-check.js"></script>
   <script src="js/app.js"></script>
 </body>

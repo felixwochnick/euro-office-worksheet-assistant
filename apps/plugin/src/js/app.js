@@ -1,5 +1,5 @@
 /*
- * Panel UI: chat view, manual ABC editor, settings.
+ * Panel UI: chat view (or the tab "KI" when the server has no model, see ai-view.js), manual ABC editor, settings.
  */
 (function (window) {
   'use strict';
@@ -26,9 +26,15 @@
     bassScale: function () { return 'X:1\nM:none\nL:1/4\nK:C clef=bass\nC, D, E, F, G, A, B, C |]'; }
   };
 
+  // Tool calls that do not change the document
+  var READ_ONLY = ['get_document_outline', 'get_elements', 'check_worksheet'];
+
   var settings = Settings.load();
   var agent = null;
   var bridge = null;
+  var aiView = null;
+  // Last state of the bridge: { status, detail }
+  var access = { status: 'off', detail: null };
   // GET /v1/meta of the configured proxy (auth mode, MCP, chat available); null = unknown / old proxy.
   var meta = null;
   var login = null;
@@ -58,16 +64,56 @@
   // ---------------------------------------------------------------------------
   // Tabs
   // ---------------------------------------------------------------------------
+  function openTab(name) {
+    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === name); });
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + name); });
+    if (name === 'manual') loadOutlineOptions();
+    // Messages added while the chat was hidden (e.g. MCP calls) did not scroll the log.
+    if (name === 'chat') { var log = $('chat-log'); log.scrollTop = log.scrollHeight; }
+  }
+
   function initTabs() {
     document.querySelectorAll('.tab').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var name = btn.getAttribute('data-tab');
-        document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('active', b === btn); });
-        document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + name); });
-        if (name === 'manual') loadOutlineOptions();
-        // Messages added while the chat was hidden (e.g. MCP calls) did not scroll the log.
-        if (name === 'chat') { var log = $('chat-log'); log.scrollTop = log.scrollHeight; }
-      });
+      btn.addEventListener('click', function () { openTab(btn.getAttribute('data-tab')); });
+    });
+  }
+
+  function tabButton(name) { return document.querySelector('.tab[data-tab=' + name + ']'); }
+
+  /** The first tab: the chat, or "KI" when the server has no model (always with the app on this computer). */
+  function updateMode() {
+    var ai = meta ? meta.chat === false : usesApp();
+    var active = tabButton(ai ? 'chat' : 'ai').classList.contains('active');
+    tabButton('chat').classList.toggle('hidden', ai);
+    tabButton('ai').classList.toggle('hidden', !ai);
+    if (active) openTab(ai ? 'ai' : 'chat');
+    // Changes of an AI program are never previewed: the switch only concerns the chat.
+    $('s-auto-field').classList.toggle('hidden', ai);
+    updateAiView();
+  }
+
+  function updateAiView() {
+    if (!aiView) return;
+    var name = { connected: 'connected', connecting: 'connecting', auth: 'refused', origin: 'refused', error: 'no-server' }[access.status] || 'off';
+    var detail = typeof access.detail === 'string' ? access.detail : '';
+    if (access.status === 'origin') detail = 'CORS_ORIGINS';
+    if (name === 'no-server' && usesApp()) name = 'no-app';
+    if (name === 'off' && settings.mcpEnabled) name = 'connecting'; // the bridge starts in a moment
+    if (meta && !meta.mcp) name = 'unavailable';
+    else if (!settings.proxyUrl || (!settings.token && !usesApp())) name = 'signin';
+    aiView.update({ name: name, detail: detail, local: usesApp(), url: mcpUrl() });
+  }
+
+  function setAccess(on) {
+    settings = Settings.save({ mcpEnabled: on });
+    $('s-mcp').checked = on;
+    if (bridge) bridge.update();
+  }
+
+  function initAiView() {
+    aiView = new window.WorksheetAiView.AiView({
+      onEnable: setAccess,
+      onSettings: function () { openTab('settings'); }
     });
   }
 
@@ -102,22 +148,12 @@
     });
   }
 
-  function addChat(cls, text, link) {
+  function addChat(cls, text) {
     var log = $('chat-log');
     var div = document.createElement('div');
     div.className = 'msg ' + cls;
     if (cls === 'assistant') appendRich(div, text);
     else div.textContent = text;
-    if (link) {
-      // e.g. the companion's settings page (opens in the system browser in the desktop app)
-      var a = document.createElement('a');
-      a.href = link;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.textContent = link;
-      div.appendChild(document.createTextNode(' '));
-      div.appendChild(a);
-    }
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
     return div;
@@ -202,8 +238,8 @@
     if (!result || !result.ok) return t('tool.failed', { error: (result && result.error) || '?' });
     if (result.inserted === false || result.replaced === false || result.deleted === false) status = t('tool.rejected');
     else if (call.name === 'get_document_outline') status = '✓';
-    else if (call.name === 'insert_blocks' || call.name === 'replace_elements') status = t('tool.blocksAt', { count: result.count, from: result.first_index, to: result.last_index });
-    else if (call.name === 'delete_elements') status = t('tool.deletedRange', { count: result.removed_count });
+    else if (call.name === 'insert_blocks' || call.name === 'replace_elements') status = result.count === 1 ? t('tool.insertedAt', { index: result.first_index }) : t('tool.blocksAt', { count: result.count, from: result.first_index, to: result.last_index });
+    else if (call.name === 'delete_elements') status = result.removed_count === 1 ? t('tool.deletedOne') : t('tool.deletedRange', { count: result.removed_count });
     else if (call.name === 'setup_page') status = result.changed === false ? t('tool.rejected') : t('tool.pageDone');
     else if (call.name === 'check_worksheet') status = t(result.passed ? 'tool.checkOk' : 'tool.checkIssues', { count: (result.issues || []).length });
     else if (call.name === 'get_elements') status = t('tool.read');
@@ -258,12 +294,7 @@
         addChat('error', t('chat.notConfigured'));
         return;
       }
-      if (meta && meta.chat === false) {
-        if (meta.settings_in_app) addChat('error', t('chat.disabledApp'));
-        else if (meta.settings_url) addChat('error', t('chat.disabledLocal'), meta.settings_url);
-        else addChat('error', t('chat.disabled'));
-        return;
-      }
+      if (meta && meta.chat === false) { addChat('error', t('chat.disabled')); return; }
       $('chat-text').value = '';
       addChat('user', text);
       setLoading(true);
@@ -293,7 +324,10 @@
     // A plugin update hidden by the Document Server's service worker cache (see update-check.js).
     if (window.WorksheetUpdate) {
       window.WorksheetUpdate.check().then(function (r) {
-        if (r && r.updated) addChat('error', t('update.reopen', { from: r.from || '?', to: r.to }));
+        if (!r || !r.updated) return;
+        var text = t('update.reopen', { from: r.from || '?', to: r.to });
+        addChat('error', text);
+        aiView.notice(text);
       });
     }
   }
@@ -548,11 +582,20 @@
   // ---------------------------------------------------------------------------
   function isNextcloud() { return !!(meta && meta.auth_mode === 'nextcloud'); }
 
+  /** Connected to the app on this computer (desktop editors): address and token come from local-config.js. */
+  function usesApp() {
+    var local = Settings.local && Settings.local();
+    return !!(local && settings.proxyUrl === local.proxyUrl);
+  }
+
+  /** The address for the user's AI program. */
+  function mcpUrl() {
+    return settings.proxyUrl ? ((meta && meta.mcp && meta.mcp.url) || settings.proxyUrl + '/mcp') : '';
+  }
+
   function updateAuthUi() {
     var nc = isNextcloud();
-    // Connected to the companion app (desktop editors): address and token come from local-config.js.
-    var local = Settings.local && Settings.local();
-    var companion = !!(local && settings.proxyUrl === local.proxyUrl);
+    var companion = usesApp();
     $('s-companion').classList.toggle('hidden', !companion);
     $('s-origin-hint').classList.toggle('hidden', companion);
     $('s-nc').classList.toggle('hidden', !nc);
@@ -561,9 +604,9 @@
     $('s-nc-user').textContent = signedIn ? t('settings.ncSignedIn', { name: settings.userName || '?' }) : '';
     $('s-nc-login').classList.toggle('hidden', signedIn);
     $('s-nc-logout').classList.toggle('hidden', !signedIn);
-    var url = settings.proxyUrl ? ((meta && meta.mcp && meta.mcp.url) || settings.proxyUrl + '/mcp') : '–';
-    $('s-mcp-url').textContent = url;
+    $('s-mcp-url').textContent = mcpUrl() || '–';
     $('s-mcp').disabled = !!(meta && !meta.mcp);
+    updateMode();
   }
 
   /** Read GET /v1/meta (public) of the proxy. Proxies before 0.3 do not have it (token mode, no MCP). */
@@ -580,6 +623,11 @@
   }
 
   function showMcpStatus(status, detail) {
+    // While it keeps trying, the reason stays visible instead of alternating with "Verbinde …".
+    if (!(status === 'connecting' && access.status === 'error')) access = { status: status, detail: detail };
+    updateAiView();
+    // The server was not reachable before: now ask what it offers (chat, sign-in).
+    if (status === 'connected' && !meta) refreshMeta(settings.proxyUrl);
     var el = $('s-mcp-status');
     var name = detail && typeof detail === 'object' ? (detail.display_name || detail.id || '') : '';
     el.textContent = t('settings.mcpStatus.' + status, { detail: typeof detail === 'string' ? detail : name });
@@ -600,9 +648,12 @@
       getSettings: function () { return settings; },
       executor: executor,
       onStatus: showMcpStatus,
+      maxRetryMs: function () { return usesApp() ? 5000 : 60000; },
       onCall: function (call, result) {
         var text = call.name === 'get_document_outline' && result && result.ok ? toolLabel(call) : toolLabel(call) + ': ' + toolStatus(call, result);
-        addChat((result && result.ok ? 'tool' : 'error') + ' mcp', t('mcp.call', { label: text }));
+        var ok = !!(result && result.ok);
+        addChat((ok ? 'tool' : 'error') + ' mcp', t('mcp.call', { label: text }));
+        aiView.addCall({ text: text, ok: ok, readOnly: READ_ONLY.indexOf(call.name) !== -1 });
       }
     });
     bridge.update();
@@ -695,8 +746,7 @@
       refreshMeta(String($('s-url').value || '').trim().replace(/\/+$/, ''));
     });
     $('s-mcp').addEventListener('change', function () {
-      settings = Settings.save({ mcpEnabled: $('s-mcp').checked });
-      if (bridge) bridge.update();
+      setAccess($('s-mcp').checked);
     });
     $('s-nc-login').addEventListener('click', startNextcloudLogin);
     $('s-nc-logout').addEventListener('click', nextcloudLogout);
@@ -708,7 +758,7 @@
         if (isNextcloud()) candidate.token = settings.token;
         return window.MusicAgent.testConnection(candidate);
       }).then(function (info) {
-        show($('s-status'), t('settings.testOk', { model: info.model || '–', provider: info.provider }), 'ok');
+        show($('s-status'), info.provider === 'none' ? t('settings.testOkNoChat') : t('settings.testOk', { model: info.model || '–', provider: info.provider }), 'ok');
       }, function (err) {
         show($('s-status'), errorText(err), 'error');
       });
@@ -740,6 +790,7 @@
     I18n.setLanguage(settings.language);
     I18n.apply();
     initTabs();
+    initAiView();
     initChat();
     initManual();
     initSettings();
@@ -761,7 +812,7 @@
       applyTheme(theme);
     };
     plugin.onTranslate = function () {
-      if (settings.language === 'auto') { I18n.setLanguage('auto'); I18n.apply(); }
+      if (settings.language === 'auto') { I18n.setLanguage('auto'); I18n.apply(); updateAiView(); }
     };
   }
 

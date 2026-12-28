@@ -175,7 +175,7 @@ const it: SiteContent = {
     items: [
       { title: 'Gli stessi strumenti', description: 'Tutti i blocchi, immagini, diagrammi, layout della pagina, verifica, modifica e pentagrammi – tutto viene controllato prima di arrivare nel documento.' },
       { title: 'Solo i tuoi documenti', description: 'Con l’accesso tramite Nextcloud, un assistente raggiunge solo i documenti del proprio utente.' },
-      { title: 'Il controllo resta a te', description: 'Il documento si collega solo se attivi «MCP-Zugriff erlauben» (consenti l’accesso MCP) nel plugin. L’accesso lo revochi in Nextcloud.' }
+      { title: 'Il controllo resta a te', description: 'Il documento si collega solo se attivi «KI-Zugriff erlauben» (consenti l’accesso IA) nel plugin. L’accesso lo revochi in Nextcloud.' }
     ],
     clientsTitle: 'Testato',
     clientsText: 'Con l’SDK TypeScript di MCP (protocollo 2026-07-28) e richieste in formato 2025, via HTTP e stdio. Gli assistenti ospitati come claude.ai, ChatGPT e Le Chat non sono ancora stati testati con un’installazione pubblica.'
@@ -328,7 +328,7 @@ const it: SiteContent = {
     mcp: [
       {
         title: 'Collega il documento',
-        description: 'Nel documento aperto attiva **Plugins → Assistente schede → Einstellungen → MCP-Zugriff erlauben** (consenti l’accesso MCP; con l’app Worksheet Assistant è già attivo). Il pannello mostra l’indirizzo MCP.'
+        description: 'Nel documento aperto attiva **Plugins → Assistente schede → Einstellungen → KI-Zugriff erlauben** (consenti l’accesso IA; con l’app Worksheet Assistant è già attivo). Il pannello mostra l’indirizzo MCP.'
       },
       {
         title: 'Collega il tuo assistente IA',

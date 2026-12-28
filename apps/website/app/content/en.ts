@@ -175,7 +175,7 @@ const en: SiteContent = {
     items: [
       { title: 'The same tools', description: 'All building blocks, pictures, diagrams, page layout, checking, editing and staves – checked before anything reaches the document.' },
       { title: 'Only your documents', description: 'With the Nextcloud sign-in, an assistant only reaches the documents of its user.' },
-      { title: 'You stay in control', description: 'Only “Allow MCP access” in the plugin connects the document. You revoke the access in Nextcloud.' }
+      { title: 'You stay in control', description: 'Only “Allow AI access” in the plugin connects the document. You revoke the access in Nextcloud.' }
     ],
     clientsTitle: 'Tested',
     clientsText: 'With the MCP TypeScript SDK (protocol 2026-07-28) and 2025-era requests, over HTTP and stdio. Hosted assistants such as claude.ai, ChatGPT and Le Chat have not been tested against a public installation yet.'
@@ -328,7 +328,7 @@ const en: SiteContent = {
     mcp: [
       {
         title: 'Connect the document',
-        description: 'In the open document switch on **Plugins → Worksheet Assistant → Settings → Allow MCP access** (already on with the Worksheet Assistant app). The panel shows the MCP address.'
+        description: 'In the open document switch on **Plugins → Worksheet Assistant → Settings → Allow AI access** (already on with the Worksheet Assistant app). The panel shows the MCP address.'
       },
       {
         title: 'Connect your AI assistant',

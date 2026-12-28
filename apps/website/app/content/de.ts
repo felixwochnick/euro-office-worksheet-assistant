@@ -175,7 +175,7 @@ const de: SiteContent = {
     items: [
       { title: 'Dieselben Werkzeuge', description: 'Alle Bausteine, Bilder, Diagramme, Seitenlayout, Prüfung, Bearbeiten und Notenzeilen – geprüft, bevor etwas ins Dokument kommt.' },
       { title: 'Nur deine Dokumente', description: 'Mit der Nextcloud-Anmeldung erreicht jeder Assistent nur die Dokumente seiner Nutzerin oder seines Nutzers.' },
-      { title: 'Du behältst die Kontrolle', description: 'Erst „MCP-Zugriff erlauben“ im Plugin verbindet das Dokument. Den Zugriff widerrufst du in Nextcloud.' }
+      { title: 'Du behältst die Kontrolle', description: 'Erst „KI-Zugriff erlauben“ im Plugin verbindet das Dokument. Den Zugriff widerrufst du in Nextcloud.' }
     ],
     clientsTitle: 'Getestet',
     clientsText: 'Mit dem MCP-TypeScript-SDK (Protokoll 2026-07-28) und 2025er-Anfragen, über HTTP und stdio. Gehostete Assistenten wie claude.ai, ChatGPT und Le Chat wurden noch nicht gegen eine öffentliche Installation getestet.'
@@ -328,7 +328,7 @@ const de: SiteContent = {
     mcp: [
       {
         title: 'Dokument verbinden',
-        description: 'Im geöffneten Dokument **Plugins → Arbeitsblatt-Assistent → Einstellungen → MCP-Zugriff erlauben** einschalten (mit der App Arbeitsblatt-Assistent schon an). Das Panel zeigt die MCP-Adresse.'
+        description: 'Im geöffneten Dokument **Plugins → Arbeitsblatt-Assistent → Einstellungen → KI-Zugriff erlauben** einschalten (mit der App Arbeitsblatt-Assistent schon an). Das Panel zeigt die MCP-Adresse.'
       },
       {
         title: 'KI-Assistent verbinden',

@@ -175,7 +175,7 @@ const nl: SiteContent = {
     items: [
       { title: 'Dezelfde tools', description: 'Alle bouwstenen, afbeeldingen, diagrammen, paginalay-out, controle, bewerken en notenbalken – gecontroleerd voordat er iets in het document komt.' },
       { title: 'Alleen je eigen documenten', description: 'Met inloggen via Nextcloud bereikt een assistent alleen de documenten van zijn eigen gebruiker.' },
-      { title: 'Jij houdt de regie', description: 'Het document wordt pas gekoppeld als je “MCP-Zugriff erlauben” (MCP-toegang toestaan) in de plugin aanzet. De toegang trek je in via Nextcloud.' }
+      { title: 'Jij houdt de regie', description: 'Het document wordt pas gekoppeld als je “KI-Zugriff erlauben” (AI-toegang toestaan) in de plugin aanzet. De toegang trek je in via Nextcloud.' }
     ],
     clientsTitle: 'Getest',
     clientsText: 'Met de MCP TypeScript SDK (protocol 2026-07-28) en verzoeken in 2025-formaat, via HTTP en stdio. Gehoste assistenten zoals claude.ai, ChatGPT en Le Chat zijn nog niet getest met een openbare installatie.'
@@ -328,7 +328,7 @@ const nl: SiteContent = {
     mcp: [
       {
         title: 'Document koppelen',
-        description: 'Zet in het geopende document **Plugins → Werkblad-assistent → Einstellungen → MCP-Zugriff erlauben** (instellingen → MCP-toegang toestaan) aan; met de Worksheet Assistant-app staat dit al aan. Het paneel toont het MCP-adres.'
+        description: 'Zet in het geopende document **Plugins → Werkblad-assistent → Einstellungen → KI-Zugriff erlauben** (instellingen → AI-toegang toestaan) aan; met de Worksheet Assistant-app staat dit al aan. Het paneel toont het MCP-adres.'
       },
       {
         title: 'AI-assistent koppelen',

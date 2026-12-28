@@ -220,7 +220,7 @@ export class Bridge {
     if (!own.length) {
       throw new BridgeError(
         'No document is connected. Ask the user to open the document in Euro-Office, open the panel ' +
-          '"Arbeitsblatt-Assistent" (Plugins) and switch on "MCP-Zugriff erlauben" in its settings (Einstellungen).',
+          '"Arbeitsblatt-Assistent" (Plugins) and switch on the AI access there ("KI-Zugriff": tab "KI", or "Einstellungen" when the panel has a chat).',
       );
     }
     return own[0];

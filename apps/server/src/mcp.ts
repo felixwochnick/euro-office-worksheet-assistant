@@ -112,7 +112,7 @@ export function buildMcpServer(identity: Identity, opts: McpOptions): McpServer 
     {
       title: TITLES.list_open_documents,
       description:
-        'Documents the user currently has open in Euro-Office with the Arbeitsblatt-Assistent panel and MCP access ' +
+        'Documents the user currently has open in Euro-Office with the Arbeitsblatt-Assistent panel and AI access ' +
         'switched on. The first one is the most recently used (the default for all other tools).',
       inputSchema: jsonSchema({ type: 'object', properties: {} }),
       annotations: { readOnlyHint: true, openWorldHint: false },

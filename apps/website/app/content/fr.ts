@@ -217,7 +217,7 @@ const fr: SiteContent = {
       { title: 'Uniquement vos documents', description: 'Avec la connexion Nextcloud, un assistant n’accède qu’aux documents de son utilisateur.' },
       {
         title: 'Vous gardez le contrôle',
-        description: 'Le document n’est connecté que si vous activez « MCP-Zugriff erlauben » (autoriser l’accès MCP) dans le plugin. Vous révoquez l’accès dans Nextcloud.'
+        description: 'Le document n’est connecté que si vous activez « KI-Zugriff erlauben » (autoriser l’accès IA) dans le plugin. Vous révoquez l’accès dans Nextcloud.'
       }
     ],
     clientsTitle: 'Testé',
@@ -381,7 +381,7 @@ const fr: SiteContent = {
     mcp: [
       {
         title: 'Connecter le document',
-        description: 'Dans le document ouvert, activez **Plugins → Assistant fiches de travail → Einstellungen → MCP-Zugriff erlauben** (autoriser l’accès MCP ; déjà activé avec l’application Worksheet Assistant). Le panneau affiche l’adresse MCP.'
+        description: 'Dans le document ouvert, activez **Plugins → Assistant fiches de travail → Einstellungen → KI-Zugriff erlauben** (autoriser l’accès IA ; déjà activé avec l’application Worksheet Assistant). Le panneau affiche l’adresse MCP.'
       },
       {
         title: 'Connecter votre assistant IA',

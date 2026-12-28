@@ -101,7 +101,7 @@ test('mcp (token mode): tools are forwarded to the connected editor and validate
     // no editor connected yet: explanatory error
     const none = await client.callTool({ name: 'get_document_outline', arguments: {} });
     assert.equal(none.isError, true);
-    assert.match(textOf(none), /MCP-Zugriff erlauben/);
+    assert.match(textOf(none), /KI-Zugriff/);
 
     // server-side tools work without an editor
     const conv = await client.callTool({ name: 'convert_german_notes', arguments: { notes: 'c d e f g' } });
