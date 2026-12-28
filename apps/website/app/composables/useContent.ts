@@ -5,7 +5,7 @@ import fr from '~/content/fr'
 import it from '~/content/it'
 import nl from '~/content/nl'
 import pl from '~/content/pl'
-import type { SiteContent } from '~/content/types'
+import type { ExampleId, SiteContent } from '~/content/types'
 
 const ALL: Record<string, SiteContent> = { de, en, fr, es, it, nl, pl }
 
@@ -18,4 +18,9 @@ export function useContent() {
 /** Replace {name} placeholders. */
 export function fmt(text: string, params: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m))
+}
+
+/** The grade of an example worksheet outside of the sentence in the hero. */
+export function levelOf(c: SiteContent, id: ExampleId): string {
+  return fmt(c.examples.level ?? '{grade}', { grade: c.examples.items[id].grade })
 }

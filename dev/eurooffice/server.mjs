@@ -7,11 +7,13 @@
  *        ?pluginsData=1    additionally register the plugin explicitly via editorConfig.plugins
  *        ?title=Name.docx  file name shown in the editor (default Worksheet.docx)
  *        ?spellcheck=0     no spell checking (no red underlines in screenshots)
+ *        ?lang=en          language of the editor (default de)
  *   GET  /files/current    the current version of the document (downloaded by the Document Server)
  *   GET  /reset            start again from files/worksheet.docx with a new document key
  *   POST /callback         save callback; saved versions go to dev/eurooffice/out/
  *   GET  /forcesave        ask the Document Server to save now (CommandService)
  *   GET  /saved            JSON list of saved files
+ *   GET  /saved/<name>     one of them (for the Document Server's conversion to PDF)
  *
  * Env: PORT (8099), DS_URL (browser URL of the Document Server, http://localhost:8090),
  *      DS_INTERNAL_URL (URL of the Document Server as seen from this server, = DS_URL),
@@ -44,7 +46,7 @@ function newKey() {
   return 'worksheet-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
 
-function page(withPluginsData, title = 'Worksheet.docx', spellcheck = true) {
+function page(withPluginsData, title = 'Worksheet.docx', spellcheck = true, lang = 'de') {
   const config = {
     document: {
       fileType: 'docx',
@@ -56,7 +58,7 @@ function page(withPluginsData, title = 'Worksheet.docx', spellcheck = true) {
     documentType: 'word',
     editorConfig: {
       callbackUrl: `${STORAGE_URL}/callback`,
-      lang: 'de',
+      lang,
       mode: 'edit',
       user: { id: 'teacher-1', name: 'Lehramtsstudentin' },
       customization: { forcesave: true, compactHeader: false, features: { featuresTips: false, ...(spellcheck ? {} : { spellcheck: { mode: false, change: false } }) } },
@@ -102,7 +104,7 @@ async function onCallback(body) {
     const buf = Buffer.from(await res.arrayBuffer());
     const file = path.join(outDir, `saved-${Date.now()}.docx`);
     fs.writeFileSync(file, buf);
-    saved.push({ file, status: data.status, bytes: buf.length, at: new Date().toISOString() });
+    saved.push({ file, key: data.key, status: data.status, bytes: buf.length, at: new Date().toISOString() });
     console.log(`saved ${file} (${buf.length} bytes)`);
     // Only the current session switches the document: a late "closed" callback of an earlier
     // session (e.g. after /reset) must not replace the key of the editor that is open now.
@@ -119,7 +121,7 @@ http
     const url = new URL(req.url, 'http://localhost');
     try {
       if (req.method === 'GET' && url.pathname === '/') {
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page(url.searchParams.has('pluginsData'), url.searchParams.get('title') || undefined, url.searchParams.get('spellcheck') !== '0'));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page(url.searchParams.has('pluginsData'), url.searchParams.get('title') || undefined, url.searchParams.get('spellcheck') !== '0', url.searchParams.get('lang') || undefined));
       } else if (req.method === 'GET' && url.pathname === '/files/current') {
         const file = currentFile;
         res.writeHead(200, { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
@@ -140,6 +142,11 @@ http
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ key: docKey }));
       } else if (req.method === 'GET' && url.pathname === '/saved') {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(saved));
+      } else if (req.method === 'GET' && url.pathname.startsWith('/saved/')) {
+        const hit = saved.find((f) => path.basename(f.file) === path.basename(url.pathname));
+        if (!hit) return res.writeHead(404).end();
+        res.writeHead(200, { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+        fs.createReadStream(hit.file).pipe(res);
       } else {
         res.writeHead(404).end();
       }

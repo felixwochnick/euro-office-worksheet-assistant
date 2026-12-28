@@ -2,69 +2,66 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { de, en, es, fr, it, nl, pl } from '@nuxt/ui/locale'
 
-const REPO = 'https://github.com/felixwochnick/euro-office-worksheet-assistant'
 const baseURL = useRuntimeConfig().app.baseURL
 const c = useContent()
 const { locale, setLocale } = useI18n()
+const localePath = useLocalePath()
 
 // <html lang>, canonical and hreflang alternates for every language.
 const localeHead = useLocaleHead({ seo: true })
 useHead(() => ({
   htmlAttrs: { lang: localeHead.value.htmlAttrs?.lang },
   link: [{ rel: 'icon', type: 'image/svg+xml', href: `${baseURL}favicon.svg` }, ...(localeHead.value.link ?? [])],
-  meta: [...(localeHead.value.meta ?? [])],
-  title: c.value.meta.title
+  meta: [...(localeHead.value.meta ?? [])]
 }))
 useSeoMeta({
-  description: () => c.value.meta.description,
-  ogTitle: () => c.value.meta.title,
-  ogDescription: () => c.value.meta.description,
-  ogImage: `https://felixwochnick.github.io${baseURL}img/og.png`,
+  ogImage: () => `https://felixwochnick.github.io${baseURL}img/preview-${locale.value}.jpg`,
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
   twitterCard: 'summary_large_image'
 })
 
+const home = (hash: string) => ({ path: localePath('/'), hash })
 const items = computed<NavigationMenuItem[]>(() => [
-  { label: c.value.nav.features, to: '#features' },
-  { label: c.value.nav.informatics, to: '#informatics' },
-  { label: c.value.nav.mcp, to: '#mcp' },
-  { label: c.value.nav.ways, to: '#ways' },
-  { label: c.value.nav.install, to: '#install' },
-  { label: c.value.nav.faq, to: '#faq' }
+  { label: c.value.nav.examples, to: home('#examples'), active: false },
+  { label: c.value.nav.how, to: home('#how'), active: false },
+  { label: c.value.nav.programs, to: home('#programs'), active: false },
+  { label: c.value.nav.faq, to: home('#faq'), active: false },
+  { label: c.value.nav.server, to: localePath('/server') }
 ])
-const uiLocales = [de, en, fr, es, it, nl, pl]
+const uiLocales = { de, en, fr, es, it, nl, pl }
 </script>
 
 <template>
-  <UApp>
-    <UHeader :to="$localePath('/')">
+  <UApp :locale="uiLocales[locale]">
+    <UHeader :to="$localePath('/')" :ui="{ center: 'hidden lg:flex' }">
       <template #title>
-        <span class="flex items-center gap-2 font-semibold">
+        <span class="flex items-center gap-2 text-lg font-bold">
           <UIcon name="i-lucide-file-pen-line" class="size-6 text-primary" />
-          {{ locale === 'de' ? 'Arbeitsblatt-Assistent' : 'Worksheet Assistant' }}
+          {{ c.name }}
         </span>
       </template>
 
-      <UNavigationMenu :items="items" variant="link" />
+      <UNavigationMenu :items="items" variant="link" :highlight="false" />
 
       <template #right>
+        <UButton :to="home('#download')" :label="c.nav.download" class="hidden sm:inline-flex" />
         <ULocaleSelect
           :model-value="locale"
-          :locales="uiLocales"
+          :locales="Object.values(uiLocales)"
           :aria-label="c.nav.language"
-          size="sm"
           variant="ghost"
-          class="hidden w-36 sm:flex"
+          class="hidden w-36 md:flex"
           @update:model-value="setLocale($event as typeof locale)"
         />
         <UColorModeButton />
-        <UButton :to="REPO" target="_blank" icon="i-simple-icons-github" color="neutral" variant="ghost" aria-label="GitHub" />
       </template>
 
       <template #body>
-        <UNavigationMenu :items="items" orientation="vertical" class="-mx-2.5" />
+        <UNavigationMenu :items="[...items, { label: c.nav.download, to: home('#download'), active: false }]" orientation="vertical" class="-mx-2.5" />
         <ULocaleSelect
           :model-value="locale"
-          :locales="uiLocales"
+          :locales="Object.values(uiLocales)"
           :aria-label="c.nav.language"
           class="mt-4 w-full"
           @update:model-value="setLocale($event as typeof locale)"
@@ -76,17 +73,21 @@ const uiLocales = [de, en, fr, es, it, nl, pl]
       <NuxtPage />
     </UMain>
 
-    <UFooter>
-      <template #left>
-        <p class="text-sm text-muted">
-          {{ c.footer.license }} · {{ c.footer.uses }}
-        </p>
-      </template>
-      <template #right>
-        <UButton :to="`${REPO}/releases`" target="_blank" :label="c.cta.releases" color="neutral" variant="ghost" />
-        <UButton :to="`${REPO}/blob/main/CHANGELOG.md`" target="_blank" label="Changelog" color="neutral" variant="ghost" />
-        <UButton :to="REPO" target="_blank" icon="i-simple-icons-github" color="neutral" variant="ghost" aria-label="GitHub" />
-      </template>
-    </UFooter>
+    <footer class="border-t border-default py-10 text-base text-muted">
+      <UContainer class="flex flex-col gap-6 md:flex-row md:justify-between md:gap-12">
+        <div class="max-w-[60ch] space-y-1">
+          <p>{{ c.footer.license }}</p>
+          <p>{{ c.footer.uses }}</p>
+          <p>{{ c.footer.pictures }}</p>
+        </div>
+        <ul class="shrink-0 space-y-1">
+          <li v-for="link in [[c.footer.source, REPO], [c.footer.releases, `${REPO}/releases`], [c.footer.changes, `${REPO}/blob/main/CHANGELOG.md`]]" :key="link[1]">
+            <ULink :to="link[1]" class="underline decoration-current/35 underline-offset-4 hover:decoration-current">
+              {{ link[0] }}
+            </ULink>
+          </li>
+        </ul>
+      </UContainer>
+    </footer>
   </UApp>
 </template>

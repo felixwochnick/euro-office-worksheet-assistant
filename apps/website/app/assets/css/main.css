@@ -2,6 +2,92 @@
 @import "@nuxt/ui";
 
 @theme static {
-  --font-sans: 'Public Sans', sans-serif;
+  --font-sans: 'Andika', sans-serif;
+
+  /* royal blue ink */
+  --color-pen-50: #eff3ff;
+  --color-pen-100: #dde5fe;
+  --color-pen-200: #bccbfc;
+  --color-pen-300: #91a8f6;
+  --color-pen-400: #6683ec;
+  --color-pen-500: #3f5fd6;
+  --color-pen-600: #1f3fa8;
+  --color-pen-700: #1a358d;
+  --color-pen-800: #162c73;
+  --color-pen-900: #14265d;
+  --color-pen-950: #0d1a42;
 }
 
+:root {
+  --ui-primary: var(--color-pen-600);
+  --ui-text-highlighted: #14213d;
+  --ui-text: #2b3752;
+  --ui-text-muted: #55607a;
+  --ui-radius: 0.25rem;
+  --ui-container: 76rem;
+}
+
+.dark {
+  --ui-primary: var(--color-pen-300);
+  --ui-text-highlighted: #f4f6fb;
+  --ui-text: #d4dae8;
+  --ui-text-muted: #a5aec2;
+}
+
+html {
+  scroll-padding-top: calc(var(--ui-header-height) + 1rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--ui-text-highlighted);
+  text-wrap: balance;
+}
+
+/* The answers in the gaps: the handwriting children learn at school in each country. */
+:root { --font-hand: 'Playwrite US Modern', cursive; }
+:root:lang(de) { --font-hand: 'Playwrite DE SAS', cursive; }
+:root:lang(fr) { --font-hand: 'Playwrite FR Moderne', cursive; }
+:root:lang(es) { --font-hand: 'Playwrite ES', cursive; }
+:root:lang(it) { --font-hand: 'Playwrite IT Moderna', cursive; }
+:root:lang(nl) { --font-hand: 'Playwrite NL', cursive; }
+:root:lang(pl) { --font-hand: 'Playwrite PL', cursive; }
+
+/* Quotation marks as in the texts */
+:lang(fr) q { quotes: '«\202f' '\202f»' '“' '”'; }
+:lang(es) q { quotes: '«' '»' '“' '”'; }
+
+/* The cover of an exercise book: colour of the subject, darker spine. */
+.cover {
+  background-color: var(--cover);
+  color: var(--cover-ink);
+  transition: background-color 0.5s ease, color 0.5s ease;
+}
+
+.cover :is(h1, h2) {
+  color: inherit;
+}
+
+/* A sheet of paper stays white, also in dark mode. */
+.sheet {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(20 33 61 / 0.12), 0 1px 2px rgb(20 33 61 / 0.12), 0 10px 24px -10px rgb(20 33 61 / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover {
+    transition: none;
+  }
+}

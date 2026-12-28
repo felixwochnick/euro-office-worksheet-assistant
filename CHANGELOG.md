@@ -14,6 +14,14 @@
   more than a minute, a change is not made a second time.
 - **Song texts under the notes:** a visible gap between words. **Centred tables** without a header also centre the first
   column.
+- **New website:** nine complete worksheets by subject to look at and take away (Word, PDF, with the solution page), each
+  with a request that gets one like it, in seven languages. Everything for schools with Nextcloud or their own Document
+  Server is on a page of its own.
+- **The panel speaks the language of the office program:** German in a German one, English in all others (before: always
+  German at first). A choice in the settings stays. In Word, the button has its English name outside of German. With
+  *Auto*, the panel no longer stays empty in an editor that is not German.
+- **Small corrections in worksheets:** picture credits read the same in every language, and solutions of matching tasks no
+  longer have a period before the semicolon.
 - **Tests:** `pnpm e2e:word` – every block type in a simulated Word.
 
 ## 0.11.0 – sign in with one click

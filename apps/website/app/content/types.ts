@@ -1,107 +1,100 @@
-/**
- * Text content of the website, one object per language (app/content/<code>.ts).
- * Texts may contain `code` and **bold** (rendered by <RichText>), and {placeholders} where noted.
- * Commands, URLs and product names are not translated. German school terms that name a format
- * (Struktogramm, Programmablaufplan, Silbenfärbung, Lineatur …) may be kept and explained.
- */
-export interface Item {
+/** Texts of the website. `code` and **bold** are rendered as elements (components/RichText.vue). */
+
+/** The example worksheets, in the order in which the website shows them (files: public/examples/). */
+export const EXAMPLE_IDS = [
+  'hedgehog', 'solids', 'fable', 'water-cycle', 'negative-numbers', 'school-day', 'ohms-law', 'class-diagram', 'ode-to-joy'
+] as const
+export type ExampleId = (typeof EXAMPLE_IDS)[number]
+
+export interface Example {
+  /** Name of the worksheet, also the name of the downloaded file. */
   title: string
-  description: string
+  subject: string
+  /** Both fill the gaps of the sentence in the hero ("… über {topic} für {grade}."). */
+  topic: string
+  grade: string
+  /** What a teacher writes to the AI program. */
+  request: string
 }
 
-export interface Step {
-  title: string
-  description: string
-  /** label of the code block below the step (if the step has one) */
-  codeLabel?: string
-}
+/** What fits on a sheet, in this order (pictures: public/examples/<language>/kit-<id>.webp). */
+export const KIT_IDS = ['tasks', 'graphics', 'solids', 'pictures', 'diagrams', 'music'] as const
+export type KitId = (typeof KIT_IDS)[number]
 
-/** A section with a screenshot and a list of points beside it. */
-export interface Showcase {
-  headline: string
-  title: string
-  description: string
-  imageAlt: string
-  items: Item[]
-}
+export interface Item { title: string, text: string }
+export interface Step extends Item { codeLabel?: string }
+export interface Question { label: string, content: string }
 
 export interface SiteContent {
+  /** Name of the product in this language. */
+  name: string
   meta: { title: string, description: string }
-  nav: { features: string, informatics: string, ways: string, mcp: string, install: string, faq: string, language: string }
+  nav: { examples: string, how: string, programs: string, download: string, faq: string, server: string, language: string }
   hero: {
-    /** badge above the title, links to the newest feature (3D scenes in the graphics section); {version} = "0.9" */
-    badge: string
-    headline: string
     title: string
-    description: string
-    install: string
+    /** The sentence around the two gaps. */
+    before: string
+    between: string
+    after: string
+    /** Heading of the word bank, and what it does (for screen readers). */
+    bank: string
+    bankHint: string
+    text: string
+    download: string
     more: string
-    imageAlt: string
   }
-  /**
-   * Overview, 13 items in this order: chat, designs, tasks, graphics, 3D bodies, pictures, informatics, music, page,
-   * check & solutions, editing, mcp, privacy
-   */
-  features: { headline: string, title: string, description: string, items: Item[], more: string }
-  /** themes: 3 items in this order: classic, modern, primary; items: 3 points below the pictures */
-  designs: { headline: string, title: string, description: string, themes: Item[], imageAlt: string, items: Item[] }
-  /** 4 items */
-  tasks: Showcase
-  /** 5 items: number line & coordinate system, charts, formulas, mind maps & drawings, 3D scenes */
-  graphics: Showcase
-  /** 3 items: pictograms, photos, own pictures */
-  pictures: Showcase
-  informatics: {
-    badge: string
-    headline: string
+  examples: {
     title: string
-    description: string
-    /** 6 pictures in this order: class (to fill in), sequence, automaton, structogram, flowchart, ER */
-    diagrams: Item[]
-    /** 3 points: all diagram types, to fill in, layout */
-    items: Item[]
+    text: string
+    /** Alt text of a page: {title}, {page}. */
+    pageAlt: string
+    view: string
+    word: string
+    pdf: string
+    request: string
+    pages: string
+    /** The grade on its own ({grade}), where the form in the sentence of the hero does not fit. */
+    level?: string
+    items: Record<ExampleId, Example>
   }
-  /** 3 items */
-  music: Showcase
-  /** 3 items */
-  mcp: Showcase & { clientsTitle: string, clientsText: string }
-  /** 3 items */
-  companion: Showcase
-  /** 3 ways, in this order: nextcloud, desktop, mcp */
-  ways: {
-    headline: string
+  /** note: in which languages the app and the panel are (not needed in German) */
+  how: { title: string, steps: [Item, Item, Item], alts: [string, string, string], note?: string }
+  programs: {
     title: string
-    description: string
-    items: Array<Item & { badge: string, bullets: string[], link: string }>
+    text: string
+    head: [string, string, string]
+    rows: [[string, string, string], [string, string, string], [string, string, string]]
+    ai: string
+    aiOther: string
   }
-  prompts: {
-    headline: string
+  kit: {
     title: string
-    description: string
-    /** 3 groups in this order: worksheets, pictures & diagrams, music – 4–6 example requests each, in the language of the page */
-    groups: Array<{ label: string, items: string[] }>
+    text: string
+    groups: Record<KitId, { label: string, text: string, alt: string }>
   }
-  parts: {
-    headline: string
+  designs: { title: string, text: string, themes: [Item, Item, Item], alt: string }
+  data: { title: string, items: Item[] }
+  download: {
     title: string
-    description: string
-    /** 3 cards: plugin, server, language model */
-    items: Array<Item & { badge: string, bullets: string[] }>
+    text: string
+    windows: string
+    macArm: string
+    macIntel: string
+    linux: string
+    otherLinux: string
+    notes: string[]
+    server: string
   }
-  install: {
-    headline: string
+  faq: { title: string, items: Question[] }
+  server: {
+    meta: { title: string, description: string }
     title: string
-    description: string
-    /** tab labels: nextcloud, desktop, docker, mcp */
-    tabs: { nextcloud: string, desktop: string, docker: string, mcp: string }
-    /** 3 steps each */
-    nextcloud: Step[]
-    desktop: Step[]
-    docker: Step[]
-    mcp: Step[]
+    text: string
+    nextcloud: { title: string, text: string, steps: [Step, Step, Step] }
+    own: { title: string, text: string, steps: [Step, Step, Step] }
+    assistants: { title: string, text: string, steps: [Step, Step] }
+    faq: { title: string, items: Question[] }
     readme: string
   }
-  faq: { headline: string, title: string, items: Array<{ label: string, content: string }> }
-  cta: { title: string, description: string, repo: string, releases: string }
-  footer: { license: string, uses: string, copy: string, copied: string, zoom: string }
+  footer: { license: string, uses: string, pictures: string, source: string, releases: string, changes: string, copy: string, copied: string }
 }

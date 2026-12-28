@@ -1,427 +1,268 @@
 import type { SiteContent } from './types'
 
 const de: SiteContent = {
+  name: 'Arbeitsblatt-Assistent',
   meta: {
-    title: 'Arbeitsblatt-Assistent für Euro-Office',
+    title: 'Arbeitsblatt-Assistent: Arbeitsblätter mit KI, direkt in deinem Dokument',
     description:
-      'Arbeitsblätter mit KI erstellen – für jedes Fach: gestaltete Aufgaben, Rätsel, Grafiken, Bilder, Informatik-Diagramme und Notenzeilen. In Nextcloud, in der Desktop-App oder mit Claude & Co. über MCP. Open Source.'
+      'Sag deiner KI, was du brauchst. Der Arbeitsblatt-Assistent setzt Aufgaben, Lückentexte, Rätsel, Bilder, Diagramme und Noten fertig gestaltet in dein Dokument, in Euro-Office, Nextcloud und Microsoft Word. Mit Beispielen zum Herunterladen.'
   },
-  nav: { features: 'Funktionen', informatics: 'Informatik', ways: 'Einsatz', mcp: 'MCP', install: 'Installation', faq: 'FAQ', language: 'Sprache' },
+  nav: { examples: 'Beispiele', how: 'So geht’s', programs: 'Programme', download: 'Herunterladen', faq: 'Fragen', server: 'Für Schulen', language: 'Sprache' },
   hero: {
-    badge: 'Neu in {version}: 3D-Szenen aus geometrischen Körpern',
-    headline: 'KI-Plugin für Euro-Office – in Nextcloud und auf dem Desktop',
-    title: 'Arbeitsblätter mit KI erstellen – für jedes Fach',
-    description:
-      'Beschreibe, was du brauchst: Der Arbeitsblatt-Assistent gestaltet Aufgaben, Lückentexte, Rätsel, Grafiken, Formeln, Bilder, UML-Diagramme und Notenzeilen in einem einheitlichen Design direkt in deinem Dokument – mit dem eingebauten KI-Chat oder mit deinem eigenen KI-Assistenten über MCP.',
-    install: 'Installieren',
-    more: 'Alle Funktionen',
-    imageAlt:
-      'Euro-Office mit dem Arbeitsblatt-Assistenten: ein Arbeitsblatt zum Wasserkreislauf im Design „Modern“ mit Kopfzeile, Titel, Namenszeile und nummerierten Aufgaben mit Symbolen, Sternen und Punkten; links das Panel mit dem KI-Chat'
+    title: 'Arbeitsblätter mit KI, direkt in deinem Dokument',
+    before: 'Mach mir ein Arbeitsblatt über',
+    between: 'für',
+    after: '.',
+    bank: 'Wortspeicher',
+    bankHint: 'Wähle ein Thema und sieh dir das Arbeitsblatt dazu an.',
+    text: 'So eine Bitte genügt. Deine KI schreibt das Arbeitsblatt in Euro-Office, Nextcloud oder Word, fertig gestaltet. Du änderst, was du möchtest, und druckst es aus.',
+    download: 'App herunterladen',
+    more: 'Alle Beispiele ansehen'
   },
-  features: {
-    headline: 'Funktionen',
-    title: 'Alles für dein nächstes Arbeitsblatt',
-    description: 'Gebaut für Lehrkräfte und Lehramtsstudierende – für Arbeitsblätter, Tests und Handouts in jedem Fach. Die KI wählt die Bausteine, das Plugin setzt sie sauber ins Dokument.',
-    items: [
-      {
-        title: 'Ganze Arbeitsblätter per Chat',
-        description: '„Erstelle ein Arbeitsblatt zum Wasserkreislauf für Klasse 5“ – mit Titel, Namenszeile, Aufgaben, Material und Merkkasten. Erst Vorschau, dann einfügen.'
+  examples: {
+    title: 'Neun Arbeitsblätter zum Ansehen und Mitnehmen',
+    text: 'Eine KI hat sie mit dem Assistenten in Euro-Office geschrieben. Du bekommst genau die Datei, die du hier siehst, und kannst sie in Word oder Euro-Office weiter bearbeiten. Darunter steht jeweils eine Bitte, mit der du ein solches Blatt bekommst.',
+    pageAlt: 'Arbeitsblatt „{title}“, Seite {page}',
+    view: 'Ansehen',
+    word: 'Word-Datei',
+    pdf: 'PDF',
+    request: 'Die Bitte an die KI',
+    pages: 'Seiten',
+    items: {
+      'hedgehog': {
+        title: 'Der Igel im Herbst', subject: 'Sachunterricht', topic: 'den Igel im Herbst', grade: 'Klasse 3',
+        request: 'Ein Arbeitsblatt für den Sachunterricht in Klasse 3 über den Igel im Herbst: ein kurzer Lückentext mit Bild, vier Aussagen zum Ankreuzen, ein Merkkasten zum Winterschlaf und Platz für zwei eigene Sätze. Am Ende sollen die Kinder einschätzen, was sie können.'
       },
-      {
-        title: 'Drei Designs',
-        description: 'Klassisch (schwarz-weiß, tonersparend), Modern oder Grundschule (große Schrift, bunt). Schriften, Farben und Abstände kommen aus dem Design.'
+      'solids': {
+        title: 'Geometrische Körper', subject: 'Mathematik', topic: 'geometrische Körper', grade: 'Klasse 4',
+        request: 'Klasse 4, geometrische Körper: Zuerst sechs Körper benennen, dann Flächen, Kanten und Ecken in eine Tabelle eintragen. Zum Schluss eine Stadt aus Körpern zum Ausmalen.'
       },
-      {
-        title: 'Aufgaben und Rätsel',
-        description: 'Lückentext mit Wortspeicher, Multiple Choice, Richtig/Falsch, Zuordnen, Kreuzworträtsel und Suchsel, Lesetext mit Zeilennummern und mehr.'
+      'fable': {
+        title: 'Der Fuchs und die Trauben', subject: 'Deutsch', topic: 'die Fabel vom Fuchs', grade: 'Klasse 6',
+        request: 'Schreib die Fabel vom Fuchs und den Trauben neu für Klasse 6, mit Zeilennummern. Dazu drei Fragen zum Ankreuzen, eine Erklärung, was eine Fabel ist, und zwei Schreibaufgaben mit Linien.'
       },
-      {
-        title: 'Grafiken und Formeln',
-        description: 'Zahlenstrahl, Koordinatensystem, Diagramme, Mindmap, Lineaturen und Karopapier. Formeln aus LaTeX werden zu echten, bearbeitbaren Gleichungen.'
+      'water-cycle': {
+        title: 'Der Wasserkreislauf', subject: 'Erdkunde', topic: 'den Wasserkreislauf', grade: 'Klasse 5',
+        request: 'Erstelle ein Arbeitsblatt zum Wasserkreislauf für Klasse 5: Lückentext, Begriffe zuordnen, ein Merkkasten und eine Frage zum Erklären. Bitte mit Lösungsblatt.'
       },
-      {
-        title: 'Geometrische Körper in 3D',
-        description: 'Würfel, Quader, Zylinder, Kegel und Pyramiden – auch gestapelt zu Häusern und Türmen. Perspektivisch richtig berechnet: als Ausmalbild oder farbig.'
+      'negative-numbers': {
+        title: 'Negative Zahlen', subject: 'Mathematik', topic: 'negative Zahlen', grade: 'Klasse 6',
+        request: 'Negative Zahlen für Klasse 6: eine Zahlengerade mit Lücken, ein Temperaturdiagramm von einem Wintertag mit Fragen, Zahlen vergleichen und Punkte im Koordinatensystem ablesen.'
       },
-      {
-        title: 'Bilder',
-        description: 'ARASAAC-Piktogramme, Fotos von Wikimedia Commons oder deine eigenen Bilder – die Lizenzangabe steht automatisch darunter.'
+      'school-day': {
+        title: 'My school day', subject: 'Englisch', topic: 'einen Schultag auf Englisch', grade: 'Klasse 5',
+        request: 'Englisch, Klasse 5: ein Blatt zum Schultag im simple present. Lückentext mit den Verben, die Regel mit dem s, Fragen und Antworten verbinden, danach ein kurzes Interview. Mit Lösungen.'
       },
-      {
-        title: 'Informatik-Diagramme',
-        description: 'UML-Klassen-, Sequenz-, Zustands-, Aktivitäts- und Anwendungsfalldiagramme, Automaten, Struktogramme, Programmablaufpläne und ER-Diagramme.'
+      'ohms-law': {
+        title: 'Das ohmsche Gesetz', subject: 'Physik', topic: 'das ohmsche Gesetz', grade: 'Klasse 8',
+        request: 'Ein Auswertungsblatt zum ohmschen Gesetz für Klasse 8 in Schwarz-Weiß: Messwerte in einer Tabelle, ein leeres Koordinatensystem, die Formel und eine Rechenaufgabe mit Karopapier.'
       },
-      {
-        title: 'Noten und Liedtexte',
-        description: 'Melodien, leere Notenzeilen und Liedtext als druckfertige Bilder. Deutsche Tonnamen (h, fis, b) werden zuverlässig umgerechnet.'
+      'class-diagram': {
+        title: 'Klassen und Vererbung', subject: 'Informatik', topic: 'Klassendiagramme', grade: 'Klasse 11',
+        request: 'Informatik, Klasse 11: ein Klassendiagramm zu einer Bibliothek mit Lücken zum Ausfüllen und einer fehlenden Vererbung. Dazu eine Verständnisfrage und Platz für Java-Code. Bitte mit Lösung.'
       },
-      {
-        title: 'Seite und Hausstil',
-        description: 'A4, A5 oder Letter, Hoch- oder Querformat, Ränder, Spalten, Kopfzeile mit Schulname und Logo, Fußzeile mit Seitenzahlen.'
-      },
-      {
-        title: 'Geprüft, mit Lösungsblatt',
-        description: 'Nach dem Erstellen prüft die KI Nummerierung, Anweisungen, Platz für Antworten, Punkte und Lesbarkeit für die Klassenstufe. Auf Wunsch gibt es die Lösung im selben Layout.'
-      },
-      {
-        title: 'Ändern statt neu anfangen',
-        description: '„Formuliere Aufgabe 1 für Klasse 3“, „Mach aus Aufgabe 2 einen Lückentext“ – die KI ändert nur, was du sagst. Löschen nur nach Bestätigung.'
-      },
-      {
-        title: 'Dein KI-Assistent über MCP',
-        description: 'Claude, ChatGPT, Le Chat und andere bearbeiten das geöffnete Dokument mit denselben Werkzeugen – ohne KI-Schlüssel im Plugin.'
-      },
-      {
-        title: 'Datenschutz in deiner Hand',
-        description: 'Mistral als EU-Anbieter, ein lokales Modell über Ollama oder gar keine KI. Der Schlüssel bleibt auf dem Server, Anmeldung mit dem Nextcloud-Konto.'
+      'ode-to-joy': {
+        title: 'Freude, schöner Götterfunken', subject: 'Musik', topic: 'die Ode an die Freude', grade: 'Klasse 5',
+        request: 'Musik in Klasse 5: „Freude, schöner Götterfunken“ mit Noten und Text zum Singen, eine Übung zu Notennamen, vier Aussagen zum Ankreuzen und leere Notenzeilen für eine eigene Melodie.'
       }
+    }
+  },
+  how: {
+    title: 'In drei Schritten zum ersten Blatt',
+    steps: [
+      { title: 'App installieren', text: 'Lade die App für deinen Computer und öffne sie. Sie richtet Euro-Office und Nextcloud Office selbst ein, für Word klickst du einmal auf **Einrichten**.' },
+      { title: 'KI verbinden', text: 'Klicke in der App neben deinem KI-Programm auf **Verbinden**. Ein besonderer Schlüssel oder ein Vertrag mit uns ist nicht nötig.' },
+      { title: 'Schreiben lassen', text: 'Öffne ein Dokument und den Assistenten darin. Dann schreibst du deiner KI, was du brauchst. Das Arbeitsblatt entsteht vor deinen Augen, und mit Strg+Z nimmst du alles zurück.' }
     ],
-    more: 'Mehr dazu'
+    alts: [
+      'Die App Arbeitsblatt-Assistent, Seite „Übersicht“: Office-Programm und KI sind verbunden',
+      'Die App, Seite „KI verbinden“: eine Liste von KI-Programmen mit dem Knopf „Verbinden“',
+      'Euro-Office mit einem Arbeitsblatt über den Wasserkreislauf, daneben der Assistent'
+    ]
+  },
+  programs: {
+    title: 'Es funktioniert dort, wo du schreibst',
+    text: 'Eines dieser Programme genügt.',
+    head: ['Dein Programm', 'Was du dafür brauchst', 'So sprichst du mit der KI'],
+    rows: [
+      ['Euro-Office oder Nextcloud Office auf dem Computer', 'Die App für Windows, macOS oder Linux.', 'In deinem KI-Programm.'],
+      ['Microsoft Word', 'Die App für Windows oder macOS und Word 2021 oder neuer, auch aus Microsoft 365.', 'In deinem KI-Programm.'],
+      ['Nextcloud im Browser', 'Nichts installieren: Deine Schule richtet den Assistenten einmal ein, du meldest dich mit deinem Nextcloud-Konto an.', 'Im Chat neben dem Dokument oder in deinem KI-Programm.']
+    ],
+    ai: 'Mit einem Klick verbunden:',
+    aiOther: 'Andere KI-Programme, die sich mit Werkzeugen verbinden lassen (MCP), bekommen eine Adresse zum Kopieren.'
+  },
+  kit: {
+    title: 'Was alles auf ein Blatt passt',
+    text: 'Über 40 Bausteine, die die KI passend zu deiner Bitte zusammenstellt. Alles bleibt im Dokument änderbar.',
+    groups: {
+      tasks: {
+        label: 'Aufgaben und Rätsel',
+        text: 'Lückentexte mit Wortspeicher, Ankreuzen, richtig oder falsch, Zuordnen, Lesetexte mit Zeilennummern, Schreiblinien, Merkkästen, Tippkarten und Notenschlüssel. Kreuzworträtsel und Suchsel werden berechnet und gehen deshalb immer auf.',
+        alt: 'Aufgaben auf einem Arbeitsblatt: ein Kreuzworträtsel mit Hinweisen und ein Suchsel mit Wortliste'
+      },
+      graphics: {
+        label: 'Rechnen und Zeichnen',
+        text: 'Zahlengerade, Koordinatensystem, Säulen-, Linien- und Kreisdiagramme, Mindmaps, Karopapier und echte Formeln. Achsen und Werte stimmen, weil sie aus den Zahlen gezeichnet werden.',
+        alt: 'Mathe-Aufgaben: Zahlengerade mit Lücken, Säulendiagramm, Koordinatensystem mit Dreieck und eine Formel'
+      },
+      solids: {
+        label: 'Geometrische Körper',
+        text: 'Würfel, Quader, Kugeln, Zylinder, Kegel, Pyramiden und Prismen, einzeln oder als ganze Stadt. Als Ausmalbild, in Farbe oder als Schrägbild mit gestrichelten Kanten.',
+        alt: 'Eine Stadt aus geometrischen Körpern, oben in Farbe und darunter als Ausmalbild'
+      },
+      pictures: {
+        label: 'Bilder',
+        text: 'Einfache Zeichnungen für Grundschule und Förderschule, freie Fotos und Bilder aus deinem eigenen Ordner. Wer das Bild gemacht hat, steht automatisch darunter.',
+        alt: 'Arbeitsblatt „Tiere im Wald“ mit Bildern von sechs Tieren und den Tiernamen in farbigen Silben'
+      },
+      diagrams: {
+        label: 'Informatik',
+        text: 'Klassen-, Sequenz-, Zustands- und Aktivitätsdiagramme, Automaten, Struktogramme, Programmablaufpläne und ER-Diagramme. Jedes auch zum Ausfüllen und mit Lösung.',
+        alt: 'Klassendiagramm zu Bankkonten mit Lücken zum Ausfüllen, darunter ein Struktogramm'
+      },
+      music: {
+        label: 'Noten',
+        text: 'Melodien mit Liedtext, leere Notenzeilen und deutsche Notennamen wie h und fis. Noten setzt du auch ganz ohne KI, mit Vorlagen und Vorschau.',
+        alt: 'Der Kanon „Bruder Jakob“ in vier Notenzeilen mit Liedtext, darunter eine leere Notenzeile'
+      }
+    }
   },
   designs: {
-    headline: 'Designs',
-    title: 'Ein Design für das ganze Blatt',
-    description:
-      'Die KI wählt nur das Design – Schriften, Größen, Farben und Abstände von allem, was der Assistent einfügt, kommen daraus. So sieht jedes Blatt aus wie aus einem Guss, auch wenn du später Aufgaben ergänzt.',
+    title: 'Ein Blatt, drei Gestaltungen',
+    text: 'Schriften, Farben und Abstände passen immer zusammen, auch wenn du später Aufgaben ergänzt.',
     themes: [
-      { title: 'Klassisch', description: 'Schwarz-weiß und tonersparend – für Kopien und Tests.' },
-      { title: 'Modern', description: 'Klare Schrift mit blauem Akzent – für die weiterführende Schule.' },
-      { title: 'Grundschule', description: 'Große Schrift, 1,5-facher Zeilenabstand, freundliche Farben.' }
+      { title: 'Klassisch', text: 'Schwarz-weiß und sparsam mit Toner, für Kopien und Tests.' },
+      { title: 'Modern', text: 'Klare Schrift mit blauem Akzent, für die weiterführende Schule.' },
+      { title: 'Grundschule', text: 'Große Schrift, viel Abstand und freundliche Farben.' }
     ],
-    imageAlt: 'Dasselbe Arbeitsblatt „Der Igel im Herbst“ im Design {theme}',
+    alt: 'Das Arbeitsblatt „Der Igel im Herbst“ in der Gestaltung „{theme}“'
+  },
+  data: {
+    title: 'Was mit deinen Texten passiert',
     items: [
-      { title: 'Aufgabenköpfe', description: 'Nummer, Symbole für Sozialform und Tätigkeit, Schwierigkeitssterne, Punkte und Bearbeitungszeit.' },
-      { title: 'Merkkästen', description: 'Merke, Tipp, Achtung, Beispiel, Definition, Lösung und Info – jeweils mit Symbol.' },
-      { title: 'In deiner Sprache', description: 'Beschriftungen wie Name, Klasse, Wortspeicher oder richtig/falsch in sieben Sprachen.' }
+      { title: 'Der Assistent läuft auf deinem Computer', text: 'Er braucht kein Konto und schickt uns nichts. Ins Internet geht er nur, um nach neuen Versionen zu sehen und wenn die KI Bilder sucht. In Word lädt er außerdem einen Baustein von Microsoft. In Nextcloud im Browser läuft er stattdessen auf dem Server deiner Schule.' },
+      { title: 'Deine KI liest das geöffnete Dokument', text: 'Nur so kann sie es bearbeiten. Es gelten die Regeln deines KI-Anbieters. Namen und Noten deiner Klasse gehören deshalb nicht in das Dokument.' },
+      { title: 'Es geht auch ganz ohne Internet-KI', text: 'Mit einem KI-Modell auf dem eigenen Computer, zum Beispiel in LM Studio, verlässt kein Text das Gerät.' }
     ]
   },
-  tasks: {
-    headline: 'Aufgaben',
-    title: 'Aufgaben, die richtig aussehen',
-    description:
-      'Über 40 Bausteine, die die KI frei kombiniert. Rätsel werden berechnet statt erraten – Kreuzworträtsel und Suchsel sind immer lösbar.',
-    imageAlt: 'Aufgabenseite im Design „Modern“: ein berechnetes Kreuzworträtsel mit Hinweisen waagerecht und senkrecht und ein Suchsel mit Wortliste',
-    items: [
-      { title: 'Lückentexte und Quiz', description: 'Lückentext mit automatischem Wortspeicher, Multiple Choice, Richtig/Falsch-Tabelle, Zuordnen mit Linien oder Buchstaben.' },
-      { title: 'Rätsel', description: 'Kreuzworträtsel und Suchsel in drei Schwierigkeitsstufen – auf Wunsch mit Lösung.' },
-      { title: 'Lesen und Schreiben', description: 'Lesetexte mit Zeilennummern, **Silbenfärbung** (Silben abwechselnd blau und rot), Grundschul-Lineaturen 1–4 und Karopapier.' },
-      { title: 'Rund um die Aufgabe', description: 'Selbsteinschätzung mit Smileys, Tippkarten zum Ausschneiden, Punkte-Noten-Tabelle, QR-Codes und zwei- oder dreispaltiges Layout.' }
-    ]
-  },
-  graphics: {
-    headline: 'Grafiken & Formeln',
-    title: 'Mathe und Naturwissenschaften, sauber gezeichnet',
-    description:
-      'Grafiken werden aus Daten gezeichnet, nicht als Bild erfunden: Achsen, Skalen und Beschriftungen stimmen. Jede Grafik trägt ihre Quelle im Alt-Text – die KI kann sie später ändern.',
-    imageAlt: 'Mathe-Arbeitsblatt: Zahlenstrahl mit Lücken, Säulendiagramm, Koordinatensystem mit Dreieck und eine Formel für den Flächeninhalt',
-    items: [
-      { title: 'Zahlenstrahl und Koordinatensystem', description: 'Mit Lücken zum Eintragen, Punkten, Strecken und Vielecken.' },
-      { title: 'Diagramme', description: 'Säulen, Balken, Linien und Kreis – auch leer zum Selberzeichnen.' },
-      { title: 'Formeln', description: 'LaTeX wird zur echten Gleichung im Dokument, auch mitten im Satz.' },
-      { title: 'Mindmaps und Zeichnungen', description: 'Mindmaps (auch mit leeren Blasen) und einfache Zeichnungen, die die KI selbst entwirft.' },
-      { title: '3D-Szenen', description: 'Szenen aus Würfeln, Zylindern, Kegeln und mehr, berechnet statt gezeichnet: ein Ausmalbild ohne verdeckte Linien, dieselbe Szene farbig für die Lösung oder ein Schrägbild mit gestrichelten verdeckten Kanten.' }
-    ]
-  },
-  pictures: {
-    headline: 'Bilder',
-    title: 'Bilder, die zum Blatt passen',
-    description:
-      'Gerade in der Grundschule und Förderschule helfen Bilder beim Verstehen. Die KI sucht passende Bilder und setzt sie aufs Blatt – neben Wörter, als Einstieg oder in Spalten neben den Text. Die Lizenzangabe druckt sie automatisch darunter.',
-    imageAlt: 'Arbeitsblatt „Tiere im Wald“ im Design „Grundschule“: ARASAAC-Piktogramme von Igel, Eule, Hase, Eichhörnchen, Fuchs und Rabe mit Lizenzangabe, darunter die Tiernamen in Silbenfärbung und eine Grundschul-Lineatur',
-    items: [
-      { title: 'Piktogramme', description: 'ARASAAC – einfache, einheitliche Zeichnungen von Dingen, Tieren, Tätigkeiten und Gefühlen, gemacht für die Förderschule.' },
-      { title: 'Fotos und historische Bilder', description: 'Wikimedia Commons – Tiere, Pflanzen, Orte, Kunst, Römer und Mittelalter.' },
-      { title: 'Deine eigenen Bilder', description: 'Ein Ordner in deiner Nextcloud oder auf deinem Computer, z. B. mit Comic-Bildern für Latein. Die KI findet sie über Datei- und Ordnernamen.' }
-    ]
-  },
-  informatics: {
-    badge: 'Neu',
-    headline: 'Informatik',
-    title: 'UML, Struktogramme und ER-Diagramme',
-    description:
-      'Die KI beschreibt nur das Modell, das Layout wird berechnet: Kästen und Pfeile stehen gerade und lesbar, in der Schulnotation wie im Lehrbuch. Zehn Diagrammarten – jede auch als Lückendiagramm mit Lösungsblatt.',
-    diagrams: [
-      { title: 'Klassendiagramm zum Ausfüllen', description: 'Ein Attribut als Schreiblinie, eine Methode als leere Zeile, die Vererbung von Sparkonto zum Selberzeichnen.' },
-      { title: 'Sequenzdiagramm', description: 'Akteur und Objekte, Aufrufe, Antwort, Aktivierungsbalken und ein alt-Fragment.' },
-      { title: 'Endlicher Automat', description: 'Startpfeil, akzeptierender Zustand als Doppelkreis, Übergänge mit Zeichen.' },
-      { title: 'Struktogramm', description: 'Nassi-Shneiderman nach DIN 66261: Verzweigung und Schleife (ggT nach Euklid).' },
-      { title: 'Programmablaufplan', description: 'Nach DIN 66001: Start, Ein- und Ausgabe, Verzweigung mit ja/nein, Ende.' },
-      { title: 'ER-Diagramm', description: 'Chen-Notation mit Schlüsselattributen und Kardinalitäten 1:n und n:m.' }
+  download: {
+    title: 'App herunterladen',
+    text: 'Kostenlos und quelloffen. Version {version}.',
+    windows: 'Windows',
+    macArm: 'Mac ab 2020 (Apple‑Chip)',
+    macIntel: 'Mac mit Intel-Prozessor',
+    linux: 'Linux (AppImage)',
+    otherLinux: 'Weitere Pakete für Linux:',
+    notes: [
+      'Im Programmmenü heißt die App **Worksheet Assistant**.',
+      'Windows warnt beim ersten Start, weil die App noch keine Signatur hat. Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.',
+      'Neue Versionen meldet die App selbst und installiert sie auf Knopfdruck. Nur die Pakete für Debian und Ubuntu lädst du neu herunter.'
     ],
-    items: [
-      { title: 'Zehn Diagrammarten', description: 'Klassen-, Objekt-, Sequenz-, Zustands-, Aktivitäts- und Anwendungsfalldiagramme, endliche Automaten, Struktogramme, Programmablaufpläne und ER-Diagramme (Chen, (min,max), Krähenfuß).' },
-      { title: 'Zum Ausfüllen', description: 'Lücken in jedem Text, fehlende Pfeile und Beziehungen, leere Zeilen und Kästen – und mit einem Satz die Lösung im selben Layout.' },
-      { title: 'Passt aufs Blatt', description: 'Das Layout wird berechnet und auf die Textbreite gebracht. Wie alle Grafiken bleibt jedes Diagramm per Chat änderbar.' }
-    ]
-  },
-  music: {
-    headline: 'Noten',
-    title: 'Musik-Arbeitsblätter – auch ganz ohne KI',
-    description:
-      'Der Noten-Tab funktioniert ohne Server und ohne API-Schlüssel: Vorlagen, ABC-Editor mit Live-Vorschau, deutsche Tonnamen und Liedtext. Ein markiertes Notenbild lässt sich laden, ändern und ersetzen.',
-    imageAlt: 'Noten-Tab: die Vorlage „Alle meine Entchen“ mit Liedtext, ABC-Notation und Vorschau, eingefügt unter eine Aufgabe im Design „Modern“',
-    items: [
-      { title: 'Vorlagen', description: 'Leere Zeilen im Violin- oder Bassschlüssel, Tonleitern, Beispielmelodie mit Text.' },
-      { title: 'Tonnamen umrechnen', description: 'c – f – g, fis′ g′ a′ h′, „bc“ für ces und Taktangaben wie 4/4 – Ziffern als Oktave oder Notenwert.' },
-      { title: 'Druckfertig und bearbeitbar', description: 'Bilder mit 300 dpi; der ABC-Quelltext steckt im Alt-Text. Per Chat: „Ändere Zeile 1: statt bc #c“.' }
-    ]
-  },
-  mcp: {
-    headline: 'MCP',
-    title: 'Dein KI-Assistent schreibt mit',
-    description:
-      'Über das Model Context Protocol arbeiten Claude, ChatGPT, Le Chat und andere KI-Assistenten direkt im Dokument, das du in Euro-Office geöffnet hast. Das Plugin führt die Änderungen aus – du siehst sie sofort und kannst sie mit Strg+Z rückgängig machen.',
-    imageAlt: 'Ein KI-Assistent hat per MCP eine dritte Aufgabe mit dem Lied „Es regnet“ als Notenzeile eingefügt; das Panel zeigt die MCP-Aufrufe',
-    items: [
-      { title: 'Dieselben Werkzeuge', description: 'Alle Bausteine, Bilder, Diagramme, Seitenlayout, Prüfung, Bearbeiten und Notenzeilen – geprüft, bevor etwas ins Dokument kommt.' },
-      { title: 'Nur deine Dokumente', description: 'Mit der Nextcloud-Anmeldung erreicht jeder Assistent nur die Dokumente seiner Nutzerin oder seines Nutzers.' },
-      { title: 'Du behältst die Kontrolle', description: 'Dein Assistent erreicht ein Dokument nur, solange das Plugin darin geöffnet ist. Den KI-Zugriff schaltest du dort jederzeit aus, die Anmeldung widerrufst du in Nextcloud.' }
-    ],
-    clientsTitle: 'Getestet',
-    clientsText: 'Mit dem MCP-TypeScript-SDK (Protokoll 2026-07-28) und 2025er-Anfragen, über HTTP und stdio. Gehostete Assistenten wie claude.ai, ChatGPT und Le Chat wurden noch nicht gegen eine öffentliche Installation getestet.'
-  },
-  companion: {
-    headline: 'Desktop',
-    title: 'Die App Arbeitsblatt-Assistent für deinen Computer',
-    description:
-      'Die Desktop-Apps von Euro-Office und Nextcloud Office haben keinen Plugin-Manager und keinen Server. Die App Arbeitsblatt-Assistent erledigt beides: installieren wie jede andere App, einmal starten – danach arbeitet sie unsichtbar im Hintergrund. Kein Terminal, kein Browser.',
-    imageAlt: 'Fenster der App Arbeitsblatt-Assistent, Seite „Übersicht“: beide Schritte erledigt – Plugin in der Desktop-App, KI verbunden',
-    items: [
-      { title: 'Plugin automatisch', description: 'Installiert das Plugin in Euro-Office und Nextcloud Office, verbindet es und hält es aktuell – keine Einstellungen im Editor.' },
-      { title: 'Deine KI mit einem Klick', description: 'Verbindet Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code und LM Studio – ohne API-Schlüssel. Jedes andere KI-Programm mit MCP nutzt die angezeigte Adresse.' },
-      { title: 'Bilder und Updates', description: 'Ein eigener Bilderordner für deine Fotos und Grafiken. Neue Versionen installiert die App mit einem Klick; auf Wunsch startet sie mit dem Computer. Unter macOS von Apple beglaubigt.' }
-    ]
-  },
-  ways: {
-    headline: 'Einsatz',
-    title: 'Drei Wege – ein Plugin',
-    description: 'Wähle, wo du arbeitest und welche KI du nutzen möchtest. Alle Wege lassen sich kombinieren.',
-    items: [
-      {
-        title: 'In Nextcloud',
-        badge: 'für Schulen',
-        description: 'Das Plugin im Euro-Office von Nextcloud, der kleine Server daneben. Jede Lehrkraft meldet sich mit ihrem Nextcloud-Konto an.',
-        bullets: ['Installation mit einem Befehl (Nextcloud AIO)', 'Bleibt nach AIO-Updates erhalten', 'Eigene Bilder im Nextcloud-Ordner'],
-        link: 'Installation in Nextcloud'
-      },
-      {
-        title: 'Auf dem Computer',
-        badge: 'Windows · macOS · Linux',
-        description: 'Die Desktop-App von Euro-Office bzw. Nextcloud Office mit der App Arbeitsblatt-Assistent – installieren wie jede andere App, ohne eigenen Server.',
-        bullets: ['Installiert und aktualisiert das Plugin selbst', 'Claude, ChatGPT, Antigravity und andere mit einem Klick verbinden', 'Ohne API-Schlüssel'],
-        link: 'App herunterladen'
-      },
-      {
-        title: 'Mit deinem KI-Assistenten',
-        badge: 'MCP',
-        description: 'Claude, ChatGPT, Le Chat oder ein anderer MCP-Client arbeitet direkt im geöffneten Dokument.',
-        bullets: ['Gleiche Werkzeuge wie der Chat', 'Anmeldung über Nextcloud (OAuth) oder App-Passwort', 'Lokal ohne Anmeldung'],
-        link: 'MCP einrichten'
-      }
-    ]
-  },
-  prompts: {
-    headline: 'Beispiele',
-    title: 'So sprichst du mit dem Arbeitsblatt-Assistenten',
-    description: 'Normale Sätze genügen. Die KI kennt die Gliederung deines Dokuments und antwortet in deiner Sprache.',
-    groups: [
-      {
-        label: 'Arbeitsblätter',
-        items: [
-          'Erstelle ein Arbeitsblatt zum Wasserkreislauf für Klasse 5 mit drei Aufgaben, einem Lückentext und einem Merkkasten.',
-          'Mach daraus ein Kreuzworträtsel mit zehn Begriffen und füge am Ende eine Lösungsseite hinzu.',
-          'Ändere in Aufgabe 1 die Anweisung so, dass sie für Klasse 3 verständlich ist.',
-          'Nimm das Design Klassisch und schreibe unsere Schule und Seitenzahlen in Kopf- und Fußzeile.',
-          'Ein Ausmalbild für Klasse 2: eine Stadt aus geometrischen Körpern mit der Aufgabe, alle Würfel rot und alle Zylinder grün anzumalen – und auf der Lösungsseite die Stadt in Farbe.',
-          'Prüfe das Blatt und lösche Aufgabe 3.'
-        ]
-      },
-      {
-        label: 'Bilder & Diagramme',
-        items: [
-          'Ein Leseblatt für Klasse 1 zu Tieren im Wald – mit einem Piktogramm neben jedem Wort und Silbenfärbung.',
-          'Setze ein Foto eines römischen Legionärs neben den Text.',
-          'Zeichne einen Würfel, einen Quader und einen Zylinder als Schrägbild mit gestrichelten verdeckten Kanten.',
-          'Zeichne ein UML-Klassendiagramm zu Konto, Girokonto und Sparkonto, bei dem die Schülerinnen und Schüler die Vererbung ergänzen.',
-          'Erstelle ein Struktogramm zum Euklidischen Algorithmus und darunter einen leeren Programmablaufplan zum Ausfüllen.',
-          'Ein ER-Diagramm für Schüler, Kurse und Lehrkräfte in Chen-Notation.'
-        ]
-      },
-      {
-        label: 'Musik',
-        items: [
-          'Füge unter Aufgabe 2 eine Notenzeile mit c – f – g ein und darunter eine leere Zeile zum Nachschreiben.',
-          'Ich brauche eine Notenzeile: 4/4 bc1, f1, g2, be2, c1, c1',
-          'Bitte ändere Zeile 1: statt bc #c',
-          'Füge zu Zeile 1 den Text hinzu: Hänschen klein ging allein',
-          'Füge nach Aufgabe 3 drei leere Notenzeilen im Bassschlüssel ein.'
-        ]
-      }
-    ]
-  },
-  parts: {
-    headline: 'Was läuft wo',
-    title: 'Ein Plugin, ein kleiner Server – und die KI deiner Wahl',
-    description: 'Das Plugin braucht keinen eigenen Server. Für KI-Chat, Bilder und MCP kommt ein kleiner Dienst dazu – auf dem Server oder in der App Arbeitsblatt-Assistent auf deinem Computer (dort mit deinem eigenen KI-Programm statt des Chats).',
-    items: [
-      {
-        title: 'Plugin',
-        badge: 'immer',
-        description: 'Nur Dateien (≈ 2 MB) im Plugin-Ordner von Euro-Office. Läuft im Editor im Browser bzw. in der Desktop-App.',
-        bullets: ['Gestaltet Blätter, Grafiken und Diagramme', 'Noten zeichnen, Noten-Tab komplett', 'Führt MCP-Aufrufe im Dokument aus']
-      },
-      {
-        title: 'Server',
-        badge: 'für KI-Chat, Bilder und MCP',
-        description: 'Kleiner Dienst (Docker, ≈ 30 MB RAM) neben Nextcloud – oder im Hintergrund der App Arbeitsblatt-Assistent auf dem eigenen Computer.',
-        bullets: ['API-Schlüssel bleibt auf dem Server', 'Anmeldung über Nextcloud, Anfragelimit', 'Prüft Inhalte, bevor sie ins Dokument kommen']
-      },
-      {
-        title: 'Sprachmodell',
-        badge: 'optional',
-        description: 'Mistral (Standard), OpenAI, Anthropic, jede OpenAI-kompatible API wie Ollama – oder dein eigener KI-Assistent über MCP.',
-        bullets: ['Austauschbar ohne Plugin-Änderung', 'EU-Anbieter oder lokal möglich', 'Kosten beim Anbieter']
-      }
-    ]
-  },
-  install: {
-    headline: 'Installation',
-    title: 'In drei Schritten startklar',
-    description: 'Wähle deinen Weg. Weitere Varianten und alle Einstellungen stehen in der README.',
-    tabs: { nextcloud: 'Nextcloud AIO', desktop: 'Desktop-App', docker: 'Eigener Server', mcp: 'KI-Assistent (MCP)' },
-    nextcloud: [
-      {
-        title: 'Server starten',
-        description: 'Er hält den KI-Schlüssel, sucht Bilder und bietet den MCP-Endpunkt. Per HTTPS erreichbar machen, z. B. als `https://arbeitsblatt.deine-schule.de`. Mit `AUTH_MODE=nextcloud` meldet sich jede Lehrkraft mit ihrem Nextcloud-Konto an.',
-        codeLabel: 'Shell'
-      },
-      {
-        title: 'Plugin installieren',
-        description: 'Auf dem AIO-Server ausführen. Das Skript kopiert das Plugin in den Euro-Office-Container; mit `--watch` spielt es das Plugin nach jedem AIO-Update automatisch wieder ein. Mit `--server` trägst du die Adresse aus Schritt 1 ein, dann muss sie keine Lehrkraft kennen.',
-        codeLabel: 'Shell (AIO-Server)'
-      },
-      {
-        title: 'Im Editor anmelden',
-        description: 'Dokument öffnen → **Plugins** → **Arbeitsblatt-Assistent** → **Mit Nextcloud anmelden**, im Fenster den Zugriff erlauben. Fertig. Im Tab **Eigene KI** steht Schritt für Schritt, wie du Claude, ChatGPT oder Le Chat verbindest. Eigene Bilder legst du im Ordner `Arbeitsblatt-Bilder` deiner Nextcloud ab.'
-      }
-    ],
-    desktop: [
-      { title: 'Euro-Office installieren', description: 'Die Desktop-App von Euro-Office oder Nextcloud Office für Windows, macOS oder Linux installieren und einmal starten.' },
-      {
-        title: 'App Arbeitsblatt-Assistent installieren',
-        description: 'Installationsdatei für dein System laden und wie jede andere App installieren (macOS: in **Programme** ziehen); sie heißt dort **Worksheet Assistant**. Beim Start öffnet sich ihr Fenster: Sie richtet das Plugin ein und arbeitet unsichtbar im Hintergrund. Unter macOS ist die App von Apple beglaubigt (notarisiert). Unter Windows ist sie noch nicht signiert – falls SmartScreen warnt: **Weitere Informationen → Trotzdem ausführen**.'
-      },
-      {
-        title: 'KI wählen',
-        description: 'In der App auf der Seite **KI verbinden** bei deinem KI-Programm auf **Verbinden** klicken – ein API-Schlüssel ist nicht nötig. Auf der Seite **Bilder** wählst du einen eigenen Bilderordner. Dann in Euro-Office ein Dokument öffnen: **Plugins → Arbeitsblatt-Assistent**. Das Fenster darfst du schließen – die App läuft im Infobereich (macOS: in der Menüleiste) weiter.'
-      }
-    ],
-    docker: [
-      { title: 'Plugin bauen', description: 'Release-Archiv laden oder das Plugin selbst bauen.', codeLabel: 'Shell' },
-      {
-        title: 'Document Server und Server starten',
-        description: '`deploy/` startet Euro-Office mit dem Plugin als Volume und den Server dazu. Nextcloud nutzt den Document Server dann als externen Server.',
-        codeLabel: 'Shell'
-      },
-      { title: 'Im Editor einrichten', description: 'Dokument öffnen → **Plugins** → **Arbeitsblatt-Assistent** → **Mit Nextcloud anmelden**. Ohne Nextcloud fragt das Plugin einmal nach dem Zugangscode (`PROXY_TOKEN`).' }
-    ],
-    mcp: [
-      {
-        title: 'Dokument verbinden',
-        description: 'Im geöffneten Dokument **Plugins → Arbeitsblatt-Assistent** öffnen. Nach der Anmeldung ist der KI-Zugriff an; der Tab **Eigene KI** (ohne KI-Chat: **KI**) zeigt die Adresse und eine Anleitung.'
-      },
-      {
-        title: 'KI-Assistent verbinden',
-        description: 'Die MCP-Adresse eintragen: bei Claude, ChatGPT oder Le Chat als eigenen Connector (Anmeldung über Nextcloud), in Claude Code per Befehl. Die App Arbeitsblatt-Assistent verbindet Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code und LM Studio mit einem Klick (Seite **KI verbinden**).',
-        codeLabel: 'Claude Code'
-      },
-      { title: 'Loslegen', description: '„Erstelle im geöffneten Dokument ein Arbeitsblatt zu Brüchen für Klasse 6“ – die Änderungen erscheinen sofort im Editor.' }
-    ],
-    readme: 'Alle Optionen in der README'
+    server: 'Du möchtest den Assistenten für eine ganze Schule in Nextcloud einrichten? Hier steht, wie das geht.'
   },
   faq: {
-    headline: 'FAQ',
     title: 'Häufige Fragen',
     items: [
       {
-        label: 'Braucht das Plugin einen eigenen Server?',
-        content:
-          'Das Plugin selbst nicht – es besteht nur aus Dateien, die Euro-Office ausliefert. KI-Chat, Bildersuche und MCP brauchen den kleinen Server; auf dem eigenen Computer übernimmt die App Arbeitsblatt-Assistent diese Rolle – mit deinem eigenen KI-Programm statt des Chats. Der Noten-Tab funktioniert ganz ohne Server.'
+        label: 'Was kostet das?',
+        content: 'Der Assistent ist kostenlos. Das KI-Programm bringst du selbst mit. Ob sich dort in deinem Tarif Werkzeuge verbinden lassen, legt der Anbieter fest.'
       },
       {
-        label: 'Welche KI wird verwendet?',
-        content:
-          'Die, die du einstellst: Mistral (EU-Anbieter, Standard), OpenAI, Anthropic, jede OpenAI-kompatible API oder ein lokales Modell über Ollama. Oder gar keine – dann nutzt du deinen eigenen KI-Assistenten über MCP.'
+        label: 'Kann ich ein fertiges Blatt noch ändern?',
+        content: 'Ja, wie jedes andere Dokument. Oder du sagst der KI, was anders werden soll: „Formuliere Aufgabe 1 für Klasse 3“ oder „Mach aus Aufgabe 2 einen Lückentext“. Sie ändert dann nur diese Stelle. Auch Diagramme, Körper und Notenzeilen lassen sich so später noch anpassen.'
       },
       {
-        label: 'Welche Daten gehen an die KI?',
-        content:
-          'Mit jeder Chat-Anfrage der Gesprächsverlauf und die Gliederung des Dokuments (Texte, Notenzeilen als ABC). Der Server speichert keine Gespräche oder Dokumente. Bei MCP liest dein KI-Assistent das Dokument über die Werkzeuge. Wer nichts nach außen geben will, nutzt ein lokales Modell.'
+        label: 'Bekomme ich auch ein Lösungsblatt?',
+        content: 'Ja, wenn du darum bittest. Die Lösung steht dann auf einer eigenen Seite im selben Aufbau, bei Lückentexten, Rätseln, Ankreuzaufgaben und Diagrammen.'
       },
       {
-        label: 'Woher kommen die Bilder – und darf ich sie verwenden?',
-        content:
-          'Aus drei Quellen: ARASAAC-Piktogramme (CC BY-NC-SA, frei für die Schule), Wikimedia Commons (freie Lizenzen) und dein eigener Bilderordner. Urheber und Lizenz freier Bilder stehen automatisch unter dem Bild. Der Server fragt nur die festen Adressen von ARASAAC und Wikimedia und deinen Ordner ab – die KI gibt nie selbst Adressen vor. Mit `IMAGE_SOURCES` bzw. in der App schaltest du die Bilder aus dem Internet ab.'
+        label: 'Darf ich die Bilder verwenden?',
+        content: 'Die Zeichnungen von ARASAAC sind für nicht kommerzielle Zwecke frei, also auch für den Unterricht. Fotos von Wikimedia Commons haben freie Lizenzen. Name und Lizenz stehen automatisch unter dem Bild. Für Bilder aus deinem eigenen Ordner bist du selbst verantwortlich.'
       },
       {
-        label: 'Welche Informatik-Diagramme gibt es?',
-        content:
-          'UML-Klassen-, Objekt-, Sequenz-, Zustands-, Aktivitäts- und Anwendungsfalldiagramme, endliche Automaten (DEA/NEA), Struktogramme nach DIN 66261, Programmablaufpläne nach DIN 66001 und ER-Diagramme in Chen-, (min,max)- oder Krähenfuß-Notation. Jedes Diagramm gibt es auch zum Ausfüllen und mit Lösung.'
-      },
-      {
-        label: 'Was ist MCP?',
-        content:
-          'Das Model Context Protocol ist ein offener Standard, mit dem KI-Assistenten Werkzeuge nutzen. Der Server bietet die Werkzeuge des Plugins an – so bearbeitet etwa Claude dein geöffnetes Dokument, als hättest du den Chat im Plugin benutzt.'
-      },
-      {
-        label: 'Wie melden sich Lehrkräfte an?',
-        content:
-          'Mit `AUTH_MODE=nextcloud` mit ihrem Nextcloud-Konto: im Plugin mit einem Klick (Nextcloud Login Flow), KI-Assistenten per OAuth über Nextcloud oder mit einem App-Passwort. Jede Person erreicht nur ihre eigenen Dokumente und Bilder; der Zugriff lässt sich in Nextcloud unter Geräte & Sitzungen widerrufen.'
-      },
-      {
-        label: 'Geht das auch ohne Nextcloud?',
-        content:
-          'Ja: mit der Desktop-App von Euro-Office bzw. Nextcloud Office und der App Arbeitsblatt-Assistent, oder mit einem eigenen Euro-Office Document Server und einem gemeinsamen Zugangs-Token.'
-      },
-      {
-        label: 'Kann ich eingefügte Inhalte später ändern?',
-        content:
-          'Ja. Die KI liest die Inhalte und ersetzt genau die Teile, die du nennst. Grafiken, Diagramme, Bilder und Notenzeilen tragen ihre Quelle im Alt-Text und lassen sich per Chat ändern; Notenzeilen auch im Noten-Tab.'
-      },
-      {
-        label: 'Was passiert bei einem Update von Nextcloud AIO?',
-        content:
-          'AIO erzeugt den Euro-Office-Container neu, dabei verschwinden eigene Plugins. Mit `--watch` richtet das Installationsskript einen kleinen Dienst ein, der das Plugin nach jedem Neustart automatisch wieder einspielt.'
-      },
-      {
-        label: 'Wie wird die App aktualisiert?',
-        content:
-          'Die App Arbeitsblatt-Assistent prüft regelmäßig, ob es eine neue Version gibt, und zeigt sie im Fenster und im Infobereich (macOS: in der Menüleiste) an. Ein Klick lädt und installiert sie – beim .deb-Paket gibt es stattdessen einen Link zur Download-Seite. Das Plugin in Euro-Office aktualisiert die neue Version automatisch.'
+        label: 'Der Knopf in Word ist verschwunden. Was nun?',
+        content: 'Manche Versionen von Word zeigen ihn nach einem Neustart nicht mehr an. Unter **Start** und dann **Add-Ins** findest du den Arbeitsblatt-Assistenten wieder. Die App muss dabei laufen.'
       },
       {
         label: 'Womit ist das getestet?',
-        content:
-          'Mit Euro-Office 9.3.8 (Document Server und Desktop-App unter Linux), Nextcloud 34 und Mistral – automatisiert im echten Editor. Die App Arbeitsblatt-Assistent wird für Windows, macOS und Linux automatisch gebaut und geprüft. Gehostete Assistenten wie claude.ai wurden noch nicht gegen eine öffentliche Installation getestet.'
+        content: 'Im echten Euro-Office, auf einem Computer mit Linux und im Browser mit Nextcloud. Die App wird außerdem für Windows und macOS automatisch gebaut und geprüft. Microsoft Word ist neu dabei und bisher nur in einer Nachbildung geprüft. Wenn dort etwas nicht stimmt, melde es bitte auf GitHub.'
       },
       {
-        label: 'Ist das Open Source?',
-        content:
-          'Ja, unter MIT-Lizenz. Mitgeliefert werden abcjs, dagre und qrcode-generator (alle MIT) und die ONLYOFFICE-Plugin-Dateien (AGPL-3.0); die App Arbeitsblatt-Assistent enthält Node.js und npm-Pakete – alle mit ihren Lizenztexten.'
+        label: 'Wer steckt dahinter?',
+        content: 'Ein quelloffenes Projekt unter der MIT-Lizenz. Den Quelltext findest du auf GitHub.'
       }
     ]
   },
-  cta: {
-    title: 'Bereit für das nächste Arbeitsblatt?',
-    description: 'Quelltext, Releases und ausführliche Dokumentation auf GitHub.',
-    repo: 'Zum Repository',
-    releases: 'Releases'
+  server: {
+    meta: {
+      title: 'Arbeitsblatt-Assistent für Schulen: Einrichtung in Nextcloud',
+      description: 'So richtest du den Arbeitsblatt-Assistenten für eine ganze Schule in Nextcloud ein: ein kleiner Server, ein Befehl für das Plugin, Anmeldung mit dem Nextcloud-Konto.'
+    },
+    title: 'Für die ganze Schule in Nextcloud',
+    text: 'Diese Seite ist für alle, die Nextcloud verwalten. Ist alles eingerichtet, öffnen Lehrkräfte ein Dokument im Browser, klicken auf **Mit Nextcloud anmelden** und legen los.',
+    nextcloud: {
+      title: 'Nextcloud AIO',
+      text: 'Du brauchst eine Nextcloud mit Euro-Office, einen Namen für den Server (zum Beispiel `worksheets.example.org`) und, wenn es den Chat im Dokument geben soll, einen Schlüssel eines KI-Anbieters.',
+      steps: [
+        { title: 'Server starten', text: 'Er bewahrt den KI-Schlüssel auf, sucht Bilder und verbindet KI-Programme mit den Dokumenten. Mit `AUTH_MODE=nextcloud` melden sich alle mit ihrem Nextcloud-Konto an. Mach ihn über HTTPS erreichbar.', codeLabel: 'Auf dem Server' },
+        { title: 'Plugin installieren', text: 'Das Skript kopiert das Plugin in den Euro-Office-Container. Mit `--watch` spielt es das Plugin nach jedem Update von Nextcloud AIO wieder ein. Mit `--server` ist die Adresse schon eingetragen, dann muss sie niemand kennen.', codeLabel: 'Auf dem AIO-Server' },
+        { title: 'Ausprobieren', text: 'Öffne ein Dokument, dann **Plugins**, **Arbeitsblatt-Assistent** und **Mit Nextcloud anmelden**. Eigene Bilder legen Lehrkräfte in den Ordner `Arbeitsblatt-Bilder` in ihrer Nextcloud.' }
+      ]
+    },
+    own: {
+      title: 'Eigener Document Server',
+      text: 'Ohne Nextcloud AIO startest du Euro-Office und den Server zusammen. Das geht auch ganz ohne Nextcloud, dann mit einem gemeinsamen Zugangscode.',
+      steps: [
+        { title: 'Plugin bauen', text: 'Lade das Archiv der aktuellen Version oder baue das Plugin selbst.', codeLabel: 'Terminal' },
+        { title: 'Euro-Office und Server starten', text: 'Der Ordner `deploy/` bringt beides mit. Den Document Server trägst du danach in Nextcloud als externen Server ein.', codeLabel: 'Terminal' },
+        { title: 'Anmelden', text: 'Mit Nextcloud wie oben. Ohne Nextcloud fragt das Plugin einmal nach dem Zugangscode, den du als `PROXY_TOKEN` festgelegt hast.' }
+      ]
+    },
+    assistants: {
+      title: 'Eigene KI statt Chat',
+      text: 'Lehrkräfte können ihr KI-Programm mit den Dokumenten in Nextcloud verbinden. Die Anleitung dazu steht im Dokument unter **Eigene KI**.',
+      steps: [
+        { title: 'Claude, ChatGPT und Le Chat', text: 'Dort die angezeigte Adresse als eigenen Connector eintragen und mit dem Nextcloud-Konto anmelden. Jede Person erreicht nur ihre eigenen geöffneten Dokumente.' },
+        { title: 'Claude Code und andere Programme mit MCP', text: 'Dieselbe Adresse, angemeldet mit dem Nextcloud-Konto oder einem App-Passwort.', codeLabel: 'Claude Code' }
+      ]
+    },
+    faq: {
+      title: 'Fragen zur Einrichtung',
+      items: [
+        {
+          label: 'Welche KI kann der Chat im Dokument nutzen?',
+          content: 'Mistral als Anbieter in der EU (voreingestellt), OpenAI, Anthropic, jede OpenAI-kompatible Schnittstelle oder ein eigenes Modell mit Ollama. Oder gar keine: Dann arbeiten Lehrkräfte mit ihrem eigenen KI-Programm.'
+        },
+        {
+          label: 'Welche Daten gehen an die KI?',
+          content: 'Mit jeder Bitte im Chat der Verlauf des Gesprächs und die Gliederung des Dokuments mit seinen Texten. Der Server speichert weder Gespräche noch Dokumente. Wer nichts nach außen geben will, nutzt ein eigenes Modell.'
+        },
+        {
+          label: 'Wie entzieht man einem Programm den Zugriff?',
+          content: 'In Nextcloud unter **Einstellungen**, **Sicherheit**, **Geräte & Sitzungen**. Außerdem lässt sich der Zugriff für KI-Programme im Dokument jederzeit ausschalten.'
+        },
+        {
+          label: 'Was braucht der Server?',
+          content: 'Wenig: Er läuft als Docker-Container mit etwa 30 MB Arbeitsspeicher.'
+        },
+        {
+          label: 'Ist die Verbindung mit gehosteten KI-Programmen getestet?',
+          content: 'Die Anmeldung und alle Werkzeuge werden automatisch geprüft. Claude, ChatGPT und Le Chat im Browser wurden noch nicht mit einer öffentlich erreichbaren Installation getestet.'
+        }
+      ]
+    },
+    readme: 'Alle Einstellungen in der README'
   },
   footer: {
-    license: 'Arbeitsblatt-Assistent · MIT-Lizenz',
-    uses: 'nutzt abcjs, dagre und qrcode-generator (MIT) und das ONLYOFFICE-Plugin-SDK (AGPL-3.0) · Piktogramme: Sergio Palao, ARASAAC (CC BY-NC-SA)',
+    license: 'Arbeitsblatt-Assistent, MIT-Lizenz.',
+    uses: 'Enthält abcjs, dagre und qrcode-generator (MIT) und das ONLYOFFICE-Plugin-SDK (AGPL-3.0).',
+    pictures: 'Zeichnungen: Sergio Palao, ARASAAC, CC BY-NC-SA.',
+    source: 'Quelltext auf GitHub',
+    releases: 'Alle Versionen',
+    changes: 'Was ist neu?',
     copy: 'Kopieren',
-    copied: 'Kopiert',
-    zoom: 'Bild in voller Größe öffnen'
+    copied: 'Kopiert'
   }
 }
 

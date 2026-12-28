@@ -1,426 +1,269 @@
 import type { SiteContent } from './types'
 
 const it: SiteContent = {
+  name: 'Assistente schede',
   meta: {
-    title: 'Worksheet Assistant per Euro-Office',
+    title: 'Assistente schede: schede didattiche con l’IA, direttamente nel tuo documento',
     description:
-      'Crea schede didattiche con l’IA – per ogni materia: esercizi impaginati, giochi enigmistici, grafici, immagini, diagrammi di informatica e pentagrammi. In Nextcloud, nell’app desktop o con Claude & co. tramite MCP. Open source.'
+      'Di’ alla tua IA che cosa ti serve. L’Assistente schede inserisce nel tuo documento esercizi, testi da completare, giochi enigmistici, immagini, diagrammi e musica, pronti per la stampa, in Euro-Office, Nextcloud e Microsoft Word. Con esempi da scaricare.'
   },
-  nav: { features: 'Funzionalità', informatics: 'Informatica', ways: 'Casi d’uso', mcp: 'MCP', install: 'Installazione', faq: 'FAQ', language: 'Lingua' },
+  nav: { examples: 'Esempi', how: 'Come funziona', programs: 'Programmi', download: 'Scarica', faq: 'Domande', server: 'Per le scuole', language: 'Lingua' },
   hero: {
-    badge: 'Novità in {version}: scene 3D di solidi geometrici',
-    headline: 'Plugin IA per Euro-Office – in Nextcloud e sul desktop',
-    title: 'Crea schede didattiche con l’IA – per ogni materia',
-    description:
-      'Descrivi ciò che ti serve: Worksheet Assistant (l’assistente per le schede didattiche) impagina esercizi, testi da completare, giochi enigmistici, grafici, formule, immagini, diagrammi UML e pentagrammi con un design uniforme, direttamente nel tuo documento – con la chat IA integrata o con il tuo assistente IA tramite MCP.',
-    install: 'Installa',
-    more: 'Tutte le funzionalità',
-    imageAlt:
-      'Euro-Office con Worksheet Assistant: una scheda sul ciclo dell’acqua nel design «Moderno», con intestazione, titolo, riga per il nome ed esercizi numerati con icone, stelle e punti; a sinistra il pannello con la chat IA'
+    title: 'Schede didattiche con l’IA, direttamente nel tuo documento',
+    before: 'Preparami una scheda per studiare',
+    between: 'con la',
+    after: '.',
+    bank: 'Banca delle parole',
+    bankHint: 'Scegli un argomento per vedere la scheda.',
+    text: 'Basta una richiesta così. La tua IA scrive la scheda in Euro-Office, Nextcloud o Word, già impaginata. Tu cambi quello che vuoi e la stampi.',
+    download: 'Scarica l’app',
+    more: 'Guarda tutti gli esempi'
   },
-  features: {
-    headline: 'Funzionalità',
-    title: 'Tutto per la tua prossima scheda',
-    description: 'Pensato per insegnanti e futuri insegnanti – per schede, verifiche e dispense in ogni materia. L’IA sceglie i blocchi, il plugin li inserisce in modo pulito nel documento.',
-    items: [
-      {
-        title: 'Schede intere via chat',
-        description: '«Crea una scheda sul ciclo dell’acqua per la classe quinta» – con titolo, riga per il nome, esercizi, materiale e riquadro informativo. Prima l’anteprima, poi l’inserimento.'
+  examples: {
+    title: 'Nove schede da guardare e scaricare',
+    text: 'Le ha scritte un’IA con l’assistente in Euro-Office. Scarichi esattamente il file che vedi qui e puoi continuare a lavorarci in Word o in Euro-Office. Sotto ogni scheda trovi una richiesta per ottenerne una simile. Queste schede sono in inglese, ma l’IA scrive nella lingua in cui glielo chiedi.',
+    pageAlt: 'Scheda “{title}”, pagina {page}',
+    view: 'Guarda',
+    word: 'File Word',
+    pdf: 'PDF',
+    request: 'La richiesta all’IA',
+    pages: 'pagine',
+    items: {
+      'hedgehog': {
+        title: 'The Hedgehog in Fall', subject: 'Scienze', topic: 'il riccio in autunno', grade: 'terza primaria',
+        request: 'Una scheda di scienze per la terza primaria sul riccio in autunno: un breve testo da completare con un’immagine, vero o falso, un riquadro “Ricorda” e righe per scrivere. Alla fine un’autovalutazione per i bambini.'
       },
-      {
-        title: 'Tre design',
-        description: 'Classico (bianco e nero, risparmia toner), Moderno o Scuola primaria (caratteri grandi, colorato). Caratteri, colori e spaziature derivano dal design.'
+      'solids': {
+        title: 'Geometric Solids', subject: 'Matematica', topic: 'i solidi geometrici', grade: 'quarta primaria',
+        request: 'Solidi geometrici per la quarta primaria: sei solidi di cui scrivere il nome, una tabella per facce, spigoli e vertici e una città fatta di solidi da colorare.'
       },
-      {
-        title: 'Esercizi e giochi enigmistici',
-        description: 'Testo da completare con banca di parole, scelta multipla, vero/falso, abbinamenti, cruciverba e crucipuzzle, testo di lettura con numeri di riga e altro ancora.'
+      'fable': {
+        title: 'The Fox and the Grapes', subject: 'Inglese', topic: 'la favola della volpe e l’uva', grade: 'prima media',
+        request: 'Racconta in inglese la favola della volpe e l’uva per la prima media, con i numeri di riga. Aggiungi tre domande a scelta multipla, una spiegazione di che cos’è una favola e due esercizi di scrittura con le righe.'
       },
-      {
-        title: 'Grafici e formule',
-        description: 'Retta numerica, piano cartesiano, diagrammi, mappa mentale, righe per scrivere e carta quadrettata. Le formule in LaTeX diventano vere equazioni modificabili.'
+      'water-cycle': {
+        title: 'The Water Cycle', subject: 'Geografia', topic: 'il ciclo dell’acqua', grade: 'quinta primaria',
+        request: 'Crea una scheda sul ciclo dell’acqua per la quinta primaria: un testo da completare, termini da abbinare, un riquadro “Ricorda” e una domanda in cui bisogna spiegare qualcosa. Con le soluzioni, per favore.'
       },
-      {
-        title: 'Solidi geometrici in 3D',
-        description: 'Cubi, parallelepipedi, cilindri, coni e piramidi – anche impilati in case e torri. Prospettiva calcolata correttamente: come disegno da colorare o a colori.'
+      'negative-numbers': {
+        title: 'Negative Numbers', subject: 'Matematica', topic: 'i numeri negativi', grade: 'prima media',
+        request: 'Numeri negativi per la prima media: una retta dei numeri da completare, un grafico con le temperature di una giornata d’inverno e alcune domande, numeri da confrontare e punti da leggere sul piano cartesiano.'
       },
-      {
-        title: 'Immagini',
-        description: 'Pittogrammi ARASAAC, foto di Wikimedia Commons o le tue immagini – l’indicazione della licenza compare automaticamente sotto.'
+      'school-day': {
+        title: 'My school day', subject: 'Inglese', topic: 'la giornata scolastica in inglese', grade: 'quinta primaria',
+        request: 'Inglese, quinta primaria: una scheda sulla giornata a scuola al present simple. Un testo da completare con i verbi, la regola della s, domande e risposte da abbinare e poi una breve intervista. Con le soluzioni.'
       },
-      {
-        title: 'Diagrammi di informatica',
-        description: 'Diagrammi UML delle classi, di sequenza, di stato, di attività e dei casi d’uso, automi, diagrammi di Nassi-Shneiderman, diagrammi di flusso e diagrammi ER.'
+      'ohms-law': {
+        title: 'Ohm’s Law', subject: 'Fisica', topic: 'la legge di Ohm', grade: 'terza media',
+        request: 'Una scheda in bianco e nero per analizzare un esperimento sulla legge di Ohm in terza media: le misure in una tabella, un piano cartesiano vuoto, la formula e un problema con la carta a quadretti per i calcoli.'
       },
-      {
-        title: 'Pentagrammi e testi delle canzoni',
-        description: 'Melodie, pentagrammi vuoti e testi come immagini pronte per la stampa. I nomi tedeschi delle note (h, fis, b) vengono convertiti in modo affidabile.'
+      'class-diagram': {
+        title: 'Classes and Inheritance', subject: 'Informatica', topic: 'i diagrammi delle classi', grade: 'terza superiore',
+        request: 'Informatica, terza superiore: il diagramma delle classi di una biblioteca, con parti da completare e un’ereditarietà mancante. Aggiungi una domanda sui concetti e lo spazio per scrivere codice Java. Con la soluzione, per favore.'
       },
-      {
-        title: 'Pagina e stile della scuola',
-        description: 'A4, A5 o Letter, verticale o orizzontale, margini, colonne, intestazione con nome della scuola e logo, piè di pagina con numeri di pagina.'
-      },
-      {
-        title: 'Verificata, con scheda delle soluzioni',
-        description: 'Dopo la creazione l’IA controlla numerazione, consegne, spazio per le risposte, punteggi e leggibilità per la classe. Su richiesta c’è la soluzione nello stesso layout.'
-      },
-      {
-        title: 'Modifica invece di ricominciare',
-        description: '«Riformula l’esercizio 1 per la classe terza», «Trasforma l’esercizio 2 in un testo da completare» – l’IA cambia solo ciò che chiedi. Per eliminare serve la tua conferma.'
-      },
-      {
-        title: 'Il tuo assistente IA tramite MCP',
-        description: 'Claude, ChatGPT, Le Chat e altri modificano il documento aperto con gli stessi strumenti – senza chiave IA nel plugin.'
-      },
-      {
-        title: 'La privacy nelle tue mani',
-        description: 'Mistral come fornitore europeo, un modello locale tramite Ollama o nessuna IA. La chiave resta sul server e l’accesso avviene con l’account Nextcloud.'
+      'ode-to-joy': {
+        title: 'Ode to Joy', subject: 'Musica', topic: 'l’Inno alla gioia', grade: 'quinta primaria',
+        request: 'Musica in quinta primaria: l’Inno alla gioia con le note e il testo originale tedesco da cantare, un esercizio sui nomi delle note, quattro frasi vere o false e pentagrammi vuoti per inventare una melodia.'
       }
+    }
+  },
+  how: {
+    title: 'La tua prima scheda in tre passi',
+    steps: [
+      { title: 'Installa l’app', text: 'Scarica l’app per il tuo computer e aprila. Configura da sola Euro-Office e Nextcloud Office. Per Word fai clic una volta su **Einrichten** (configura).' },
+      { title: 'Collega la tua IA', text: 'Nell’app fai clic su **Verbinden** (collega) accanto al tuo programma di IA. Non ti servono chiavi particolari né un contratto con noi.' },
+      { title: 'Lasciala scrivere', text: 'Apri un documento e, al suo interno, l’assistente. Poi di’ alla tua IA che cosa ti serve. La scheda prende forma davanti ai tuoi occhi e con Ctrl+Z puoi annullare tutto.' }
     ],
-    more: 'Scopri di più'
+    alts: [
+      'L’app Worksheet Assistant, pagina “Übersicht” (panoramica): il programma di scrittura e l’IA sono collegati',
+      'L’app, pagina “KI verbinden” (collega l’IA): un elenco di programmi di IA con un pulsante per collegare ciascuno',
+      'Euro-Office con una scheda sul ciclo dell’acqua e, accanto, l’assistente'
+    ],
+    note: 'Per ora l’app è in tedesco. L’assistente nel documento è in tedesco e in inglese, e la tua IA scrive schede in qualsiasi lingua.'
+  },
+  programs: {
+    title: 'Funziona dove scrivi tu',
+    text: 'Basta uno di questi programmi.',
+    head: ['Il tuo programma', 'Che cosa ti serve', 'Come parli con l’IA'],
+    rows: [
+      ['Euro-Office o Nextcloud Office sul tuo computer', 'L’app per Windows, macOS o Linux.', 'Nel tuo programma di IA.'],
+      ['Microsoft Word', 'L’app per Windows o macOS e Word 2021 o successivo, anche quello di Microsoft 365.', 'Nel tuo programma di IA.'],
+      ['Nextcloud nel browser', 'Niente da installare: la tua scuola configura l’assistente una volta sola e tu accedi con il tuo account Nextcloud.', 'Nella chat accanto al documento o nel tuo programma di IA.']
+    ],
+    ai: 'Si collegano con un clic:',
+    aiOther: 'Per gli altri programmi di IA che si possono collegare a strumenti (MCP) c’è un indirizzo da copiare.'
+  },
+  kit: {
+    title: 'Tutto quello che puoi mettere in una scheda',
+    text: 'Più di 40 elementi che l’IA combina in base alla tua richiesta. Poi nel documento puoi ancora cambiare tutto.',
+    groups: {
+      tasks: {
+        label: 'Esercizi e giochi',
+        text: 'Testi da completare con la banca delle parole, scelta multipla, vero o falso, abbinamenti, letture con i numeri di riga, righe per scrivere, riquadri “Ricorda”, schede con suggerimenti e tabelle per i voti. Cruciverba e crucipuzzle vengono calcolati, quindi si possono sempre risolvere.',
+        alt: 'Esercizi di una scheda: un cruciverba con le definizioni e un crucipuzzle con l’elenco delle parole'
+      },
+      graphics: {
+        label: 'Matematica e disegno',
+        text: 'Rette dei numeri, piani cartesiani, grafici a colonne, a linee e a torta, mappe mentali, carta a quadretti e formule vere. Assi e valori sono corretti perché vengono disegnati a partire dai numeri.',
+        alt: 'Esercizi di matematica: una retta dei numeri da completare, un grafico a colonne, un piano cartesiano con un triangolo e una formula'
+      },
+      solids: {
+        label: 'Solidi geometrici',
+        text: 'Cubi, parallelepipedi, sfere, cilindri, coni, piramidi e prismi, uno alla volta o tutti insieme in una città. Da colorare, già a colori oppure in assonometria cavaliera con gli spigoli nascosti tratteggiati.',
+        alt: 'Una città di solidi geometrici, in alto a colori e sotto da colorare'
+      },
+      pictures: {
+        label: 'Immagini',
+        text: 'Disegni semplici per la scuola primaria e per il sostegno, foto libere e immagini dalla tua cartella. Il nome dell’autore compare automaticamente sotto ogni immagine.',
+        alt: 'Scheda “Animals in the forest” con le immagini di sei animali e i loro nomi con le sillabe colorate'
+      },
+      diagrams: {
+        label: 'Informatica',
+        text: 'Diagrammi delle classi, di sequenza, di stato e di attività, automi, diagrammi di Nassi-Shneiderman, diagrammi di flusso e diagrammi ER. Tutti anche da completare e con la soluzione.',
+        alt: 'Diagramma delle classi di alcuni conti bancari con parti da completare e, sotto, un diagramma di Nassi-Shneiderman'
+      },
+      music: {
+        label: 'Musica',
+        text: 'Melodie con il testo e pentagrammi vuoti. Puoi scrivere musica anche senza IA, con modelli e anteprima.',
+        alt: 'Il canone “Are you sleeping” (Fra Martino) su quattro pentagrammi con il testo e, sotto, un pentagramma vuoto'
+      }
+    }
   },
   designs: {
-    headline: 'Design',
-    title: 'Un design per tutta la scheda',
-    description:
-      'L’IA sceglie solo il design – caratteri, dimensioni, colori e spaziature di tutto ciò che l’assistente inserisce ne derivano. Così ogni scheda appare coerente e uniforme, anche se in seguito aggiungi esercizi.',
+    title: 'Una scheda, tre stili',
+    text: 'Caratteri, colori e spazi stanno sempre bene insieme, anche se aggiungi altri esercizi più tardi.',
     themes: [
-      { title: 'Classico', description: 'Bianco e nero, a basso consumo di toner – per fotocopie e verifiche.' },
-      { title: 'Moderno', description: 'Carattere pulito con accento blu – per la scuola secondaria.' },
-      { title: 'Scuola primaria', description: 'Caratteri grandi, interlinea 1,5, colori allegri.' }
+      { title: 'Classico', text: 'In bianco e nero e con poco toner, per fotocopie e verifiche.' },
+      { title: 'Moderno', text: 'Caratteri nitidi con un tocco di blu, per la scuola secondaria.' },
+      { title: 'Scuola primaria', text: 'Caratteri grandi, molto spazio e colori allegri.' }
     ],
-    imageAlt: 'La stessa scheda «Der Igel im Herbst» (il riccio in autunno) nel design {theme}',
+    alt: 'La scheda “The Hedgehog in Fall” nello stile “{theme}”'
+  },
+  data: {
+    title: 'Che cosa succede ai tuoi testi',
     items: [
-      { title: 'Intestazioni degli esercizi', description: 'Numero, simboli per la modalità di lavoro e per l’attività, stelle di difficoltà, punti e tempo di svolgimento.' },
-      { title: 'Riquadri informativi', description: 'Ricorda, Suggerimento, Attenzione, Esempio, Definizione, Soluzione e Info – ciascuno con la sua icona.' },
-      { title: 'Nella tua lingua', description: 'Diciture come nome, classe, banca di parole o vero/falso in sette lingue.' }
+      { title: 'L’assistente funziona sul tuo computer', text: 'Non ha bisogno di un account e non ci manda nulla. Si collega a internet solo per vedere se c’è una nuova versione e quando l’IA cerca immagini. In Word carica anche un componente di Microsoft. Con Nextcloud nel browser funziona invece sul server della tua scuola.' },
+      { title: 'La tua IA legge il documento aperto', text: 'Solo così può modificarlo. Valgono le regole del tuo fornitore di IA. Perciò non scrivere nel documento i nomi e i voti dei tuoi alunni.' },
+      { title: 'Funziona anche senza un’IA online', text: 'Con un modello di IA sul tuo computer, per esempio in LM Studio, nessun testo esce dal dispositivo.' }
     ]
   },
-  tasks: {
-    headline: 'Esercizi',
-    title: 'Esercizi dall’aspetto professionale',
-    description:
-      'Oltre 40 blocchi che l’IA combina liberamente. I giochi enigmistici vengono calcolati, non indovinati – cruciverba e crucipuzzle sono sempre risolvibili.',
-    imageAlt: 'Pagina di esercizi nel design «Moderno»: un cruciverba calcolato con definizioni orizzontali e verticali e un crucipuzzle con elenco di parole',
-    items: [
-      { title: 'Testi da completare e quiz', description: 'Testo da completare con banca di parole automatica, scelta multipla, tabella vero/falso, abbinamenti con linee o lettere.' },
-      { title: 'Giochi enigmistici', description: 'Cruciverba e crucipuzzle in tre livelli di difficoltà – su richiesta con soluzione.' },
-      { title: 'Leggere e scrivere', description: 'Testi di lettura con numeri di riga, **Silbenfärbung** (sillabe colorate alternativamente di blu e di rosso), Lineatur 1–4 (le righe di scrittura della scuola primaria tedesca) e carta quadrettata.' },
-      { title: 'Intorno all’esercizio', description: 'Autovalutazione con smiley, schede di suggerimenti da ritagliare, tabella punteggio-voto, codici QR e layout a due o tre colonne.' }
-    ]
-  },
-  graphics: {
-    headline: 'Grafici e formule',
-    title: 'Matematica e scienze, disegnate con precisione',
-    description:
-      'I grafici vengono disegnati a partire dai dati, non inventati come immagine: assi, scale e didascalie sono corretti. Ogni grafico porta la sua fonte nel testo alternativo – così l’IA può modificarlo in seguito.',
-    imageAlt: 'Scheda di matematica: retta numerica con spazi vuoti, diagramma a colonne, piano cartesiano con un triangolo e una formula per l’area',
-    items: [
-      { title: 'Retta numerica e piano cartesiano', description: 'Con spazi da compilare, punti, segmenti e poligoni.' },
-      { title: 'Diagrammi', description: 'A colonne, a barre, a linee e a torta – anche vuoti, da disegnare da sé.' },
-      { title: 'Formule', description: 'LaTeX diventa una vera equazione nel documento, anche in mezzo a una frase.' },
-      { title: 'Mappe mentali e disegni', description: 'Mappe mentali (anche con bolle vuote) e semplici disegni che l’IA progetta da sola.' },
-      { title: 'Scene 3D', description: 'Scene di cubi, cilindri, coni e altro, calcolate invece che disegnate: un disegno da colorare senza linee nascoste, la stessa scena a colori per la soluzione o una prospettiva cavaliera con gli spigoli nascosti tratteggiati.' }
-    ]
-  },
-  pictures: {
-    headline: 'Immagini',
-    title: 'Immagini che si adattano alla scheda',
-    description:
-      'Soprattutto nella scuola primaria e nella didattica di sostegno le immagini aiutano a capire. L’IA cerca le immagini adatte e le inserisce nella scheda – accanto alle parole, come introduzione o in colonne accanto al testo. L’indicazione della licenza viene stampata automaticamente sotto.',
-    imageAlt: 'Scheda «Tiere im Wald» (animali del bosco) nel design «Scuola primaria»: pittogrammi ARASAAC di riccio, gufo, lepre, scoiattolo, volpe e corvo con l’indicazione della licenza, sotto i nomi degli animali a sillabe colorate e una Lineatur della scuola primaria',
-    items: [
-      { title: 'Pittogrammi', description: 'ARASAAC – disegni semplici e uniformi di oggetti, animali, azioni ed emozioni, pensati per la didattica di sostegno.' },
-      { title: 'Foto e immagini storiche', description: 'Wikimedia Commons – animali, piante, luoghi, arte, Romani e Medioevo.' },
-      { title: 'Le tue immagini', description: 'Una cartella nel tuo Nextcloud o sul tuo computer, ad es. con immagini a fumetti per il latino. L’IA le trova tramite i nomi dei file e delle cartelle.' }
-    ]
-  },
-  informatics: {
-    badge: 'Novità',
-    headline: 'Informatica',
-    title: 'UML, diagrammi di Nassi-Shneiderman e diagrammi ER',
-    description:
-      'L’IA descrive solo il modello, il layout viene calcolato: riquadri e frecce sono dritti e leggibili, nella notazione scolastica come sul libro di testo. Dieci tipi di diagramma – ciascuno anche da completare, con la scheda delle soluzioni.',
-    diagrams: [
-      { title: 'Diagramma delle classi da completare', description: 'Un attributo come riga su cui scrivere, un metodo come riga vuota, l’ereditarietà di Sparkonto (conto di risparmio) da disegnare da sé.' },
-      { title: 'Diagramma di sequenza', description: 'Attore e oggetti, chiamate, risposta, barre di attivazione e un frammento alt.' },
-      { title: 'Automa a stati finiti', description: 'Freccia iniziale, stato accettante come doppio cerchio, transizioni con simboli.' },
-      { title: 'Diagramma di Nassi-Shneiderman (Struktogramm)', description: 'Secondo DIN 66261: selezione e ciclo (MCD di Euclide).' },
-      { title: 'Diagramma di flusso', description: 'Secondo DIN 66001: inizio, input e output, decisione con ja/nein (sì/no), fine.' },
-      { title: 'Diagramma ER', description: 'Notazione di Chen con attributi chiave e cardinalità 1:n e n:m.' }
+  download: {
+    title: 'Scarica l’app',
+    text: 'Gratuita e open source. Versione {version}.',
+    windows: 'Windows',
+    macArm: 'Mac dal 2020 in poi (chip Apple)',
+    macIntel: 'Mac con processore Intel',
+    linux: 'Linux (AppImage)',
+    otherLinux: 'Altri pacchetti per Linux:',
+    notes: [
+      'Nell’elenco dei programmi l’app si chiama **Worksheet Assistant**.',
+      'Al primo avvio Windows mostra un avviso, perché l’app non ha ancora una firma digitale. Fai clic su **Ulteriori informazioni** e poi su **Esegui comunque**.',
+      'L’app ti avvisa quando c’è una nuova versione e la installa con un clic. Solo i pacchetti per Debian e Ubuntu vanno scaricati di nuovo.'
     ],
-    items: [
-      { title: 'Dieci tipi di diagramma', description: 'Diagrammi delle classi, degli oggetti, di sequenza, di stato, di attività e dei casi d’uso, automi a stati finiti, diagrammi di Nassi-Shneiderman, diagrammi di flusso e diagrammi ER (Chen, (min,max), zampa di gallina).' },
-      { title: 'Da completare', description: 'Lacune in ogni testo, frecce e relazioni mancanti, righe e riquadri vuoti – e con una frase la soluzione nello stesso layout.' },
-      { title: 'Si adatta alla pagina', description: 'Il layout viene calcolato e adattato alla larghezza del testo. Come tutti i grafici, ogni diagramma resta modificabile via chat.' }
-    ]
-  },
-  music: {
-    headline: 'Musica',
-    title: 'Schede di musica – anche senza IA',
-    description:
-      'La sezione musica funziona senza server e senza chiave API: modelli, editor ABC con anteprima dal vivo, nomi tedeschi delle note e testi. Un pentagramma selezionato si può caricare, modificare e sostituire.',
-    imageAlt: 'Sezione musica: il modello «Alle meine Entchen» con testo, notazione ABC e anteprima, inserito sotto un esercizio nel design «Moderno»',
-    items: [
-      { title: 'Modelli', description: 'Pentagrammi vuoti in chiave di violino o di basso, scale, una melodia di esempio con testo.' },
-      { title: 'Conversione dei nomi delle note', description: 'c – f – g, fis′ g′ a′ h′, «bc» per do bemolle e indicazioni di tempo come 4/4 – i numeri come ottava o come valore della nota.' },
-      { title: 'Pronti per la stampa e modificabili', description: 'Immagini a 300 dpi; il sorgente ABC è salvato nel testo alternativo. Via chat: «Modifica il pentagramma 1: al posto di bc #c».' }
-    ]
-  },
-  mcp: {
-    headline: 'MCP',
-    title: 'Il tuo assistente IA scrive con te',
-    description:
-      'Con il Model Context Protocol, Claude, ChatGPT, Le Chat e altri assistenti IA lavorano direttamente nel documento che hai aperto in Euro-Office. Il plugin applica le modifiche – le vedi subito e puoi annullarle con Ctrl+Z.',
-    imageAlt: 'Un assistente IA ha aggiunto tramite MCP un terzo esercizio con la canzone «Es regnet» come pentagramma; il pannello mostra le chiamate MCP',
-    items: [
-      { title: 'Gli stessi strumenti', description: 'Tutti i blocchi, immagini, diagrammi, layout della pagina, verifica, modifica e pentagrammi – tutto viene controllato prima di arrivare nel documento.' },
-      { title: 'Solo i tuoi documenti', description: 'Con l’accesso tramite Nextcloud, un assistente raggiunge solo i documenti del proprio utente.' },
-      { title: 'Il controllo resta a te', description: 'Il tuo assistente raggiunge un documento solo finché il plugin vi è aperto. Lì disattivi l’accesso IA quando vuoi; l’autorizzazione la revochi in Nextcloud.' }
-    ],
-    clientsTitle: 'Testato',
-    clientsText: 'Con l’SDK TypeScript di MCP (protocollo 2026-07-28) e richieste in formato 2025, via HTTP e stdio. Gli assistenti ospitati come claude.ai, ChatGPT e Le Chat non sono ancora stati testati con un’installazione pubblica.'
-  },
-  companion: {
-    headline: 'Desktop',
-    title: 'L’app Worksheet Assistant per il tuo computer',
-    description:
-      'Le app desktop di Euro-Office e Nextcloud Office non hanno né un gestore di plugin né un server. L’app Worksheet Assistant si occupa di entrambe le cose: si installa come qualsiasi altra app, la avvii una volta – e poi lavora in modo invisibile in background. Niente terminale, niente browser.',
-    imageAlt: 'Finestra dell’app Worksheet Assistant, pagina «Übersicht» (panoramica): entrambi i passaggi completati – plugin nell’app desktop, IA collegata',
-    items: [
-      { title: 'Plugin configurato in automatico', description: 'Installa il plugin in Euro-Office e Nextcloud Office, lo collega e lo mantiene aggiornato – nessuna impostazione nell’editor.' },
-      { title: 'La tua IA con un clic', description: 'Collega Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code e LM Studio – senza chiave API. Qualsiasi altro programma di IA con MCP usa l’indirizzo mostrato.' },
-      { title: 'Immagini e aggiornamenti', description: 'Una cartella tutta tua per foto e grafici. La nuova versione si installa con un clic e, se vuoi, l’app si avvia insieme al computer. Su macOS è notarizzata da Apple.' }
-    ]
-  },
-  ways: {
-    headline: 'Casi d’uso',
-    title: 'Tre modi – un solo plugin',
-    description: 'Scegli dove lavori e quale IA vuoi usare. Puoi combinare tutti i modi.',
-    items: [
-      {
-        title: 'In Nextcloud',
-        badge: 'per le scuole',
-        description: 'Il plugin nell’Euro-Office di Nextcloud, con il piccolo server accanto. Ogni insegnante accede con il proprio account Nextcloud.',
-        bullets: ['Installazione con un solo comando (Nextcloud AIO)', 'Resta installato dopo gli aggiornamenti di AIO', 'Immagini personali nella cartella di Nextcloud'],
-        link: 'Installa in Nextcloud'
-      },
-      {
-        title: 'Sul tuo computer',
-        badge: 'Windows · macOS · Linux',
-        description: 'L’app desktop di Euro-Office o Nextcloud Office con l’app Worksheet Assistant – si installa come qualsiasi altra app, senza un server tuo.',
-        bullets: ['Installa e aggiorna il plugin da sola', 'Collega Claude, ChatGPT, Antigravity e altri con un clic', 'Senza chiave API'],
-        link: 'Scarica l’app'
-      },
-      {
-        title: 'Con il tuo assistente IA',
-        badge: 'MCP',
-        description: 'Claude, ChatGPT, Le Chat o un altro client MCP lavora direttamente nel documento aperto.',
-        bullets: ['Gli stessi strumenti della chat', 'Accesso tramite Nextcloud (OAuth) o password per le app', 'In locale senza accesso'],
-        link: 'Configura MCP'
-      }
-    ]
-  },
-  prompts: {
-    headline: 'Esempi',
-    title: 'Come parlare con Worksheet Assistant',
-    description: 'Bastano frasi normali. L’IA conosce la struttura del tuo documento e risponde nella tua lingua.',
-    groups: [
-      {
-        label: 'Schede didattiche',
-        items: [
-          'Crea una scheda sul ciclo dell’acqua per la classe quinta con tre esercizi, un testo da completare e un riquadro informativo.',
-          'Fanne un cruciverba con dieci parole e aggiungi in fondo una pagina con le soluzioni.',
-          'Riformula la consegna dell’esercizio 1 in modo che la capiscano gli alunni di terza.',
-          'Usa il design Classico e scrivi il nome della nostra scuola e i numeri di pagina nell’intestazione e nel piè di pagina.',
-          'Una scheda da colorare per la classe seconda: una città fatta di solidi geometrici, con la consegna di colorare di rosso tutti i cubi e di verde tutti i cilindri – e nella pagina delle soluzioni la città a colori.',
-          'Controlla la scheda ed elimina l’esercizio 3.'
-        ]
-      },
-      {
-        label: 'Immagini e diagrammi',
-        items: [
-          'Una scheda di lettura per la classe prima sugli animali del bosco – con un pittogramma accanto a ogni parola e le sillabe colorate.',
-          'Metti accanto al testo la foto di un legionario romano.',
-          'Disegna un cubo, un parallelepipedo e un cilindro in prospettiva cavaliera, con gli spigoli nascosti tratteggiati.',
-          'Disegna un diagramma delle classi UML con Conto, ContoCorrente e ContoRisparmio, in cui gli studenti completano l’ereditarietà.',
-          'Crea un diagramma di Nassi-Shneiderman per l’algoritmo di Euclide e, sotto, un diagramma di flusso vuoto da completare.',
-          'Un diagramma ER per studenti, corsi e insegnanti nella notazione di Chen.'
-        ]
-      },
-      {
-        label: 'Musica',
-        items: [
-          'Sotto l’esercizio 2 inserisci un pentagramma con c – f – g e, sotto, un pentagramma vuoto per ricopiare.',
-          'Mi serve un pentagramma: 4/4 bc1, f1, g2, be2, c1, c1',
-          'Modifica il pentagramma 1, per favore: al posto di bc #c',
-          'Aggiungi il testo al pentagramma 1: Fra Martino campanaro',
-          'Dopo l’esercizio 3 inserisci tre pentagrammi vuoti in chiave di basso.'
-        ]
-      }
-    ]
-  },
-  parts: {
-    headline: 'Cosa gira e dove',
-    title: 'Un plugin, un piccolo server – e l’IA che preferisci',
-    description: 'Il plugin non ha bisogno di un proprio server. Per la chat IA, le immagini e MCP si aggiunge un piccolo servizio – sul server o nell’app Worksheet Assistant sul tuo computer (lì con il tuo programma di IA al posto della chat).',
-    items: [
-      {
-        title: 'Plugin',
-        badge: 'sempre',
-        description: 'Solo file (≈ 2 MB) nella cartella dei plugin di Euro-Office. Funziona nell’editor nel browser o nell’app desktop.',
-        bullets: ['Impagina schede, grafici e diagrammi', 'Disegna pentagrammi, sezione musica completa', 'Esegue le chiamate MCP nel documento']
-      },
-      {
-        title: 'Server',
-        badge: 'per chat IA, immagini e MCP',
-        description: 'Un piccolo servizio (Docker, ≈ 30 MB di RAM) accanto a Nextcloud – oppure in background nell’app Worksheet Assistant sul tuo computer.',
-        bullets: ['La chiave API resta sul server', 'Accesso tramite Nextcloud, limite di richieste', 'Controlla i contenuti prima che arrivino nel documento']
-      },
-      {
-        title: 'Modello linguistico',
-        badge: 'opzionale',
-        description: 'Mistral (predefinito), OpenAI, Anthropic, qualsiasi API compatibile con OpenAI come Ollama – oppure il tuo assistente IA tramite MCP.',
-        bullets: ['Sostituibile senza modificare il plugin', 'Possibile con fornitore europeo o in locale', 'I costi li paghi al fornitore']
-      }
-    ]
-  },
-  install: {
-    headline: 'Installazione',
-    title: 'Pronto in tre passaggi',
-    description: 'Scegli la tua strada. Altre opzioni e tutte le impostazioni sono nel README.',
-    tabs: { nextcloud: 'Nextcloud AIO', desktop: 'App desktop', docker: 'Server proprio', mcp: 'Assistente IA (MCP)' },
-    nextcloud: [
-      {
-        title: 'Avvia il server',
-        description: 'Custodisce la chiave IA, cerca le immagini e fornisce l’endpoint MCP. Rendilo raggiungibile via HTTPS, ad es. come `https://arbeitsblatt.deine-schule.de`. Con `AUTH_MODE=nextcloud` ogni insegnante accede con il proprio account Nextcloud.',
-        codeLabel: 'Shell'
-      },
-      {
-        title: 'Installa il plugin',
-        description: 'Da eseguire sul server AIO. Lo script copia il plugin nel container di Euro-Office; con `--watch` lo reinstalla automaticamente dopo ogni aggiornamento di AIO. Con `--server` imposti l’indirizzo del passo 1: nessun insegnante deve conoscerlo.',
-        codeLabel: 'Shell (server AIO)'
-      },
-      {
-        title: 'Accedi nell’editor',
-        description: 'Apri un documento → **Plugins** → **Assistente schede** → **Mit Nextcloud anmelden** (accedi con Nextcloud) e consenti l’accesso nella finestra. Fatto. La scheda **Eigene KI** (la tua IA) spiega passo passo come collegare Claude, ChatGPT o Le Chat. Le immagini personali le metti nella cartella `Arbeitsblatt-Bilder` del tuo Nextcloud.'
-      }
-    ],
-    desktop: [
-      { title: 'Installa Euro-Office', description: 'Installa l’app desktop di Euro-Office o Nextcloud Office per Windows, macOS o Linux e avviala una volta.' },
-      {
-        title: 'Installa l’app Worksheet Assistant',
-        description: 'Scarica il programma di installazione per il tuo sistema e installa l’app come qualsiasi altra (macOS: trascinala in **Applicazioni**); si chiama **Worksheet Assistant**. All’avvio si apre la sua finestra: configura il plugin e lavora in modo invisibile in background. Su macOS l’app è notarizzata da Apple. Su Windows non è ancora firmata – se SmartScreen mostra un avviso: **Ulteriori informazioni → Esegui comunque**.'
-      },
-      {
-        title: 'Scegli la tua IA',
-        description: 'Nell’app, alla pagina **KI verbinden** (collega l’IA), fai clic su **Verbinden** accanto al tuo programma di IA – non serve una chiave API. Nella pagina **Bilder** (immagini) scegli una cartella di immagini tutta tua. Poi apri un documento in Euro-Office: **Plugins → Assistente schede**. Puoi chiudere la finestra – l’app continua a funzionare nell’area di notifica (macOS: barra dei menu).'
-      }
-    ],
-    docker: [
-      { title: 'Compila il plugin', description: 'Scarica l’archivio della release o compila il plugin da te.', codeLabel: 'Shell' },
-      {
-        title: 'Avvia il Document Server e il server',
-        description: '`deploy/` avvia Euro-Office con il plugin come volume, insieme al server. Nextcloud usa poi il Document Server come server esterno.',
-        codeLabel: 'Shell'
-      },
-      { title: 'Configura l’editor', description: 'Apri un documento → **Plugins** → **Assistente schede** → **Mit Nextcloud anmelden** (accedi con Nextcloud). Senza Nextcloud il plugin chiede una sola volta il codice di accesso (`PROXY_TOKEN`).' }
-    ],
-    mcp: [
-      {
-        title: 'Collega il documento',
-        description: 'Nel documento aperto apri **Plugins → Assistente schede**. Dopo l’accesso, l’accesso IA è attivo; la scheda **Eigene KI** (la tua IA; senza chat IA: **KI**) mostra l’indirizzo e una guida.'
-      },
-      {
-        title: 'Collega il tuo assistente IA',
-        description: 'Aggiungi l’indirizzo MCP: in Claude, ChatGPT o Le Chat come connettore personalizzato (accesso tramite Nextcloud), in Claude Code con un comando. L’app Worksheet Assistant collega Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code e LM Studio con un clic (pagina **KI verbinden**).',
-        codeLabel: 'Claude Code'
-      },
-      { title: 'Inizia subito', description: '«Crea nel documento aperto una scheda sulle frazioni per la prima media» – le modifiche compaiono subito nell’editor.' }
-    ],
-    readme: 'Tutte le opzioni nel README'
+    server: 'Vuoi configurare l’assistente per un’intera scuola in Nextcloud? Ecco come si fa.'
   },
   faq: {
-    headline: 'FAQ',
     title: 'Domande frequenti',
     items: [
       {
-        label: 'Il plugin ha bisogno di un proprio server?',
-        content:
-          'Il plugin in sé no – sono solo file serviti da Euro-Office. Chat IA, ricerca di immagini e MCP hanno bisogno del piccolo server; sul tuo computer questo ruolo lo svolge l’app Worksheet Assistant, con il tuo programma di IA al posto della chat. La sezione musica funziona senza alcun server.'
+        label: 'Quanto costa?',
+        content: 'L’assistente è gratuito. Il programma di IA lo metti tu. Dipende dal fornitore se il tuo abbonamento permette di collegare strumenti.'
       },
       {
-        label: 'Quale IA viene usata?',
-        content:
-          'Quella che configuri tu: Mistral (fornitore europeo, predefinito), OpenAI, Anthropic, qualsiasi API compatibile con OpenAI o un modello locale tramite Ollama. Oppure nessuna – in quel caso usi il tuo assistente IA tramite MCP.'
+        label: 'Posso ancora modificare una scheda finita?',
+        content: 'Sì, come qualsiasi altro documento. Oppure di’ all’IA che cosa vuoi cambiare: “Riformula l’esercizio 1 per la terza primaria” o “Trasforma l’esercizio 2 in un testo da completare”. In quel caso cambia solo quella parte. Allo stesso modo puoi modificare in seguito anche diagrammi, solidi e pentagrammi.'
       },
       {
-        label: 'Quali dati vengono inviati all’IA?',
-        content:
-          'A ogni richiesta in chat, la conversazione e la struttura del documento (testi, pentagrammi in ABC). Il server non salva conversazioni né documenti. Con MCP il tuo assistente IA legge il documento attraverso gli strumenti. Se non vuoi che nulla esca dalla tua rete, usa un modello locale.'
+        label: 'C’è anche una pagina con le soluzioni?',
+        content: 'Sì, se la chiedi. Le soluzioni sono su una pagina a parte con la stessa impaginazione, per testi da completare, giochi, scelta multipla e diagrammi.'
       },
       {
-        label: 'Da dove arrivano le immagini – e posso usarle?',
-        content:
-          'Da tre fonti: pittogrammi ARASAAC (CC BY-NC-SA, utilizzabili liberamente a scuola), Wikimedia Commons (licenze libere) e la tua cartella di immagini. Autore e licenza delle immagini libere compaiono automaticamente sotto l’immagine. Il server interroga solo gli indirizzi fissi di ARASAAC e Wikimedia e la tua cartella – l’IA non indica mai indirizzi da sé. Con `IMAGE_SOURCES` o nell’app disattivi le immagini da internet.'
+        label: 'Posso usare le immagini?',
+        content: 'I disegni di ARASAAC sono liberi per usi non commerciali, quindi anche per le lezioni. Le foto di Wikimedia Commons hanno licenze libere. Il nome dell’autore e la licenza compaiono automaticamente sotto l’immagine. Per le immagini della tua cartella la responsabilità è tua.'
       },
       {
-        label: 'Quali diagrammi di informatica esistono?',
-        content:
-          'Diagrammi UML delle classi, degli oggetti, di sequenza, di stato, di attività e dei casi d’uso, automi a stati finiti (deterministici e non deterministici), diagrammi di Nassi-Shneiderman secondo DIN 66261, diagrammi di flusso secondo DIN 66001 e diagrammi ER in notazione di Chen, (min,max) o a zampa di gallina. Ogni diagramma esiste anche da completare e con la soluzione.'
+        label: 'Il pulsante in Word è sparito. Che cosa faccio?',
+        content: 'Alcune versioni di Word non lo mostrano più dopo un riavvio. Lo ritrovi in **Home** e poi in **Componenti aggiuntivi**. Lì l’assistente si chiama **Worksheet Assistant**. L’app deve essere in funzione.'
       },
       {
-        label: 'Che cos’è MCP?',
-        content:
-          'Il Model Context Protocol è uno standard aperto che permette agli assistenti IA di usare strumenti. Il server mette a disposizione gli strumenti del plugin – così, ad esempio, Claude modifica il tuo documento aperto come se avessi usato la chat del plugin.'
+        label: 'Con che cosa è stato provato?',
+        content: 'Nel vero Euro-Office, su un computer con Linux e nel browser con Nextcloud. Inoltre l’app viene generata e controllata automaticamente per Windows e macOS. Microsoft Word è una novità e finora è stato provato solo in una simulazione. Se lì qualcosa non va, segnalalo su GitHub, per favore.'
       },
       {
-        label: 'Come accedono gli insegnanti?',
-        content:
-          'Con `AUTH_MODE=nextcloud`, con il proprio account Nextcloud: nel plugin con un clic (Nextcloud Login Flow), gli assistenti IA tramite OAuth con Nextcloud o con una password per le app. Ognuno raggiunge solo i propri documenti e le proprie immagini; l’accesso si può revocare in Nextcloud, in Dispositivi e sessioni.'
-      },
-      {
-        label: 'Funziona anche senza Nextcloud?',
-        content: 'Sì: con l’app desktop di Euro-Office o Nextcloud Office e l’app Worksheet Assistant, oppure con un tuo Document Server Euro-Office e un token di accesso condiviso.'
-      },
-      {
-        label: 'Posso modificare in seguito i contenuti inseriti?',
-        content:
-          'Sì. L’IA legge i contenuti e sostituisce esattamente le parti che indichi. Grafici, diagrammi, immagini e pentagrammi conservano la loro fonte nel testo alternativo e si possono modificare via chat; i pentagrammi anche nella sezione musica.'
-      },
-      {
-        label: 'Cosa succede quando Nextcloud AIO si aggiorna?',
-        content:
-          'AIO ricrea il container di Euro-Office e così i plugin aggiunti vengono rimossi. Con `--watch` lo script di installazione configura un piccolo servizio che reinstalla automaticamente il plugin dopo ogni riavvio.'
-      },
-      {
-        label: 'Come si aggiorna l’app?',
-        content:
-          'L’app Worksheet Assistant controlla regolarmente se c’è una nuova versione e la segnala nella sua finestra e nell’area di notifica (macOS: barra dei menu). Un clic la scarica e la installa – con il pacchetto .deb ricevi invece un link alla pagina di download. La nuova versione aggiorna automaticamente il plugin in Euro-Office.'
-      },
-      {
-        label: 'Con cosa è stato testato?',
-        content:
-          'Con Euro-Office 9.3.8 (Document Server e app desktop su Linux), Nextcloud 34 e Mistral – in modo automatizzato nell’editor reale. L’app Worksheet Assistant viene compilata e verificata automaticamente per Windows, macOS e Linux. Gli assistenti ospitati come claude.ai non sono ancora stati testati con un’installazione pubblica.'
-      },
-      {
-        label: 'È open source?',
-        content:
-          'Sì, con licenza MIT. Include abcjs, dagre e qrcode-generator (tutti MIT) e i file del plugin ONLYOFFICE (AGPL-3.0); l’app Worksheet Assistant contiene Node.js e pacchetti npm – tutti con i rispettivi testi di licenza.'
+        label: 'Chi c’è dietro?',
+        content: 'Un progetto open source con licenza MIT. Il codice sorgente è su GitHub.'
       }
     ]
   },
-  cta: {
-    title: 'Tutto pronto per la tua prossima scheda?',
-    description: 'Codice sorgente, release e documentazione dettagliata su GitHub.',
-    repo: 'Vai al repository',
-    releases: 'Releases'
+  server: {
+    meta: {
+      title: 'Assistente schede per le scuole: configurazione in Nextcloud',
+      description: 'Come configurare l’Assistente schede per un’intera scuola in Nextcloud: un piccolo server, un comando per il plugin e l’accesso con l’account Nextcloud.'
+    },
+    title: 'Per tutta la scuola in Nextcloud',
+    text: 'Questa pagina è per chi gestisce Nextcloud. A configurazione finita, gli insegnanti aprono un documento nel browser, fanno clic su **Sign in with Nextcloud** (accedi con Nextcloud) e cominciano.',
+    nextcloud: {
+      title: 'Nextcloud AIO',
+      text: 'Ti servono un Nextcloud con Euro-Office, un nome per il server (per esempio `worksheets.example.org`) e, se vuoi la chat nel documento, una chiave di un fornitore di IA.',
+      steps: [
+        { title: 'Avvia il server', text: 'Custodisce la chiave dell’IA, cerca le immagini e collega i programmi di IA ai documenti. Con `AUTH_MODE=nextcloud` ognuno accede con il proprio account Nextcloud. Rendi il server raggiungibile via HTTPS.', codeLabel: 'Sul server' },
+        { title: 'Installa il plugin', text: 'Lo script copia il plugin nel container di Euro-Office. Con `--watch` lo reinstalla dopo ogni aggiornamento di Nextcloud AIO. Con `--server` l’indirizzo è già impostato e nessuno deve conoscerlo.', codeLabel: 'Sul server AIO' },
+        { title: 'Provalo', text: 'Apri un documento, poi **Componenti**, **Assistente schede** e **Sign in with Nextcloud**. Gli insegnanti mettono le proprie immagini nella cartella `Arbeitsblatt-Bilder` del loro Nextcloud.' }
+      ]
+    },
+    own: {
+      title: 'Il tuo Document Server',
+      text: 'Senza Nextcloud AIO avvii insieme Euro-Office e il server. Funziona anche senza Nextcloud, con un codice di accesso condiviso.',
+      steps: [
+        { title: 'Compila il plugin', text: 'Scarica l’archivio della versione attuale o compila il plugin per conto tuo.', codeLabel: 'Terminale' },
+        { title: 'Avvia Euro-Office e il server', text: 'La cartella `deploy/` contiene entrambi. Poi inserisci il Document Server in Nextcloud come server esterno.', codeLabel: 'Terminale' },
+        { title: 'Accedi', text: 'Con Nextcloud come sopra. Senza Nextcloud il plugin chiede una sola volta il codice di accesso che hai impostato come `PROXY_TOKEN`.' }
+      ]
+    },
+    assistants: {
+      title: 'La tua IA al posto della chat',
+      text: 'Gli insegnanti possono collegare il proprio programma di IA ai documenti in Nextcloud. La guida è nel documento, alla voce **Own AI** (la tua IA).',
+      steps: [
+        { title: 'Claude, ChatGPT e Le Chat', text: 'Aggiungi l’indirizzo indicato lì come connettore personalizzato e accedi con l’account Nextcloud. Ognuno raggiunge solo i propri documenti aperti.' },
+        { title: 'Claude Code e altri programmi con MCP', text: 'Lo stesso indirizzo, con l’account Nextcloud o con una password di applicazione.', codeLabel: 'Claude Code' }
+      ]
+    },
+    faq: {
+      title: 'Domande sulla configurazione',
+      items: [
+        {
+          label: 'Quale IA può usare la chat nel documento?',
+          content: 'Mistral come fornitore nell’UE (l’impostazione predefinita), OpenAI, Anthropic, qualsiasi interfaccia compatibile con OpenAI o un tuo modello con Ollama. Oppure nessuna: in quel caso gli insegnanti lavorano con il proprio programma di IA.'
+        },
+        {
+          label: 'Quali dati arrivano all’IA?',
+          content: 'A ogni richiesta nella chat, la conversazione fino a quel momento e la struttura del documento con i suoi testi. Il server non salva né conversazioni né documenti. Se nulla deve uscire dalla scuola, usa un tuo modello.'
+        },
+        {
+          label: 'Come si toglie l’accesso a un programma?',
+          content: 'In Nextcloud, in **Impostazioni**, **Sicurezza**, **Dispositivi e sessioni**. L’accesso dei programmi di IA si può anche disattivare nel documento in qualsiasi momento.'
+        },
+        {
+          label: 'Di che cosa ha bisogno il server?',
+          content: 'Di molto poco: funziona come container Docker con circa 30 MB di memoria.'
+        },
+        {
+          label: 'Il collegamento con i programmi di IA nel cloud è stato provato?',
+          content: 'L’accesso e tutti gli strumenti vengono provati automaticamente. Claude, ChatGPT e Le Chat nel browser non sono ancora stati provati con un’installazione raggiungibile da internet.'
+        }
+      ]
+    },
+    readme: 'Tutte le impostazioni nel README'
   },
   footer: {
-    license: 'Worksheet Assistant · licenza MIT',
-    uses: 'usa abcjs, dagre e qrcode-generator (MIT) e l’SDK per plugin di ONLYOFFICE (AGPL-3.0) · Pittogrammi: Sergio Palao, ARASAAC (CC BY-NC-SA)',
+    license: 'Assistente schede, licenza MIT.',
+    uses: 'Contiene abcjs, dagre e qrcode-generator (MIT) e l’SDK per plugin di ONLYOFFICE (AGPL-3.0).',
+    pictures: 'Disegni: Sergio Palao, ARASAAC, CC BY-NC-SA.',
+    source: 'Codice sorgente su GitHub',
+    releases: 'Tutte le versioni',
+    changes: 'Novità',
     copy: 'Copia',
-    copied: 'Copiato',
-    zoom: 'Apri l’immagine a dimensione intera'
+    copied: 'Copiato'
   }
 }
 

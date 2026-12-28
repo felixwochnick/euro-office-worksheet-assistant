@@ -1,7 +1,7 @@
 // Project website for GitHub Pages (static, prerendered) in 7 languages.
 // The base URL is set by the Pages workflow: NUXT_APP_BASE_URL=/<repository>/
 
-const SITE = 'https://felixwochnick.github.io/euro-office-worksheet-assistant'
+const HOST = 'https://felixwochnick.github.io' // without the path: the base URL is added to the language links
 
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxtjs/i18n'],
@@ -11,7 +11,7 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      meta: [{ name: 'theme-color', content: '#4f46e5' }]
+      meta: [{ name: 'theme-color', content: '#1f3fa8' }]
     }
   },
 
@@ -19,7 +19,7 @@ export default defineNuxtConfig({
   i18n: {
     strategy: 'prefix_except_default',
     defaultLocale: 'de',
-    baseUrl: SITE,
+    baseUrl: HOST,
     locales: [
       { code: 'de', language: 'de-DE', name: 'Deutsch' },
       { code: 'en', language: 'en-US', name: 'English' },
@@ -36,8 +36,20 @@ export default defineNuxtConfig({
   nitro: {
     prerender: {
       crawlLinks: true,
-      routes: ['/', '/en', '/fr', '/es', '/it', '/nl', '/pl']
+      routes: ['', '/en', '/fr', '/es', '/it', '/nl', '/pl'].flatMap((l) => [l || '/', `${l}/server`])
     }
+  },
+
+  // Fonts are downloaded at build time and served with the site. Andika is made for people who learn to read; the
+  // answers in the gaps are written in the school handwriting of each country (Playwrite).
+  fonts: {
+    families: [
+      { name: 'Andika', provider: 'google', weights: [400, 700], styles: ['normal'], subsets: ['latin', 'latin-ext'], global: true },
+      ...['DE SAS', 'US Modern', 'FR Moderne', 'ES', 'IT Moderna', 'NL', 'PL'].map((country) => ({
+        // not split into subsets: Google lists them as "menu" and delivers them as "fallback"
+        name: `Playwrite ${country}`, provider: 'google' as const, weights: [400], styles: ['normal' as const], subsets: ['menu', 'fallback'], global: true
+      }))
+    ]
   },
 
   // Icons are bundled at build time (no requests to the Iconify API from the static site).
