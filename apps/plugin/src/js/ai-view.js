@@ -1,6 +1,6 @@
 /*
- * The tab "KI" (shown instead of the chat when the server has no model): can an assistant such as Claude or ChatGPT
- * work on this document, example requests to copy, and what it changed last.
+ * The tab "KI" (next to the chat: "Eigene KI"): can an assistant such as Claude or ChatGPT work on this document, how
+ * to connect one, example requests to copy, and what it changed last.
  */
 (function (window) {
   'use strict';
@@ -8,6 +8,13 @@
   var t = window.MusicI18n.t;
   var MAX_CHANGES = 50;
   var EXAMPLES = ['worksheet', 'change', 'music', 'check'];
+  // Guides for assistants that sign in with OAuth (texts: ai.guide.<id>.<step>, ai.guide.<id>.note)
+  var GUIDES = [
+    { id: 'claude', name: 'Claude', steps: 5, link: 'https://claude.ai/customize/connectors' },
+    { id: 'chatgpt', name: 'ChatGPT', steps: 5, link: 'https://chatgpt.com/plugins' },
+    { id: 'lechat', name: 'Le Chat (Mistral)', steps: 4, link: 'https://chat.mistral.ai' },
+    { id: 'other', name: '', steps: 2 }
+  ];
 
   function $(id) { return document.getElementById(id); }
 
@@ -95,9 +102,10 @@
 
   /**
    * @param {object} state
-   *   name: 'off' | 'signin' | 'connecting' | 'connected' | 'no-app' | 'no-server' | 'refused' | 'unavailable'
+   *   name: 'off' | 'connecting' | 'connected' | 'no-app' | 'no-server' | 'refused' | 'unavailable'
    *   local: the app on this computer is the server
    *   url: MCP address for the AI program
+   *   auth: how AI programs sign in at the server: 'none' | 'token' | 'app_password' | 'oauth+app_password'
    *   detail: technical reason of an error
    */
   AiView.prototype.update = function (state) {
@@ -111,14 +119,17 @@
     if (box.getAttribute('data-state') !== s.name) box.setAttribute('data-state', s.name);
     $('ai-title').textContent = t('ai.title.' + s.name);
     $('ai-text').textContent = t(s.name === 'refused' && s.local ? 'ai.text.refusedApp' : 'ai.text.' + s.name, { detail: s.detail || '–' });
-    var action = s.name === 'off' ? 'ai.enable' : s.name === 'signin' || (s.name === 'refused' && !s.local) ? 'ai.openSettings' : '';
+    var action = s.name === 'off' ? 'ai.enable' : s.name === 'refused' && !s.local ? 'ai.openSettings' : '';
     $('ai-action').classList.toggle('hidden', !action);
     if (action) $('ai-action').textContent = t(action);
     $('ai-off').classList.toggle('hidden', s.name !== 'connected');
     $('ai-activity').textContent = s.name === 'connected' && this.lastActive ? t('ai.lastActive', { time: this.lastActive }) : '';
     // How the own AI gets connected: the app does it, for a server its address is needed.
     $('ai-connect').classList.toggle('hidden', s.name === 'unavailable');
-    $('ai-connect-text').textContent = t(s.local ? 'ai.connectApp' : 'ai.connectUrl');
+    var oauth = !s.local && /oauth/.test(s.auth || '');
+    $('ai-connect-text').textContent = t(s.local ? 'ai.connectApp' : oauth ? 'ai.connectGuide' : s.auth === 'app_password' ? 'ai.connectPassword' : 'ai.connectToken');
+    $('ai-guide').classList.toggle('hidden', !oauth);
+    if (oauth) this.renderGuide(s.url);
     $('ai-url-row').classList.toggle('hidden', !!s.local || !s.url);
     $('ai-url').textContent = s.url || '';
     document.querySelectorAll('.ai-example').forEach(function (b) {
@@ -126,6 +137,37 @@
       b.title = t('ai.copy');
     });
     $('ai-empty').classList.toggle('hidden', $('ai-list').children.length > 0);
+  };
+
+  /** One foldable guide per assistant. Built again only for another language or address: opened ones stay open. */
+  AiView.prototype.renderGuide = function (url) {
+    var box = $('ai-guide');
+    var version = window.MusicI18n.getLanguage() + ' ' + url;
+    if (box.getAttribute('data-version') === version) return;
+    box.setAttribute('data-version', version);
+    box.textContent = '';
+    GUIDES.forEach(function (g) {
+      var details = el('details');
+      details.setAttribute('data-id', g.id);
+      details.appendChild(el('summary', '', g.name || t('ai.guide.other')));
+      var list = el('ol');
+      for (var i = 1; i <= g.steps; i++) {
+        var li = el('li', '', t('ai.guide.' + g.id + '.' + i));
+        if (i === 1 && g.link) {
+          li.appendChild(document.createTextNode(' '));
+          var a = el('a', '', g.link.replace('https://', ''));
+          a.href = g.link;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          li.appendChild(a);
+        }
+        if (g.id === 'other' && i === 2) li.appendChild(el('code', 'command', 'claude mcp add --transport http worksheet-assistant ' + url));
+        list.appendChild(li);
+      }
+      details.appendChild(list);
+      details.appendChild(el('p', '', t('ai.guide.' + g.id + '.note')));
+      box.appendChild(details);
+    });
   };
 
   /** A tool call of an AI program: changes and errors are listed, reading only shows that the connection works. */

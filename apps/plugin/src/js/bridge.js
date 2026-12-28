@@ -55,7 +55,7 @@
   /** (Re)connect according to the current settings. */
   Bridge.prototype.update = function () {
     var s = this.opts.getSettings();
-    var want = !!(s.mcpEnabled && s.proxyUrl && /^https?:\/\//i.test(s.proxyUrl) && typeof window.WebSocket === 'function');
+    var want = !!(s.mcpEnabled && s.token && s.proxyUrl && /^https?:\/\//i.test(s.proxyUrl) && typeof window.WebSocket === 'function');
     var key = want ? s.proxyUrl + '|' + s.token : '';
     if (this.wanted && key === this.key && this.ws) return;
     this.stop();
@@ -90,7 +90,7 @@
     this.ws = ws;
     this.setStatus('connecting');
     ws.onopen = function () {
-      ws.send(JSON.stringify({ type: 'hello', token: s.token, document: { title: documentTitle() }, client: { version: '0.10.0' } }));
+      ws.send(JSON.stringify({ type: 'hello', token: s.token, document: { title: documentTitle() }, client: { version: '0.11.0' } }));
     };
     ws.onmessage = function (ev) {
       var msg;

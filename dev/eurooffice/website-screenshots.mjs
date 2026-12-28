@@ -238,13 +238,13 @@ async function openSession({ title, width = 1440, height = 900 }) {
     if (!plugin) await page.waitForTimeout(200);
   }
   if (!plugin) throw new Error('plugin panel did not open');
+  for (const value of [PROXY_URL, PROXY_TOKEN]) {
+    await plugin.locator(`#sign-in[data-state=${value === PROXY_URL ? 'address' : 'token'}]`).waitFor();
+    await plugin.locator('#si-input').fill(value);
+    await plugin.locator('#si-next').click();
+  }
   await plugin.locator('#chat-text').waitFor();
   await plugin.locator('.tab[data-tab=settings]').click();
-  await plugin.locator('#s-url').fill(PROXY_URL);
-  await plugin.locator('#s-token').fill(PROXY_TOKEN);
-  await plugin.locator('#s-save').click();
-  await page.waitForTimeout(500);
-  await plugin.locator('#s-mcp').check();
   await plugin.locator('#s-mcp-status.ok').waitFor({ timeout: 15000 });
   // no blinking text cursor in the pictures
   await editor.addStyleTag({ content: '#id_target_cursor { visibility: hidden !important; }' });

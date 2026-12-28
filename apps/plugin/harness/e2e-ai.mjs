@@ -1,65 +1,14 @@
 #!/usr/bin/env node
 /*
  * End-to-end test of the panel without a chat (tab "KI"): a server without a model, once as on a school server and
- * once as with the app on the same computer. Starts the static file server and the servers itself on free ports.
- *
- * Prerequisites: pnpm install, bash scripts/build.sh, pnpm --filter @worksheet-assistant/server build,
- *                a Chromium/Chrome binary (CHROMIUM_PATH, default /usr/bin/chromium)
+ * once as with the app on the same computer. Prerequisites: see e2e-lib.mjs.
  *
  *   pnpm e2e:ai [<screenshot-prefix>]
  */
-import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { TOKEN, freePort, stop, until, withHarness } from './e2e-lib.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const shot = process.argv[2];
-const TOKEN = 'e2e-token-0123456789abcdef';
-const KEY = 'music-notation-plugin.settings.v1';
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'worksheet-e2e-ai-'));
-const children = new Set();
-
-const freePort = () => new Promise((resolve, reject) => {
-  const s = net.createServer();
-  s.once('error', reject);
-  s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
-});
-
-async function until(check, what, ms = 15000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    if (await Promise.resolve().then(check).catch(() => false)) return;
-    if (Date.now() > end) throw new Error(`timeout: ${what}`);
-    await new Promise((r) => setTimeout(r, 100));
-  }
-}
-
-function start(args, env, cwd = root) {
-  const child = spawn(process.execPath, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'inherit'] });
-  children.add(child);
-  child.once('exit', () => children.delete(child));
-  return child;
-}
-
-const stop = (child) => new Promise((resolve) => {
-  if (child.exitCode !== null || child.signalCode) { resolve(); return; }
-  child.once('exit', resolve);
-  child.kill('SIGKILL');
-});
-
-async function startServer(port, authMode, harnessPort) {
-  const child = start(['build/src/server.js'], {
-    LLM_PROVIDER: 'none', AUTH_MODE: authMode, PROXY_TOKEN: TOKEN, PORT: String(port), HOST: '127.0.0.1', LOG_LEVEL: 'warn',
-    CORS_ORIGINS: `http://localhost:${harnessPort}`, DATA_DIR: dataDir, IMAGE_SOURCES: '', IMAGE_FOLDER: '',
-  }, path.join(root, 'apps/server'));
-  await until(async () => (await fetch(`http://127.0.0.1:${port}/healthz`)).ok, 'server is up');
-  return child;
-}
 
 let rpcId = 0;
 /** One MCP tool call, as an AI client sends it. */
@@ -78,36 +27,9 @@ async function mcp(port, name, args) {
   return JSON.parse(data ? data[1] : text);
 }
 
-const [harnessPort, remotePort, localPort] = [await freePort(), await freePort(), await freePort()];
-const BASE = `http://localhost:${harnessPort}/apps/plugin/harness/`;
-let browser;
-try {
-  start(['scripts/serve.mjs', String(harnessPort)], {});
-  await Promise.all([
-    startServer(remotePort, 'token', harnessPort),
-    until(async () => (await fetch(BASE)).ok, 'harness is up'),
-  ]);
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
-
-  /** The harness with the given plugin settings; localConfig = what the app writes into local-config.js. */
-  async function open(settings, localConfig) {
-    const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `http://localhost:${harnessPort}` });
-    await context.addInitScript(([key, value]) => {
-      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value));
-    }, [KEY, settings]);
-    if (localConfig) {
-      await context.route('**/worksheet-assistant/local-config.js', (route) => route.fulfill({
-        contentType: 'text/javascript', body: `window.WORKSHEET_LOCAL = ${JSON.stringify(localConfig)};`,
-      }));
-    }
-    context.setDefaultTimeout(10000);
-    const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(BASE);
-    return { context, page, errors, frame: page.frameLocator('#panel') };
-  }
+await withHarness(async ({ startServer, open }) => {
+  const [remotePort, localPort] = [await freePort(), await freePort()];
+  await startServer(remotePort, { AUTH_MODE: 'token' });
   const state = (frame, name) => frame.locator(`#ai-state[data-state="${name}"]`).waitFor({ timeout: 15000 });
 
   // ---- 1) A server without a model: "KI" instead of the chat, access is switched on by the user ----
@@ -169,6 +91,7 @@ try {
     await frame.locator('.tab[data-tab=settings]').click();
     assert.equal(await frame.locator('#s-mcp').isChecked(), false, 'same switch in the settings');
     assert.equal(await frame.locator('#s-auto').isVisible(), false);
+    await frame.locator('#s-advanced summary').click();
     await frame.locator('#s-test').click();
     await frame.locator('#s-status.ok').waitFor();
     assert.doesNotMatch(await frame.locator('#s-status').textContent(), /Modell|none/);
@@ -191,18 +114,7 @@ try {
     console.log('ok - access off, settings without the chat, English');
   };
 
-  // ---- 2) No sign-in yet: the panel says so instead of showing a connection error ----
-  const signedOut = async () => {
-    const { context, frame, errors } = await open({ proxyUrl: `http://127.0.0.1:${remotePort}`, token: '', mcpEnabled: true });
-    await state(frame, 'signin');
-    await frame.locator('#ai-action').click();
-    await frame.locator('#s-token').waitFor();
-    assert.deepEqual(errors, []);
-    await context.close();
-    console.log('ok - no access data yet: leads to the settings');
-  };
-
-  // ---- 3) The app on this computer: not running yet, started, stopped, started again ----
+  // ---- 2) The app on this computer: not running yet, started, stopped, started again ----
   const withApp = async () => {
     const local = { proxyUrl: `http://127.0.0.1:${localPort}`, token: TOKEN, companion: true };
     const { context, page, errors, frame } = await open({ language: 'de' }, local);
@@ -219,7 +131,7 @@ try {
     assert.deepEqual(seen, ['no-app']);
     if (shot) await page.screenshot({ path: `${shot}-no-app.png` });
 
-    let app = await startServer(localPort, 'local', harnessPort);
+    let app = await startServer(localPort, { AUTH_MODE: 'local' });
     await state(frame, 'connected');
     assert.equal(await frame.locator('#ai-url').isVisible(), false, 'the app connects the AI, no address to copy');
     assert.match(await frame.locator('#ai-connect').textContent(), /KI verbinden/);
@@ -227,7 +139,7 @@ try {
     await stop(app);
     await state(frame, 'no-app');
     await new Promise((r) => setTimeout(r, 12000)); // long enough for the retries to slow down
-    app = await startServer(localPort, 'local', harnessPort);
+    app = await startServer(localPort, { AUTH_MODE: 'local' });
     const started = Date.now();
     await state(frame, 'connected');
     assert.ok(Date.now() - started < 7000, `connected again after ${Date.now() - started} ms`);
@@ -239,9 +151,5 @@ try {
   };
 
   // Independent of each other (own browser profiles and servers)
-  await Promise.all([onServer(), signedOut(), withApp()]);
-} finally {
-  if (browser) await browser.close();
-  await Promise.all([...children].map(stop));
-  fs.rmSync(dataDir, { recursive: true, force: true });
-}
+  await Promise.all([onServer(), withApp()]);
+});

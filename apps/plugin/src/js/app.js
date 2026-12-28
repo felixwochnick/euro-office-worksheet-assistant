@@ -1,5 +1,6 @@
 /*
- * Panel UI: chat view (or the tab "KI" when the server has no model, see ai-view.js), manual ABC editor, settings.
+ * Panel UI: chat view and/or the tab "KI" for the user's own AI program (ai-view.js), both behind the sign-in
+ * (sign-in.js); manual ABC editor, settings.
  */
 (function (window) {
   'use strict';
@@ -28,18 +29,23 @@
 
   // Tool calls that do not change the document
   var READ_ONLY = ['get_document_outline', 'get_elements', 'check_worksheet'];
+  // The server did not answer: ask again after this time.
+  var RETRY_MS = 15000;
 
   var settings = Settings.load();
   var agent = null;
   var bridge = null;
   var aiView = null;
+  var signIn = null;
   // Last state of the bridge: { status, detail }
   var access = { status: 'off', detail: null };
-  // GET /v1/meta of the configured proxy (auth mode, MCP, chat available); null = unknown / old proxy.
-  var meta = null;
-  // The same for the saved address: "meta" may belong to one that is being typed in the settings.
+  // GET /v1/meta of the server at the saved address (auth mode, MCP, chat available); null = unknown
   var savedMeta = null;
-  var login = null;
+  // The saved address for which savedMeta is the answer (null: it did not answer); '' = not asked yet
+  var askedUrl = '';
+  // The same for the address in the settings form, which may be a new one
+  var formMeta = null;
+  var retryTimer = null;
   var chatGeneration = 0;
   var started = false;
 
@@ -67,8 +73,10 @@
   // Tabs
   // ---------------------------------------------------------------------------
   function openTab(name) {
+    // The chat and "KI" need the server: the sign-in stands in front of them until the panel may use it.
+    var view = (name === 'chat' || name === 'ai') && signIn && signIn.visible() ? 'sign-in' : 'view-' + name;
     document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === name); });
-    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + name); });
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('active', v.id === view); });
     if (name === 'manual') loadOutlineOptions();
     // Messages added while the chat was hidden (e.g. MCP calls) did not scroll the log.
     if (name === 'chat') { var log = $('chat-log'); log.scrollTop = log.scrollHeight; }
@@ -82,16 +90,31 @@
 
   function tabButton(name) { return document.querySelector('.tab[data-tab=' + name + ']'); }
 
-  /** The first tab: the chat, or "KI" when the server has no model (always with the app on this computer). */
+  function firstTab() { return tabButton('chat').classList.contains('hidden') ? 'ai' : 'chat'; }
+
+  function isNextcloud(m) { return !!(m && m.auth_mode === 'nextcloud'); }
+
+  /**
+   * The tabs: the chat when the server has a model (never with the app on this computer), "KI" when it has none. With
+   * Nextcloud both, because everybody can connect an own assistant there.
+   */
   function updateMode() {
-    var ai = savedMeta ? savedMeta.chat === false : usesApp();
-    var active = tabButton(ai ? 'chat' : 'ai').classList.contains('active');
-    tabButton('chat').classList.toggle('hidden', ai);
+    var chat = savedMeta ? savedMeta.chat !== false : !usesApp();
+    var ai = !chat || (isNextcloud(savedMeta) && !!savedMeta.mcp);
+    var active = document.querySelector('.tab.active').getAttribute('data-tab');
+    tabButton('chat').classList.toggle('hidden', !chat);
     tabButton('ai').classList.toggle('hidden', !ai);
-    if (active) openTab(ai ? 'ai' : 'chat');
+    tabButton('ai').setAttribute('data-i18n', chat ? 'tab.ownAi' : 'tab.ai');
+    tabButton('ai').textContent = t(chat ? 'tab.ownAi' : 'tab.ai');
     // Changes of an AI program are never previewed: the switch only concerns the chat.
-    $('s-auto-field').classList.toggle('hidden', ai);
+    $('s-auto-field').classList.toggle('hidden', !chat);
+    updateSignIn();
+    openTabIfChanged(tabButton(active).classList.contains('hidden') ? firstTab() : active);
     updateAiView();
+  }
+
+  function openTabIfChanged(name) {
+    if (!tabButton(name).classList.contains('active')) openTab(name);
   }
 
   function updateAiView() {
@@ -102,12 +125,13 @@
     if (name === 'no-server' && usesApp()) name = 'no-app';
     if (name === 'off' && settings.mcpEnabled) name = 'connecting'; // the bridge starts in a moment
     if (savedMeta && !savedMeta.mcp) name = 'unavailable';
-    else if (!settings.proxyUrl || (!settings.token && !usesApp())) name = 'signin';
-    aiView.update({ name: name, detail: detail, local: usesApp(), url: mcpUrl() });
+    aiView.update({
+      name: name, detail: detail, local: usesApp(), url: mcpUrl(), auth: (savedMeta && savedMeta.mcp && savedMeta.mcp.auth) || ''
+    });
   }
 
   function setAccess(on) {
-    settings = Settings.save({ mcpEnabled: on });
+    settings = Settings.save({ mcpEnabled: on, accessOff: !on });
     $('s-mcp').checked = on;
     if (bridge) bridge.update();
   }
@@ -115,7 +139,91 @@
   function initAiView() {
     aiView = new window.WorksheetAiView.AiView({
       onEnable: setAccess,
-      onSettings: function () { openTab('settings'); }
+      onSettings: function () { $('s-advanced').open = true; openTab('settings'); }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sign-in
+  // ---------------------------------------------------------------------------
+  /** What is missing before the panel can use the server, see SignIn.update(). */
+  function signInState() {
+    var managed = Settings.managedUrl();
+    var state = { name: 'hidden', url: settings.proxyUrl, managed: !!managed && managed === settings.proxyUrl };
+    if (usesApp()) return state;
+    if (!settings.proxyUrl) state.name = 'address';
+    // Signed in already: no card that disappears again after a moment.
+    else if (askedUrl !== settings.proxyUrl) state.name = settings.token && !signIn.visible() ? 'hidden' : 'loading';
+    else if (!savedMeta) state.name = 'unreachable';
+    else if (!settings.token) state.name = isNextcloud(savedMeta) ? 'nextcloud' : 'token';
+    return state;
+  }
+
+  function updateSignIn() {
+    if (!signIn) return;
+    var state = signInState();
+    signIn.update(state);
+    clearTimeout(retryTimer);
+    if (state.name === 'unreachable') retryTimer = setTimeout(function () { refreshMeta(settings.proxyUrl); }, RETRY_MS);
+  }
+
+  /** Save values that belong to the connection and use them (other fields of the settings may be half edited). */
+  function saveConnection(values) {
+    var before = settings.proxyUrl;
+    settings = Settings.save(values);
+    if (settings.proxyUrl !== before) { savedMeta = null; askedUrl = ''; $('s-url').value = settings.proxyUrl; }
+    $('s-token').value = settings.token;
+    $('s-mcp').checked = settings.mcpEnabled;
+    updateAuthUi();
+    if (bridge) bridge.update();
+  }
+
+  /** Signed in or the access code accepted: the user's AI program may work here, too, unless it was switched off. */
+  function signedIn(token, userName) {
+    var values = { token: token, userName: userName };
+    if (savedMeta && savedMeta.mcp && !settings.accessOff) values.mcpEnabled = true;
+    saveConnection(values);
+  }
+
+  /** The server does not know the sign-in any more (signed out in Nextcloud, or it expired). */
+  function signInExpired() {
+    if (!settings.token) return;
+    saveConnection({ token: '', userName: '' });
+    signIn.notice(t('signin.again'));
+  }
+
+  function useAddress(text) {
+    var url = Settings.normalizeUrl(text);
+    if (!url) { signIn.error(t('signin.badAddress')); return; }
+    signIn.busy(true);
+    readMeta(url).then(function (m) {
+      signIn.busy(false);
+      if (!m) { signIn.error(t('signin.noServer', { url: url })); return; }
+      if (url !== settings.proxyUrl) saveConnection({ proxyUrl: url, token: '', userName: '' });
+      setMeta(url, m);
+    });
+  }
+
+  function useCode(code) {
+    signIn.busy(true);
+    window.MusicAgent.testConnection({ proxyUrl: settings.proxyUrl, token: code }).then(function () {
+      signIn.busy(false);
+      signedIn(code, '');
+    }, function (err) {
+      signIn.busy(false);
+      signIn.error(err && err.kind === 'auth' ? t('signin.badCode') : errorText(err));
+    });
+  }
+
+  function initSignIn() {
+    signIn = new window.WorksheetSignIn.SignIn({
+      request: function (url, path, body) { return window.MusicAgent.request({ proxyUrl: url, token: '' }, path, body, null); },
+      errorText: errorText,
+      onAddress: useAddress,
+      onCode: useCode,
+      onSignedIn: function (r) { if (r.url === settings.proxyUrl) signedIn(r.token, r.userName); },
+      onRetry: function () { askedUrl = ''; refreshMeta(settings.proxyUrl); updateSignIn(); },
+      onChange: function () { openTab(document.querySelector('.tab.active').getAttribute('data-tab')); }
     });
   }
 
@@ -256,6 +364,14 @@
     $('chat-send').disabled = on;
   }
 
+  function resetChat() {
+    chatGeneration++;
+    agent.reset();
+    setLoading(false);
+    $('chat-log').innerHTML = '';
+    addChat('assistant', t('chat.welcome'));
+  }
+
   function initChat() {
     agent = new window.MusicAgent.ChatAgent({
       getSettings: function () { return settings; },
@@ -292,11 +408,6 @@
     function send() {
       var text = $('chat-text').value.trim();
       if (!text || agent.busy) return;
-      if (!settings.proxyUrl || !settings.token) {
-        addChat('error', t('chat.notConfigured'));
-        return;
-      }
-      if (savedMeta && savedMeta.chat === false) { addChat('error', t('chat.disabled')); return; }
       $('chat-text').value = '';
       addChat('user', text);
       setLoading(true);
@@ -306,6 +417,11 @@
       }, function (err) {
         if (gen !== chatGeneration) return; // chat was reset meanwhile
         setLoading(false);
+        if (err && err.kind === 'auth' && isNextcloud(savedMeta)) {
+          if (!$('chat-text').value) $('chat-text').value = text; // to be sent again after signing in
+          signInExpired();
+          return;
+        }
         addChat(err && err.kind === 'aborted' ? 'tool' : 'error', errorText(err));
       });
     }
@@ -315,13 +431,7 @@
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     });
     $('chat-stop').addEventListener('click', function () { agent.abort(); });
-    $('chat-new').addEventListener('click', function () {
-      chatGeneration++;
-      agent.reset();
-      setLoading(false);
-      $('chat-log').innerHTML = '';
-      addChat('assistant', t('chat.welcome'));
-    });
+    $('chat-new').addEventListener('click', resetChat);
     addChat('assistant', t('chat.welcome'));
     // A plugin update hidden by the Document Server's service worker cache (see update-check.js).
     if (window.WorksheetUpdate) {
@@ -330,6 +440,7 @@
         var text = t('update.reopen', { from: r.from || '?', to: r.to });
         addChat('error', text);
         aiView.notice(text);
+        signIn.notice(text);
       });
     }
   }
@@ -562,10 +673,21 @@
     });
   }
 
+  /** The address in the form, or null when it is not one. An empty field stands for the preset address. */
+  function formUrl() {
+    var url = Settings.normalizeUrl($('s-url').value);
+    return url === '' ? Settings.presetUrl() : url;
+  }
+
   function readSettingsForm() {
+    var url = formUrl();
+    var token = $('s-token').value.trim();
+    // The sign-in of a Nextcloud user or of the app belongs to one server and must not be sent to another one.
+    var foreign = url !== settings.proxyUrl && token === settings.token && (settings.userName || isNextcloud(savedMeta) || usesApp());
     return {
-      proxyUrl: $('s-url').value,
-      token: $('s-token').value.trim(),
+      proxyUrl: url,
+      token: foreign ? '' : token,
+      userName: foreign || token !== settings.token ? '' : settings.userName,
       autoInsert: $('s-auto').checked,
       widthCm: Number($('s-width').value),
       dpi: Number($('s-dpi').value),
@@ -580,10 +702,8 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Proxy capabilities, Nextcloud sign-in and MCP bridge
+  // What the server offers, and the MCP bridge
   // ---------------------------------------------------------------------------
-  function isNextcloud() { return !!(meta && meta.auth_mode === 'nextcloud'); }
-
   /** Connected to the app on this computer (desktop editors): address and token come from local-config.js. */
   function usesApp() {
     var local = Settings.local && Settings.local();
@@ -596,36 +716,44 @@
   }
 
   function updateAuthUi() {
-    var nc = isNextcloud();
+    var nc = isNextcloud(savedMeta);
     var companion = usesApp();
     $('s-companion').classList.toggle('hidden', !companion);
     $('s-origin-hint').classList.toggle('hidden', companion);
     $('s-nc').classList.toggle('hidden', !nc);
-    $('s-token-field').classList.toggle('hidden', nc || companion);
-    var signedIn = nc && !!settings.token;
-    $('s-nc-user').textContent = signedIn ? t('settings.ncSignedIn', { name: settings.userName || '?' }) : '';
-    $('s-nc-login').classList.toggle('hidden', signedIn);
-    $('s-nc-logout').classList.toggle('hidden', !signedIn);
+    $('s-token-field').classList.toggle('hidden', companion || isNextcloud(formMeta));
+    var known = nc && !!settings.token;
+    $('s-nc-user').textContent = known ? t('settings.ncSignedIn', { name: settings.userName || '?' }) : t('settings.ncSignedOut');
+    $('s-nc-login').classList.toggle('hidden', known);
+    $('s-nc-logout').classList.toggle('hidden', !known);
     $('s-mcp-url').textContent = mcpUrl() || '–';
-    $('s-mcp').disabled = !!(meta && !meta.mcp);
+    $('s-mcp').disabled = !!(savedMeta && !savedMeta.mcp);
     updateMode();
   }
 
-  /** Read GET /v1/meta (public) of the proxy. Proxies before 0.3 do not have it (token mode, no MCP). */
-  function refreshMeta(proxyUrl) {
-    if (!proxyUrl) { meta = null; if (!settings.proxyUrl) savedMeta = null; updateAuthUi(); return Promise.resolve(null); }
-    return window.MusicAgent.request({ proxyUrl: proxyUrl, token: '' }, '/v1/meta', null, null).then(function (m) {
-      meta = m;
+  /** GET /v1/meta (public), null without an answer. Servers before 0.3 do not have it (token mode, no MCP). */
+  function readMeta(url) {
+    if (!url) return Promise.resolve(null);
+    return window.MusicAgent.request({ proxyUrl: url, token: '' }, '/v1/meta', null, null).then(function (m) {
+      return m && m.auth_mode ? m : null;
     }, function (err) {
-      meta = err && err.status === 404 ? { auth_mode: 'token', chat: true, mcp: null } : null;
-    }).then(function () {
-      if (proxyUrl === settings.proxyUrl) savedMeta = meta;
-      updateAuthUi();
-      return meta;
+      return err && err.status === 404 ? { auth_mode: 'token', chat: true, mcp: null } : null;
     });
   }
 
+  function setMeta(url, m) {
+    if (url === settings.proxyUrl) { savedMeta = m; askedUrl = url; }
+    if (url === formUrl()) formMeta = m;
+    updateAuthUi();
+    if (access.status === 'auth' && isNextcloud(savedMeta)) signInExpired();
+  }
+
+  function refreshMeta(url) {
+    return readMeta(url).then(function (m) { setMeta(url, m); return m; });
+  }
+
   function showMcpStatus(status, detail) {
+    if (status === 'auth' && isNextcloud(savedMeta)) { signInExpired(); return; }
     // While it keeps trying, the reason stays visible instead of alternating with "Verbinde …".
     if (!(status === 'connecting' && access.status === 'error')) access = { status: status, detail: detail };
     updateAiView();
@@ -662,64 +790,11 @@
     bridge.update();
   }
 
-  function stopLogin() {
-    if (login) { clearTimeout(login.timer); login = null; }
-  }
-
-  function startNextcloudLogin() {
-    stopLogin();
-    var proxyUrl = String($('s-url').value || '').trim().replace(/\/+$/, '');
-    var status = $('s-nc-status');
-    show(status, '…', '');
-    // Open the window right away (popup blockers allow it only during the click).
-    var win = null;
-    try { win = window.open('about:blank', '_blank'); } catch (e) { win = null; }
-    window.MusicAgent.request({ proxyUrl: proxyUrl, token: '' }, '/v1/auth/login', {}, null).then(function (r) {
-      if (win) { try { win.location.href = r.login_url; } catch (e) { win = null; } }
-      status.textContent = '';
-      status.className = 'message';
-      status.appendChild(document.createTextNode(t('settings.ncWaiting') + ' '));
-      var a = document.createElement('a');
-      a.href = r.login_url;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.textContent = t('settings.ncOpenLink');
-      status.appendChild(a);
-      var me = login = { flowId: r.flow_id, until: Date.now() + 20 * 60000, timer: null };
-      (function poll() {
-        if (login !== me) return;
-        if (Date.now() > me.until) { stopLogin(); show(status, t('settings.ncExpired'), 'error'); return; }
-        window.MusicAgent.request({ proxyUrl: proxyUrl, token: '' }, '/v1/auth/login/poll', { flow_id: me.flowId }, null).then(function (p) {
-          if (login !== me) return;
-          if (!p || !p.done) { me.timer = setTimeout(poll, 2000); return; }
-          stopLogin();
-          try { if (win && !win.closed) win.close(); } catch (e) {}
-          settings = Settings.save({ proxyUrl: proxyUrl, token: p.token, userName: (p.user && (p.user.display_name || p.user.id)) || '' });
-          fillSettings();
-          show(status, t('settings.ncDone'), 'ok');
-          if (bridge) bridge.update();
-        }, function (err) {
-          if (login !== me) return;
-          // Rate limit or a short network problem: keep waiting.
-          if (err && (err.status === 429 || err.kind === 'network')) { me.timer = setTimeout(poll, 5000); return; }
-          stopLogin();
-          show(status, err && err.status === 404 ? t('settings.ncExpired') : errorText(err), 'error');
-        });
-      })();
-    }, function (err) {
-      try { if (win) win.close(); } catch (e) {}
-      show(status, errorText(err), 'error');
-    });
-  }
-
   function nextcloudLogout() {
-    stopLogin();
     var old = { proxyUrl: settings.proxyUrl, token: settings.token };
-    settings = Settings.save({ token: '', userName: '' });
-    fillSettings();
-    if (bridge) bridge.update();
-    if (old.proxyUrl && old.token) window.MusicAgent.request(old, '/v1/auth/logout', {}, null).catch(function () {});
-    $('s-nc-status').className = 'message hidden';
+    saveConnection({ token: '', userName: '' });
+    resetChat();
+    window.MusicAgent.request(old, '/v1/auth/logout', {}, null).catch(function () { /* the server deletes it when it is used next */ });
   }
 
   function initSettings() {
@@ -735,32 +810,33 @@
     });
     $('s-logo-remove').addEventListener('click', function () { pendingLogo = ''; $('s-logo-file').value = ''; showLogo(''); });
     $('s-save').addEventListener('click', function () {
+      if (formUrl() === null) { $('s-advanced').open = true; show($('s-status'), t('signin.badAddress'), 'error'); return; }
       var langBefore = settings.language;
-      settings = Settings.save(readSettingsForm());
+      var values = readSettingsForm();
       pendingLogo = null;
+      saveConnection(values);
       fillSettings();
       $('chat-auto').checked = settings.autoInsert;
       $('m-width').value = settings.widthCm;
-      if (settings.language !== langBefore) { I18n.setLanguage(settings.language); I18n.apply(); }
+      if (settings.language !== langBefore) { I18n.setLanguage(settings.language); I18n.apply(); signIn.render(); }
       show($('s-status'), Settings.isPersistent() ? t('settings.saved') : t('settings.storageWarning'), Settings.isPersistent() ? 'ok' : 'error');
-      refreshMeta(settings.proxyUrl).then(function () { if (bridge) bridge.update(); });
+      refreshMeta(settings.proxyUrl);
     });
-    $('s-url').addEventListener('change', function () {
-      refreshMeta(String($('s-url').value || '').trim().replace(/\/+$/, ''));
-    });
+    $('s-url').addEventListener('change', function () { if (formUrl() !== null) refreshMeta(formUrl()); });
     $('s-mcp').addEventListener('change', function () {
       setAccess($('s-mcp').checked);
     });
-    $('s-nc-login').addEventListener('click', startNextcloudLogin);
+    $('s-nc-login').addEventListener('click', function () { openTab(firstTab()); signIn.start(); });
     $('s-nc-logout').addEventListener('click', nextcloudLogout);
     $('s-test').addEventListener('click', function () {
       var candidate = readSettingsForm();
-      candidate.proxyUrl = String(candidate.proxyUrl || '').trim().replace(/\/+$/, '');
+      if (!candidate.proxyUrl) { show($('s-status'), t('signin.badAddress'), 'error'); return; }
       show($('s-status'), '…', '');
-      refreshMeta(candidate.proxyUrl).then(function () {
-        if (isNextcloud()) candidate.token = settings.token;
+      refreshMeta(candidate.proxyUrl).then(function (m) {
+        if (isNextcloud(m) && !candidate.token) return null; // nothing more to test before the sign-in
         return window.MusicAgent.testConnection(candidate);
       }).then(function (info) {
+        if (!info) { show($('s-status'), t('settings.testOkSignIn'), 'ok'); return; }
         show($('s-status'), info.provider === 'none' ? t('settings.testOkNoChat') : t('settings.testOk', { model: info.model || '–', provider: info.provider }), 'ok');
       }, function (err) {
         show($('s-status'), errorText(err), 'error');
@@ -797,10 +873,11 @@
     I18n.apply();
     initTabs();
     initAiView();
+    initSignIn();
     initChat();
     initManual();
     initSettings();
-    refreshMeta(settings.proxyUrl).then(initBridge, initBridge);
+    refreshMeta(settings.proxyUrl).then(initBridge);
   }
 
   var plugin = window.Asc && window.Asc.plugin;
@@ -818,7 +895,7 @@
       applyTheme(theme);
     };
     plugin.onTranslate = function () {
-      if (settings.language === 'auto') { I18n.setLanguage('auto'); I18n.apply(); updateAiView(); }
+      if (settings.language === 'auto') { I18n.setLanguage('auto'); I18n.apply(); updateAuthUi(); signIn.render(); }
     };
   }
 
