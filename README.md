@@ -1,7 +1,7 @@
 # Euro-Office Worksheet Assistant ("Arbeitsblatt-Assistent")
 
-A panel plugin for the **Euro-Office** editor (a fork of ONLYOFFICE Docs, same plugin API) that creates and edits
-**worksheets with AI** – for any subject: headings, instructions, cloze texts, lists, tables, writing lines, info
+A panel for **Euro-Office / Nextcloud Office** (a fork of ONLYOFFICE Docs, same plugin API) and **Microsoft Word** that
+creates and edits **worksheets with AI** – for any subject: headings, instructions, cloze texts, lists, tables, writing lines, info
 boxes, page breaks and **music staves** (ABC notation, rendered as printable images).
 
 > Formerly "Noten-Assistent" (0.1, music staves only). The plugin keeps its GUID; `install-aio.sh` removes the old
@@ -67,9 +67,11 @@ boxes, page breaks and **music staves** (ABC notation, rendered as printable ima
 - **Change existing staves by chat** – „Bitte ändere Zeile 2: statt bc #c“ or „in der markierten Zeile …“: the AI
   edits the ABC of that staff and replaces it in place (tool `replace_staff`).
 - **Your own AI assistant (MCP)** – Claude, ChatGPT, Le Chat or any other MCP client can read and edit the document
-  that is open in Euro-Office (same tools as the chat). Sign-in with a Nextcloud app password or OAuth via Nextcloud.
+  that is open in Euro-Office or Word (same tools as the chat). Sign-in with a Nextcloud app password or OAuth via Nextcloud.
   On a single computer the desktop app connects Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code and LM Studio with
   one click each, without sign-in and without an API key.
+- **Microsoft Word (Windows, macOS)** – the same panel and tools in Word 2021 or later and Microsoft 365, set up by the
+  desktop app with one button ([details](#microsoft-word)).
 - **Small server** (`apps/server/`, Node/TypeScript, Fastify) that keeps the API key on the server, solves CORS, runs the
   tool-calling agent loop and serves the MCP endpoint. Providers: **Mistral** (default), any **OpenAI-compatible**
   API (e.g. Ollama), **Anthropic**, a deterministic **mock** for tests and demos – or **none** (MCP only).
@@ -125,9 +127,9 @@ packages are named `@worksheet-assistant/<name>`.
 
 | Path | Content |
 |------|---------|
-| `apps/plugin/` | The Euro-Office plugin: source in `src/` (`config.json`, `index.html`, `css/`, `js/`, icons); `harness/` – local test harness (mocked `window.Asc.plugin` and builder API) and an end-to-end test |
+| `apps/plugin/` | The panel: source in `src/` (`config.json`, `index.html`, `css/`, `js/`, icons). `js/editor.js` talks to Euro-Office, `js/word-editor.js` to Microsoft Word, the rest is the same for both; `harness/` – local test harness (mocked `window.Asc.plugin` and builder API, a simulated Word) and the end-to-end tests |
 | `apps/server/` | The server (proxy, TypeScript, Fastify): AI chat, MCP endpoint, `Dockerfile`, `docker-compose.yml`, `compose.release.yml`, `.env.example` |
-| `apps/server/src/companion/` | The desktop app's server program `worksheet-assistant` (plugin installation, local server, autostart, MCP over stdio; `clients.ts`: connects Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code and LM Studio, `config-files.ts`: edits their JSON/TOML files); `scripts/build-companion.mjs` builds it as a single executable |
+| `apps/server/src/companion/` | The desktop app's server program `worksheet-assistant` (plugin installation, local server, autostart, MCP over stdio; `word.ts`, `certificate.ts`, `secure-server.ts`: Microsoft Word; `clients.ts`: connects Claude, ChatGPT/Codex, Antigravity, Cursor, VS Code and LM Studio, `config-files.ts`: edits their JSON/TOML files); `scripts/build-companion.mjs` builds it as a single executable |
 | `apps/desktop/` | Desktop app for the desktop editors (installation D): UI of the window in `app/` (Nuxt 4 + Nuxt UI 4), Tauri 2 shell in `src-tauri/` (`src/sidecar.rs` starts and supervises the server program, `src/tray.rs` tray / menu bar icon, `src/updates.rs` update check); icon sources in `icon-src/` |
 | `apps/website/` | Project website (Nuxt 4 + Nuxt UI, static on GitHub Pages) in seven languages |
 | `packages/shared/` | Modules shared by the plugin (browser globals) and the server (CommonJS, also in the desktop app's server program), with their unit tests in `test/`: |
@@ -140,8 +142,10 @@ packages are named `@worksheet-assistant/<name>`.
 | ↳ `worksheet-3d.js` | 3D scenes of geometric bodies: placement, camera (perspective, isometric, oblique) and the line drawing – exact outlines, hidden lines removed, intersection curves (analytic, no dependencies) |
 | ↳ `worksheet-3d-fill.js` | Colours the bodies of a 3D scene at print resolution (depth buffer in plain JavaScript, no WebGL) |
 | ↳ `german-syllables.js`, `worksheet-check.js` | Syllables for Silbenfärbung; the worksheet quality check |
+| ↳ `worksheet-docx.js`, `latex-omml.js` | Document elements → Word's own format (WordprocessingML; formulas as Word equations), as a package for Word or as the files of a `.docx` |
+| ↳ `worksheet-docx-read.js` | Reads a Word document back: outline, contents, positions |
 | `vendor/` | Pinned third-party files: ONLYOFFICE `v1/plugins.js` + `plugins-ui.js`, `abcjs-basic-min.js`, `qrcode-generator`, `dagre` (see `vendor/SOURCES.md`) |
-| `scripts/build.sh` | Builds the plugin: `dist/worksheet-assistant/`, `.plugin`, `.tar.gz` and `.zip` |
+| `scripts/build.sh` | Builds the plugin (`index.html` for Euro-Office and, made from it, `word.html` for Word): `dist/worksheet-assistant/`, `.plugin`, `.tar.gz` and `.zip` |
 | `scripts/install-aio.sh` | Installs the plugin into Nextcloud AIO's Euro-Office container (optionally with auto re-install) |
 | `scripts/build-desktop.mjs`, `scripts/collect-desktop.mjs`, `scripts/updater-json.mjs` | Build the desktop app; copy its installers under the release names to `dist/desktop/`; write `latest.json` for the app's updater |
 | `deploy/` | Example compose: Euro-Office as its own container with the plugin as a volume, plus the proxy |
@@ -156,7 +160,7 @@ Root scripts:
 | `pnpm test` | Unit tests of `packages/shared` and `apps/server` |
 | `pnpm build` | Plugin (`scripts/build.sh`) and server (`tsc`) |
 | `pnpm build:companion` / `build:desktop` / `build:website` | The desktop app's server program / the desktop app / the website |
-| `pnpm e2e` / `pnpm e2e:ai` / `pnpm e2e:sign-in` | End-to-end test of the plugin in the harness (see [Local test harness](#local-test-harness-no-euro-office-needed)) with the chat / with the tab *KI* / the sign-in |
+| `pnpm e2e` / `pnpm e2e:ai` / `pnpm e2e:sign-in` / `pnpm e2e:word` | End-to-end test of the plugin in the harness (see [Local test harness](#local-test-harness-no-euro-office-needed)) with the chat / with the tab *KI* / the sign-in / in a simulated Microsoft Word |
 | `pnpm e2e:desktop` | End-to-end test in the installed Euro-Office desktop app (see [Testing in the installed desktop app](#testing-in-the-installed-desktop-app-linux)) |
 | `pnpm dev:server` / `dev:desktop` / `dev:website` | Server with `apps/server/.env` / the desktop app (`tauri dev`) / the website |
 
@@ -211,7 +215,7 @@ There are three parts: the **plugin** (in the Euro-Office Document Server), the 
 | **A – Nextcloud AIO + install script with `--watch`** | one command | ✅ (re-installed automatically after every AIO update) | AIO users |
 | B – own Euro-Office container, plugin as volume (`deploy/`) | own Document Server + reverse proxy | ✅ | if you run the Document Server yourself anyway |
 | C – `docker cp` by hand | one command | ❌ (gone after every AIO update) | quick tests |
-| **D – desktop app (Windows, macOS, Linux)** for the Euro-Office / Nextcloud Office desktop editors | download, install | ✅ (the app keeps the plugin up to date) | working locally with the Euro-Office / Nextcloud Office desktop editors |
+| **D – desktop app (Windows, macOS, Linux)** for the Euro-Office / Nextcloud Office desktop editors and Microsoft Word | download, install | ✅ (the app keeps the plugin up to date) | working locally with one of these programs |
 
 Prebuilt packages are attached to each [GitHub release](https://github.com/felixwochnick/euro-office-worksheet-assistant/releases)
 (`worksheet-assistant.tar.gz`, `.zip`, `.plugin`; up to 0.1.0 `music-notation.*`; from 0.6.0 the desktop app's
@@ -334,10 +338,10 @@ Reopen the document. The plugin is gone after the next AIO update – use A to a
 
 The desktop editors (Euro-Office, Nextcloud Office) have no plugin manager, and there is no Document Server to put
 a proxy next to. The **desktop app "Worksheet Assistant"** (German UI: Arbeitsblatt-Assistent) does both on your computer: it installs the plugin
-into the desktop editors, runs the local server invisibly in the background and connects the AI assistant you already
+into the desktop editors (and into [Microsoft Word](#microsoft-word)), runs the local server invisibly in the background and connects the AI assistant you already
 use – Claude, ChatGPT, Antigravity, Cursor, VS Code, LM Studio. No terminal, no browser, no API key.
 
-You need the Euro-Office or Nextcloud Office desktop editor: install it and start it once.
+You need the Euro-Office or Nextcloud Office desktop editor, or Microsoft Word on Windows or a Mac: install it and start it once.
 
 **1. Download** the installer for your system from the
 [latest release](https://github.com/felixwochnick/euro-office-worksheet-assistant/releases/latest):
@@ -366,11 +370,12 @@ On Windows it has no developer signature yet: SmartScreen may warn on the first 
 **3. First start.** A window opens. The app installs (or updates) the plugin in the Euro-Office and Nextcloud Office
 desktop editors and starts the local server in the background. The page *Übersicht* (overview) shows what is set up:
 
-1. *Plugin in der Desktop-App* – done automatically. Open a new document in the desktop editor (or restart it):
-   **Plugins → Arbeitsblatt-Assistent**. The panel's tab *KI* says *Bereit für deine KI*.
+1. *Office-Programm einrichten* – done automatically for the desktop editors. Open a new document there (or restart the
+   program): **Plugins → Arbeitsblatt-Assistent**. The panel's tab *KI* says *Bereit für deine KI*. For Word see
+   [below](#microsoft-word).
 2. *KI verbinden* – see *AI assistants* below.
 
-The other pages: *Desktop-App* (plugin status per desktop editor, button to install or update the plugin),
+The other pages: *Office-Programme* (status of the desktop editors and of Word, one button each to set them up),
 *Bilder* (pictures from the internet on or off; *Ordner wählen* for your own picture folder, e.g. comic panels or
 own photos – see [Pictures](#pictures)), *KI verbinden*, *Einstellungen* (autostart, updates, settings and log
 folders, quit).
@@ -411,6 +416,28 @@ Up to 0.9.0 the app also had a chat with an API key of your own. It is gone: the
 without a key. A stored key is deleted from the settings when 0.10.0 starts for the first time. (With Nextcloud the chat
 in the panel stays, if the administrator sets up a model.)
 
+<a id="microsoft-word"></a>
+**Microsoft Word.** For Word 2021 or later and Microsoft 365, installed on Windows or a Mac (not Word in the browser, on a
+tablet or phone; there is no Word for Linux). Under *Office-Programme → Microsoft Word* click *Einrichten*:
+
+- The system asks once whether you trust a certificate (Windows: *Ja*; macOS: your password). Word only loads add-ins from
+  a secured address, and the panel comes from this computer (`https://localhost:8788`). The certificate is made on your
+  computer and is only valid for `localhost`; the key that signed it is thrown away at once, so nobody can make another one with
+  it. It is valid for about two years; the app says when it has to be renewed.
+- Start Word (again), open a document and click **Start → Arbeitsblatt-Assistent**. The app must be running. Some versions
+  of Word no longer show the button after a restart ([known problem](https://github.com/OfficeDev/office-js/issues/6973)): open it
+  under **Start → Add-Ins** then.
+- macOS may ask whether the app may change data of Word – that is one file that tells Word about the panel. If macOS
+  refuses, the page shows this file and the folder it belongs in.
+- An internet connection is needed when the panel opens: Microsoft only offers its connecting part (Office.js) online.
+- *Aus Word entfernen* removes everything again, the certificate included.
+
+What is different from Euro-Office: formulas become Word equations. Page size, margins and columns can only be changed in
+current versions of Microsoft 365, otherwise the assistant says what to set under *Layout*; the same goes for the page
+numbers in the worksheet check. With *Änderungen nachverfolgen* switched on, replaced and deleted text stays in the
+document, marked as deleted, until you accept the changes. The assistant does not change tables of contents, cover pages
+and form fields; it says so.
+
 **Updates.** The app checks the GitHub releases shortly after the start and every 6 hours (and with *Nach Updates
 suchen* under *Einstellungen*). On macOS, Windows and with the AppImage it shows a notice in the window and in the
 tray menu; one click downloads and installs the update and restarts the app. It does not update silently, because
@@ -423,7 +450,7 @@ started from a terminal): install the app and start it. It stops a still running
 rewrites the old autostart entry and the Claude Desktop entry to point to the app. Your settings (port, plugin token,
 pictures) are kept – the app uses the same settings folder. The old executable can be deleted.
 
-**Uninstalling** on Windows (*Settings → Apps*) also removes the plugin from the desktop editors, the autostart entry
+**Uninstalling** on Windows (*Settings → Apps*) also removes the plugin from the desktop editors and from Word, the autostart entry
 and the entries in the AI assistants; elsewhere run `worksheet-assistant uninstall` (see the command line below) before
 deleting the app.
 
@@ -434,6 +461,7 @@ Reference:
 | Plugin folders | Linux `~/.local/share/euro-office/desktopeditors/sdkjs-plugins/` and Windows `%LOCALAPPDATA%\Euro-Office\DesktopEditors\data\sdkjs-plugins\` (shared by Euro-Office and Nextcloud Office), macOS `~/Library/Application Support/asc.euro-office.Euro-Office/data/sdkjs-plugins/` resp. `…/asc.nextcloud-office.Nextcloud-Office/data/sdkjs-plugins/`. The plugin folder must be a real folder (no symlink) named after the plugin GUID `{DA7D8078-28E2-4FFC-A41B-02BD1B9CE490}`. The installed plugin contains `local-config.js` with the server address and a random token. New documents pick up a newly installed plugin without restarting the desktop editor |
 | Settings | Linux `~/.config/worksheet-assistant/`, Windows `%APPDATA%\Worksheet Assistant\`, macOS `~/Library/Application Support/Worksheet Assistant/` (`config.json`, mode 0600 – contains the plugin's token); the same folders as the standalone program of 0.4/0.5 |
 | Server | The app runs its server program `worksheet-assistant` invisibly (`--app` mode) on `127.0.0.1:8787` (MCP and the connection to the panel). `AUTH_MODE=local`: listens on `127.0.0.1` only; the plugin uses the token, MCP needs no sign-in (Host and Origin are checked) |
+| Microsoft Word | The panel on `https://localhost:8788` (`wordPort` in `config.json`, only after it was set up; listens on this computer only). Folder `word` in the settings folder: certificate, its key, the add-in's manifest. Windows: certificate in the user's trusted root certificates, manifest in `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`; macOS: login keychain (trusted for https only), manifest in `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` |
 | Autostart | Off by default; switch under *Einstellungen*. Linux XDG autostart, macOS LaunchAgent, Windows `HKCU\…\Run`; starts the app hidden in the tray / menu bar |
 | MCP | Streamable HTTP `http://127.0.0.1:8787/mcp`, or `<app executable> mcp-stdio` for clients that start a command. Claude Desktop entry (`claude_desktop_config.json`): `{"mcpServers":{"worksheet-assistant":{"command":"<app executable>","args":["mcp-stdio"]}}}`, e.g. macOS `/Applications/Worksheet Assistant.app/Contents/MacOS/worksheet-assistant-app` |
 | Command line | The server program `worksheet-assistant` inside the app: Linux (`.deb`) `/usr/bin/worksheet-assistant`, macOS `Worksheet Assistant.app/Contents/MacOS/worksheet-assistant`, Windows next to `worksheet-assistant-app.exe` in the install folder. Same commands as before: `status`, `install-plugin [--force]`, `uninstall`, `autostart on\|off`, `mcp-stdio`, `help`. `--app` is only for the desktop app (JSON events on stdout, quits when stdin closes) |
@@ -830,8 +858,13 @@ note names in the message), a task heading ("Aufgabe 2") and "leere Zeile". Use 
 
 `pnpm e2e` drives the harness with Playwright (needs a Chromium binary, `CHROMIUM_PATH`, default
 `/usr/bin/chromium`). `pnpm e2e:ai` tests the panel without a chat (tab *KI*), `pnpm e2e:sign-in` the sign-in with a
-stand-in for Nextcloud: they start the file server and their own servers on free ports, so nothing has to run (only
-`bash scripts/build.sh` and `pnpm build:server` before).
+stand-in for Nextcloud, `pnpm e2e:word` the panel in Word: they start the file server and their own servers on free ports,
+so nothing has to run (only `bash scripts/build.sh` and `pnpm build:server` before).
+
+The simulated Word (`apps/plugin/harness/word-mock.js`, in place of Office.js) keeps a real document and behaves as Microsoft
+documents it, inconvenient parts included: empty paragraphs left behind by `insertOoxml`, a last paragraph that cannot be
+deleted, tables that become one. `pnpm e2e:word <folder>` saves the documents; with Euro-Office installed they are also
+converted to PDF. It does not replace a test in a real Word before a release.
 
 ### Testing in the installed desktop app (Linux)
 

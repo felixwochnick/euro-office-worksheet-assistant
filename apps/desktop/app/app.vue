@@ -6,7 +6,7 @@ const { server, info, start } = useAssistant()
 
 const items: NavigationMenuItem[] = [
   { label: 'Übersicht', icon: 'i-lucide-list-checks', to: '/' },
-  { label: 'Desktop-App', icon: 'i-lucide-file-text', to: '/desktop-app' },
+  { label: 'Office-Programme', icon: 'i-lucide-file-text', to: '/office' },
   { label: 'KI verbinden', icon: 'i-lucide-plug', to: '/ki' },
   { label: 'Bilder', icon: 'i-lucide-image', to: '/bilder' },
   { label: 'Einstellungen', icon: 'i-lucide-settings', to: '/einstellungen' }

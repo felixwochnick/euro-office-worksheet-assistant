@@ -5,7 +5,7 @@
  *   worksheet-assistant --background    start without opening the browser (autostart)
  *   worksheet-assistant mcp-stdio       MCP over stdin/stdout (Claude Desktop, ChatGPT, …); starts the companion if needed
  *   worksheet-assistant install-plugin [--force]
- *   worksheet-assistant uninstall       remove the plugin from the desktop apps, the autostart entry and our entries in AI assistants
+ *   worksheet-assistant uninstall       remove the plugin from the desktop apps and Word, the autostart entry and our entries in AI assistants
  *   worksheet-assistant autostart on|off
  *   worksheet-assistant status | version | help
  *
@@ -33,7 +33,7 @@ const HELP = `Arbeitsblatt-Assistent ${VERSION} – Server-Programm der App (ver
   worksheet-assistant --background    im Hintergrund starten (ohne Browser)
   worksheet-assistant mcp-stdio       MCP über stdin/stdout (so starten es Claude, ChatGPT und andere)
   worksheet-assistant install-plugin [--force]   Plugin in die Desktop-Apps installieren
-  worksheet-assistant uninstall       Plugin, Autostart und die Einträge in den KI-Programmen entfernen
+  worksheet-assistant uninstall       Plugin (auch aus Word), Autostart und die Einträge in den KI-Programmen entfernen
   worksheet-assistant autostart on|off
   worksheet-assistant status | version | help
 
@@ -199,6 +199,12 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       for (const a of desktopApps(companion.env)) if (uninstallPlugin(a)) log(`Plugin entfernt: ${a.name}`);
       setAutostart(false, companion.configDir, companion.env);
       for (const name of await removeClients(companion.clientsContext())) log(`Verbindung entfernt: ${name}`);
+      // Last: the system may ask whether to delete the certificate, and wait for the answer.
+      try {
+        if (await companion.removeFromWord()) log('Aus Microsoft Word entfernt.');
+      } catch (err) {
+        log(`Aus Microsoft Word nicht ganz entfernt: ${(err as Error).message}`);
+      }
       log(`Autostart entfernt. Einstellungen liegen noch in ${companion.configDir}`);
       return 0;
     }

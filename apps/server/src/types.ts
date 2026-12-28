@@ -77,6 +77,10 @@ export interface DocumentContext {
     selected?: boolean;
     /** Paragraph is a list item (numbered or bullet). */
     list_item?: boolean;
+    /** A section of the document ends here (Word). */
+    section_break?: boolean;
+    /** Deleted with "Track changes" on: the user can still bring it back (Word). */
+    deleted?: boolean;
     /** Table size. */
     rows?: number;
     cols?: number;

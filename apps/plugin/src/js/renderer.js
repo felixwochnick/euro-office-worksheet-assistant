@@ -21,6 +21,8 @@
     var lines = abc.split('\n');
     var extra = [];
     if (!/^%%stretchlast/m.test(abc)) extra.push('%%stretchlast true');
+    // abcjs sets the words of a song so close that "ist ein" reads like one word: a fixed space ("~") after each word.
+    lines = lines.map(function (l) { return /^w:/.test(l) ? 'w:' + l.slice(2).replace(/([^\s\-_*|~\\])(?=\s+[^\s*_|\-])/g, '$1~') : l; });
     if (extra.length) lines.splice(1, 0, extra.join('\n'));
     return lines.join('\n');
   }

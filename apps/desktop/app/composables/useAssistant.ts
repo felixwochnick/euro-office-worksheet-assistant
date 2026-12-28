@@ -1,4 +1,4 @@
-import type { AppInfo, ClientsStatus, CompanionState, ServerStatus, UpdateStatus } from '~/utils/types'
+import type { AppInfo, ClientsStatus, CompanionState, ServerStatus, UpdateStatus, WordStatus } from '~/utils/types'
 
 const INITIAL_SERVER: ServerStatus = { state: 'starting', url: null, version: null, code: null, message: null }
 
@@ -11,6 +11,7 @@ export function useAssistant() {
   const update = useState<UpdateStatus | null>('update', () => null)
   const info = useState<AppInfo | null>('info', () => null)
   const state = useState<CompanionState | null>('companion', () => null)
+  const word = useState<WordStatus | null>('word', () => null)
   const stateError = useState<string>('companion-error', () => '')
   const clients = useState<ClientsStatus | null>('clients', () => null)
   const clientsLoading = useState<boolean>('clients-loading', () => false)
@@ -22,6 +23,16 @@ export function useAssistant() {
       stateError.value = ''
     } catch (err) {
       stateError.value = errorText(err)
+    }
+  }
+
+  /** Asks the system a few things, so not all the time: at the start, on the page "Office-Programme" and after changes. */
+  async function refreshWord() {
+    if (server.value.state !== 'running') return
+    try {
+      word.value = await companion<WordStatus>('word')
+    } catch (err) {
+      console.error(err)
     }
   }
 
@@ -45,6 +56,7 @@ export function useAssistant() {
       server.value = payload
       if (payload.state === 'running' && !wasRunning) {
         refresh()
+        refreshWord()
         refreshClients()
       }
     })
@@ -61,6 +73,7 @@ export function useAssistant() {
     update.value = u
     if (s.state === 'running') {
       await refresh()
+      refreshWord()
       refreshClients()
     }
     // Desktop apps may be installed or started meanwhile: keep the plugin status current while visible.
@@ -72,8 +85,9 @@ export function useAssistant() {
   /** Plugin installed, current and connected in at least one desktop app. */
   const pluginReady = computed(() => !!state.value?.apps.some(a => a.detected && a.installed && a.configured && a.version === state.value?.plugin_version))
   const appDetected = computed(() => !!state.value?.apps.some(a => a.detected))
+  const wordReady = computed(() => word.value?.state === 'ready')
   /** At least one AI assistant is connected. */
   const assistantReady = computed(() => !!clients.value?.clients.some(c => c.current))
 
-  return { server, update, info, state, stateError, clients, clientsLoading, refresh, refreshClients, start, pluginReady, appDetected, assistantReady }
+  return { server, update, info, state, word, stateError, clients, clientsLoading, refresh, refreshWord, refreshClients, start, pluginReady, wordReady, appDetected, assistantReady }
 }

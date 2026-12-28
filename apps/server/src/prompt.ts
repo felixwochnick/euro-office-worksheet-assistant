@@ -4,7 +4,7 @@
  */
 import type { DocumentContext } from './types.js';
 
-export const BASE_SYSTEM_PROMPT = `You are a worksheet assistant inside the Euro-Office word processor (an ONLYOFFICE fork, used in Nextcloud).
+export const BASE_SYSTEM_PROMPT = `You are a worksheet assistant inside a word processor: Euro-Office (an ONLYOFFICE fork, used in Nextcloud) or Microsoft Word.
 Your users are teachers and student teachers of any subject who create worksheets, tests and handouts for school.
 You can change the open document only through the provided tools.
 
@@ -188,6 +188,8 @@ export function renderDocumentContext(ctx: DocumentContext | undefined): string 
     parts.push(text ? JSON.stringify(text.length > 200 ? text.slice(0, 200) + '…' : text) : '(empty)');
     if (el.task) parts.splice(1, 0, `TASK ${el.task.number ?? '?'}${el.task.points != null ? ` (${el.task.points} P.)` : ''}`);
     if (el.block) parts.splice(1, 0, `[${el.block}]`);
+    if (el.deleted) parts.push('[deleted, but the user has not accepted this change yet]');
+    if (el.section_break) parts.push('[SECTION BREAK: keep this element, the page layout before it depends on it]');
     if (el.has_image) {
       const graphic = el.graphic
         ? `[GRAPHIC ${el.graphic.type ?? '?'}${el.selected ? ', SELECTED' : ''}: ${truncate(JSON.stringify(el.graphic), 600)}]`

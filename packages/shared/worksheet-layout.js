@@ -20,7 +20,7 @@
  *       line: { value, rule: 'auto' (value = multiple) | 'exact' | 'atLeast' (value in twips) }
  *       borders: { top|bottom|left|right: { size (1/8 pt), color, space? (pt) } }
  *       numbering: { ref, type: 'bullet' | 'numbered' | 'letters' | 'checkbox' }
- *   table { t:'table', rows: [{ height?, cells: [{ content: [elements], shd?, valign?, borders?, width? }] }],
+ *   table { t:'table', rows: [{ height?, header?, split? (may go on on the next page), cells: [{ content: [elements], shd?, valign?, borders?, width? }] }],
  *           widths? (percent), borders? (top…insideV: border or null = none), cellMargins?, description?, jc? }
  *   image runs: { image: { svg, widthMm, heightMm, alt } } or { image: { abc, widthCm, kind: 'staff' } };
  *           the plugin rasterises them and adds { dataUrl, wEmu, hEmu }. Pictures (block picture) arrive with
@@ -389,7 +389,9 @@
         var txt = r[ci] == null ? '' : r[ci];
         var isHeadCol = headerCol && ci === 0 && !isHead;
         var base = isHead ? { font: t.font, size: t.size, color: t.colors.tableHeaderText || t.colors.text, b: true } : isHeadCol ? run('', c.body, { b: true }) : c.body;
-        var jc = isHead ? (b.align === 'center' ? 'center' : 'left') : (b.align === 'center' && ci > 0 ? 'center' : undefined);
+        // Next to a header the first column names the rows and stays on the left.
+        var names = ci === 0 && (header || headerCol);
+        var jc = isHead ? (b.align === 'center' ? 'center' : 'left') : (b.align === 'center' && !names ? 'center' : undefined);
         if (/^\s*\[[ xX]\]\s*$/.test(txt)) jc = 'center';
         cells.push(cell([cellPara(c, txt, base, { jc: jc })], {
           shd: isHead ? t.colors.tableHeader : isHeadCol ? t.colors.accentLight : undefined,
@@ -1107,7 +1109,7 @@
       if (!content.length || content[content.length - 1].t === 'table') content.push(para([], { after: 0 }));
       return cell(content, { valign: 'top' });
     });
-    return [{ t: 'table', borders: noBorders(), widths: widths, cellMargins: { left: 0, right: tw(gapMm), top: 0, bottom: 0 }, rows: [{ cells: cells }] }, spacerAfterTable()];
+    return [{ t: 'table', borders: noBorders(), widths: widths, cellMargins: { left: 0, right: tw(gapMm), top: 0, bottom: 0 }, rows: [{ cells: cells, split: true }] }, spacerAfterTable()];
   };
 
   builders.staff = function (b, c) {

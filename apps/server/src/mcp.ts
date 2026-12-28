@@ -1,6 +1,6 @@
 /**
  * MCP endpoint (POST /mcp, Streamable HTTP, stateless): AI clients such as Claude, ChatGPT or Le Chat work on
- * the document that the user has open in Euro-Office. Every document tool is forwarded through the plugin
+ * the document that the user has open in Euro-Office or Microsoft Word. Every document tool is forwarded through the plugin
  * bridge (bridge.ts) to the editor; music helpers (convert_german_notes, add_lyrics) run on the server.
  *
  * Arguments are validated with the same rules as chat tool calls (tools.ts), so ABC and worksheet blocks are
@@ -20,10 +20,10 @@ import type { DocumentContext, ToolDefinition } from './types.js';
  * are scene_3d blocks, not svg or the client's own image generator (test/mcp.test.ts checks it).
  */
 export const MCP_INSTRUCTIONS =
-  `Edits the document open in Euro-Office (Nextcloud Office) via the Arbeitsblatt-Assistent (worksheet assistant) ` +
-  `plugin. Start with get_document_outline; with several documents open use list_open_documents and pass document_id. ` +
+  `Edits the document open in Euro-Office (Nextcloud Office) or Microsoft Word via the Arbeitsblatt-Assistent (worksheet ` +
+  `assistant). Start with get_document_outline; with several open use list_open_documents and pass document_id. ` +
   `Changes apply at once (undo with Ctrl+Z). Pictures of geometric bodies (Würfel, Quader, Kugel, ` +
-  `Zylinder, Kegel, Pyramide, Prisma – also a town or colouring picture built from them): insert_blocks with a ` +
+  `Zylinder, Kegel, Pyramide, Prisma – also a town or colouring picture of them): insert_blocks with a ` +
   `scene_3d block, also when three.js is asked for – never svg or a generated image.\n\n` +
   BASE_SYSTEM_PROMPT.replace(
     '- The current document outline is given below.',
@@ -96,7 +96,7 @@ export interface McpOptions {
 /** Build the MCP server for one request (stateless) and one authenticated user. */
 export function buildMcpServer(identity: Identity, opts: McpOptions): McpServer {
   const server = new McpServer(
-    { name: 'worksheet-assistant', title: 'Worksheet Assistant (Euro-Office)', version: opts.version },
+    { name: 'worksheet-assistant', title: 'Worksheet Assistant (Euro-Office, Word)', version: opts.version },
     { instructions: opts.images ? `${MCP_INSTRUCTIONS}\n\n${PICTURE_PROMPT}` : MCP_INSTRUCTIONS },
   );
   const { bridge } = opts;
@@ -118,7 +118,7 @@ export function buildMcpServer(identity: Identity, opts: McpOptions): McpServer 
     {
       title: TITLES.list_open_documents,
       description:
-        'Documents the user currently has open in Euro-Office with the Arbeitsblatt-Assistent panel and AI access ' +
+        'Documents the user currently has open in Euro-Office or Microsoft Word with the Arbeitsblatt-Assistent panel and AI access ' +
         'switched on. The first one is the most recently used (the default for all other tools).',
       inputSchema: jsonSchema({ type: 'object', properties: {} }),
       annotations: { readOnlyHint: true, openWorldHint: false },

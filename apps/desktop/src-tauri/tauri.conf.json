@@ -47,8 +47,8 @@
       "binaries/worksheet-assistant"
     ],
     "category": "Education",
-    "shortDescription": "Arbeitsblatt-Assistent für die Euro-Office-Desktop-App",
-    "longDescription": "Installiert das Plugin Arbeitsblatt-Assistent in die Euro-Office- und Nextcloud-Office-Desktop-App und verbindet KI-Assistenten wie Claude oder ChatGPT damit.",
+    "shortDescription": "Arbeitsblatt-Assistent für Euro-Office und Microsoft Word",
+    "longDescription": "Bringt den Arbeitsblatt-Assistenten in Euro-Office, Nextcloud Office (Desktop) und Microsoft Word und verbindet KI-Assistenten wie Claude oder ChatGPT damit.",
     "copyright": "© Felix Wochnick, MIT-Lizenz",
     "license": "MIT",
     "publisher": "Felix Wochnick",

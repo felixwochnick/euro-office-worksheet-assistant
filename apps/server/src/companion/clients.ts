@@ -303,8 +303,12 @@ export function cmdQuote(arg: string): string {
   return /^[\w\-.:/\\=@+,]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '""')}"`;
 }
 
-/** Runs a command without a console window, stdin and shell (except for .cmd files), with a time limit. */
-export function execRunner(e: Env = currentEnv(), timeoutMs = 15000): Runner {
+/**
+ * Runs a command without a console window, stdin and shell (except for .cmd files), with a time limit.
+ * dialogs: the command asks the person something in a window. On Windows "hide" also applies to those windows; a console
+ * window does not appear without it either, because the command shares the (invisible) console of this program.
+ */
+export function execRunner(e: Env = currentEnv(), timeoutMs = 15000, dialogs = false): Runner {
   return (file, args) =>
     new Promise((resolve) => {
       const shell = /\.(cmd|bat)$/i.test(file);
@@ -327,7 +331,7 @@ export function execRunner(e: Env = currentEnv(), timeoutMs = 15000): Runner {
         // Run in the home folder: `claude mcp` also reads project entries of the current folder.
         child = spawn(shell ? [file, ...args].map(cmdQuote).join(' ') : file, shell ? [] : args, {
           shell,
-          windowsHide: true,
+          windowsHide: !dialogs,
           stdio: ['ignore', 'pipe', 'pipe'],
           env,
           cwd: fs.existsSync(e.home) ? e.home : undefined,

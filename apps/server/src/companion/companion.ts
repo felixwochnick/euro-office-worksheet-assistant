@@ -1,26 +1,33 @@
 /**
  * The companion app: runs the server in AUTH_MODE=local on 127.0.0.1, keeps the plugin installed in the
  * desktop apps and serves a small settings page (http://127.0.0.1:8787/) for the AI assistants and autostart.
+ * For Microsoft Word the same server also answers on https://localhost:8788 (once Word is set up, see word.ts).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { TLSSocket } from 'node:tls';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Config } from '../config.js';
 import { countLocalPictures } from '../images.js';
 import { buildServer } from '../server.js';
 import { VERSION } from '../version.js';
 import { autostartEnabled, setAutostart, stdioCommand } from './autostart.js';
 import { clientAction, ClientError, clientsStatus, isClientId, type ClientsContext, type Probe, type Runner } from './clients.js';
-import { installedInfo, installPlugin, loadPluginFiles, pluginDir, pluginVersion, type PluginFiles } from './install.js';
+import { installedInfo, installPlugin, loadPluginFiles, localConfigScript, pluginDir, pluginVersion, type PluginFiles } from './install.js';
 import { configDir as defaultConfigDir, desktopApps, detectedApps, type DesktopApp, type Env, currentEnv } from './paths.js';
+import { nextFreePort, SecureServer } from './secure-server.js';
 import {
+  DEFAULT_WORD_PORT,
   loadSettings,
   localUrl,
   saveSettings,
   serverConfig,
+  wordUrl,
   type CompanionSettings,
 } from './settings-store.js';
 import { settingsPage } from './ui.js';
+import { WordAddin, type WordStatus } from './word.js';
 
 export interface CompanionOptions {
   configDir?: string;
@@ -51,6 +58,8 @@ export interface CompanionOptions {
   logStream?: { write(msg: string): void };
   /** Connecting AI assistants: tests replace the file lookups and the `claude` command. */
   clients?: { probe?: Probe; run?: Runner };
+  /** Microsoft Word: tests replace the file lookups, the system's commands and the clock. */
+  word?: { probe?: Probe; run?: Runner; ask?: Runner; now?: () => Date };
 }
 
 const TEMPORARY = 'Die App läuft noch aus dem Download (Disk-Image). Ziehe sie zuerst in den Ordner „Programme“ und starte sie von dort.';
@@ -64,6 +73,18 @@ function appPage(): string {
     '(Symbol in der Taskleiste bzw. Menüleiste, oder die App erneut starten).</p></body></html>';
 }
 
+/** Content types of the plugin's files. */
+const TYPES: Record<string, string> = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8',
+  txt: 'text/plain; charset=utf-8',
+  md: 'text/plain; charset=utf-8',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+};
+
 const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 
 export class Companion {
@@ -75,8 +96,16 @@ export class Companion {
   private files: PluginFiles | null = null;
   private readonly secret: string;
   private restarting: Promise<void> | null = null;
+  /** The server is about to go down and come back. */
+  private down = false;
   /** Changes to the assistants' settings run one after another (they rewrite the same files). */
   private clientsQueue: Promise<unknown> = Promise.resolve();
+  /** The configuration the server runs with. */
+  private config: Config | null = null;
+  readonly word: WordAddin;
+  private secure: SecureServer | null = null;
+  private securing: Promise<void> = Promise.resolve();
+  private wordQueue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly opts: CompanionOptions = {}) {
     this.secret = opts.secret && opts.secret.length >= 16 ? opts.secret : crypto.randomBytes(24).toString('base64url');
@@ -90,6 +119,7 @@ export class Companion {
     }
     this.settings = settings;
     this.firstRun = created;
+    this.word = new WordAddin({ configDir: this.configDir, env: this.env, url: () => wordUrl(this.settings), ...opts.word });
   }
 
   get url(): string {
@@ -141,7 +171,8 @@ export class Companion {
   }
 
   async start(): Promise<void> {
-    this.app = await buildServer(serverConfig(this.settings, this.opts.logLevel), {
+    this.config = serverConfig(this.settings, this.opts.logLevel);
+    this.app = await buildServer(this.config, {
       extend: (app) => this.routes(app),
       logStream: this.opts.logStream,
     });
@@ -152,22 +183,95 @@ export class Companion {
       this.app = null;
       throw err;
     }
+    if (this.word.isSetUp()) {
+      await this.serveWord(true);
+      void this.queueWord(() => this.word.refresh()).catch((err: Error) => this.app?.log.warn({ err: err.message }, 'cannot update the add-in in Word'));
+    }
     this.opts.onListening?.();
   }
 
   async stop(): Promise<void> {
+    // The server first: it says goodbye to open editors, whose connections are cut afterwards.
     if (this.app) await this.app.close();
     this.app = null;
+    await this.serveWord(false);
+  }
+
+  /** Changes to Word run one after another; the person may take minutes to answer the system's question. */
+  private queueWord<T>(action: () => Promise<T>): Promise<T> {
+    const run = this.wordQueue.then(action);
+    this.wordQueue = run.catch(() => {});
+    return run;
+  }
+
+  /** A change the person asked for: not while the server restarts, which waits for the changes before it. */
+  private changeWord<T>(action: () => Promise<T>): Promise<T> {
+    if (this.down) return Promise.reject(new ClientError('Die App übernimmt gerade neue Einstellungen. Versuche es gleich noch einmal.'));
+    return this.queueWord(action);
+  }
+
+  /**
+   * (Re)start or stop the panel's https server, one after another. A busy port only concerns Word: its status says so,
+   * everything else works.
+   */
+  private serveWord(on: boolean): Promise<void> {
+    this.securing = this.securing.then(async () => {
+      await this.secure?.close();
+      this.secure = null;
+      const certificate = on ? this.word.certificate() : null;
+      if (!this.app || !this.config || !certificate) return;
+      // The port may be newer than the running server: its list of allowed origins is read for every request.
+      this.config.corsOrigins = serverConfig(this.settings).corsOrigins;
+      const port = Number(new URL(wordUrl(this.settings)).port);
+      try {
+        this.secure = await SecureServer.start(this.app, port, certificate);
+      } catch (err) {
+        this.app.log.warn({ err: (err as Error).message, port }, 'cannot serve the panel for Word');
+      }
+    });
+    return this.securing;
+  }
+
+  wordStatus(): Promise<WordStatus> {
+    return this.word.status(!!this.secure);
+  }
+
+  addToWord(): Promise<void> {
+    return this.changeWord(async () => {
+      const first = !this.word.isSetUp();
+      await this.word.add(async () => {
+        if (first || !this.settings.wordPort) {
+          // Fixed from now on: the add-in's description and what the panel remembers depend on the address.
+          const wordPort = await nextFreePort(this.settings.wordPort ?? DEFAULT_WORD_PORT);
+          this.settings = { ...this.settings, wordPort };
+          saveSettings(this.configDir, this.settings);
+        }
+        await this.serveWord(true);
+      });
+    });
+  }
+
+  /** True when Word was set up. */
+  removeFromWord(): Promise<boolean> {
+    return this.changeWord(async () => {
+      const was = await this.word.remove();
+      await this.serveWord(false);
+      return was;
+    });
   }
 
   /** Apply new settings: restart the server (open editors reconnect automatically). */
   restart(): Promise<void> {
     if (!this.restarting) {
       this.restarting = (async () => {
+        // Setting up Word needs the server until its last step.
+        for (let last: unknown; last !== this.wordQueue; ) await (last = this.wordQueue);
+        this.down = true;
         await this.stop();
         await this.start();
       })().finally(() => {
         this.restarting = null;
+        this.down = false;
       });
     }
     return this.restarting;
@@ -300,6 +404,24 @@ export class Companion {
         return reply.code(500).send({ ok: false, error: (err as Error).message });
       }
     });
+    app.get('/companion/api/word', { preHandler: guard }, async () => this.wordStatus());
+    app.post('/companion/api/word', { preHandler: guard }, async (req, reply) => {
+      const { action } = (req.body ?? {}) as { action?: unknown };
+      if (action !== 'add' && action !== 'remove') return reply.code(400).send({ ok: false, error: 'Ungültige Anfrage.' });
+      if (action === 'add' && this.opts.temporary) return reply.code(400).send({ ok: false, error: TEMPORARY });
+      try {
+        await (action === 'add' ? this.addToWord() : this.removeFromWord());
+      } catch (err) {
+        const known = err instanceof ClientError;
+        return reply
+          .code(known ? err.statusCode : 500)
+          .send({ ok: false, error: known ? err.message : `Unerwarteter Fehler: ${(err as Error).message}`, status: await this.wordStatus() });
+      }
+      const status = await this.wordStatus();
+      if (action === 'add' && status.state !== 'ready') return reply.code(400).send({ ok: false, error: status.message, status });
+      return { ok: true, status };
+    });
+    this.panelRoutes(app);
     app.post('/companion/api/quit', { preHandler: guard }, async () => {
       setTimeout(() => this.opts.onQuit?.(), 100);
       return { ok: true };
@@ -318,6 +440,43 @@ export class Companion {
         return reply.code(known ? err.statusCode : 500).send({ ok: false, error: known ? err.message : `Unerwarteter Fehler: ${(err as Error).message}` });
       }
     });
+  }
+
+  /** The panel for Word: the plugin's files, and the address and access key of this server for it. */
+  private panelRoutes(app: FastifyInstance): void {
+    // Opening the panel loads dozens of files; they come from memory.
+    const unlimited = { config: { rateLimit: false } };
+
+    app.get('/word/local-config.js', unlimited, async (req, reply) => {
+      reply.header('cache-control', 'no-store').header('cross-origin-resource-policy', 'same-origin').header('x-content-type-options', 'nosniff');
+      if (!this.fromPanel(req)) return reply.code(403).send({ error: 'forbidden' });
+      this.word.opened();
+      return reply.type(TYPES.js).send(localConfigScript({ proxyUrl: wordUrl(this.settings), token: this.settings.token }));
+    });
+
+    app.get('/word/*', unlimited, async (req, reply) => {
+      // Only names from the list of files are answered: a path cannot lead anywhere else.
+      const file = this.pluginFiles().get((req.params as { '*': string })['*']);
+      if (!file) return reply.code(404).send({ error: 'not_found' });
+      const ext = /\.(\w+)$/.exec((req.params as { '*': string })['*'])?.[1].toLowerCase() ?? '';
+      return reply
+        .header('cache-control', 'no-cache')
+        .header('x-content-type-options', 'nosniff')
+        .type(TYPES[ext] ?? 'application/octet-stream')
+        .send(file);
+    });
+  }
+
+  /**
+   * Whether the panel's own page asks. Every website can load a script from this address and would then have the access
+   * key; the browser tells who asks, and a page cannot change that. (Programs on this computer can send any header; they
+   * could also read the key in the settings file.) Without the header (old browsers): the address of the asking page.
+   */
+  private fromPanel(req: FastifyRequest): boolean {
+    if (!(req.raw.socket as TLSSocket).encrypted) return false;
+    const site = req.headers['sec-fetch-site'];
+    if (site !== undefined) return site === 'same-origin';
+    return !!req.headers.referer?.startsWith(`${wordUrl(this.settings)}/`);
   }
 
   logFile(): string {

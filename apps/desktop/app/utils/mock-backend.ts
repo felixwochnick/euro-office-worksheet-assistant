@@ -1,10 +1,11 @@
 /**
  * Simulated backend for `nuxt dev` in a browser and for UI checks (never used inside the app).
  * Scenario via URL: ?scenario=fresh (nothing set up, default) | ready | error | update | starting | temporary
- * (macOS app still on the disk image) | no-tray (Linux desktop without tray icons) | no-ai (no AI assistant found)
+ * (macOS app still on the disk image) | no-tray (Linux desktop without tray icons) | no-ai (no AI assistant found) |
+ * word, word-ready, word-expired (Windows with Microsoft Word), word-mac (macOS refuses the file for Word)
  */
 import { version as VERSION } from '../../package.json'
-import type { AppInfo, ClientsStatus, CompanionState, ServerStatus, UpdateStatus } from './types'
+import type { AppInfo, ClientsStatus, CompanionState, ServerStatus, UpdateStatus, WordStatus } from './types'
 
 type Handler = (payload: unknown) => void
 const listeners = new Map<string, Set<Handler>>()
@@ -40,6 +41,15 @@ const state: CompanionState = {
   app: true
 }
 
+const wordProblem = scenario === 'word-expired' ? 'expired' : ''
+const word: WordStatus = {
+  supported: scenario.startsWith('word'), installed: scenario.startsWith('word'),
+  state: scenario === 'word-ready' ? 'ready' : wordProblem ? 'repair' : 'off', problem: wordProblem,
+  message: wordProblem ? 'Das Zertifikat für Word ist abgelaufen. „Reparieren“ erneuert es.' : '',
+  url: 'https://localhost:8788', manifest_file: '', manifest_folder: ''
+}
+if (scenario.startsWith('word')) Object.assign(state.apps[0]!, { detected: false })
+
 const client = (id: string, name: string, installed: boolean, hint = `Danach ${name} neu starten.`) => ({ id, name, installed, registered: false, current: false, hint })
 const clients: ClientsStatus = {
   clients: [
@@ -57,7 +67,7 @@ const clients: ClientsStatus = {
 
 const info: AppInfo = {
   version: VERSION,
-  platform: scenario === 'temporary' ? 'macos' : 'linux',
+  platform: scenario === 'temporary' || scenario === 'word-mac' ? 'macos' : scenario.startsWith('word') ? 'windows' : 'linux',
   self_update: scenario !== 'temporary',
   log_dir: '/home/lehrer/.local/share/io.github.felixwochnick.worksheet-assistant/logs',
   tray: scenario !== 'no-tray',
@@ -71,6 +81,16 @@ async function api(method: string, path: string, body: Record<string, unknown> |
   if (method === 'GET' && path === 'clients') {
     await wait(600)
     return structuredClone(clients)
+  }
+  if (path === 'word') {
+    if (method === 'GET') return { ...word }
+    await wait(700)
+    if (scenario === 'word-mac' && body?.action === 'add') {
+      Object.assign(word, { state: 'repair', problem: 'manifest', message: '', manifest_file: '/Users/lehrer/Library/Application Support/worksheet-assistant/word/worksheet-assistant.manifest.xml', manifest_folder: '/Users/lehrer/Library/Containers/com.microsoft.Word/Data/Documents/wef' })
+      throw 'macOS hat dieser App nicht erlaubt, eine Datei in den Ordner von Word zu legen. Du kannst die Datei selbst in den Ordner von Word kopieren und Word neu starten.'
+    }
+    Object.assign(word, { state: body?.action === 'add' ? 'ready' : 'off', problem: '', message: '' })
+    return { ok: true, status: { ...word } }
   }
   if (path === 'install') {
     for (const a of state.apps) Object.assign(a, { installed: true, configured: true, version: state.plugin_version })
