@@ -704,7 +704,7 @@
       widths: mode === 'lines' ? [38, 5, 14, 5, 38] : [6, 34, 8, 8, 6, 38], rows: rows
     }];
     if (b.show_answers && mode === 'lines') {
-      var key = m.left.map(function (l, i) { return l + ' – ' + m.right[m.key[i]]; }).join(';  ');
+      var key = m.left.map(function (l, i) { return l + ' – ' + str(m.right[m.key[i]]).replace(/\.\s*$/, ''); }).join(';  ');
       out.push(bodyPara(c, '**' + c.L.solution + ':** ' + key, { before: 120 }));
     } else {
       out.push(spacerAfterTable());

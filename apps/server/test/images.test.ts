@@ -161,7 +161,7 @@ test('images: ARASAAC and Commons search, credits, only allowed hosts and image 
   assert.match(pic.credit, /Sergio Palao, ARASAAC.*CC BY-NC-SA 4\.0/);
   assert.equal(photo.author, 'Jane & Doe');
   assert.equal(photo.description, 'A red fox');
-  assert.equal(photo.credit, 'Bild: Jane & Doe, CC BY-SA 4.0, Wikimedia Commons');
+  assert.equal(photo.credit, 'Jane & Doe, CC BY-SA 4.0, Wikimedia Commons');
   assert.equal(photo.width, 1000);
   assert.ok(log.some((u) => u.includes('gsrsearch=Fuchs+filetype')));
 
@@ -279,7 +279,7 @@ test('tools: search_images and picture blocks', async () => {
   }, ctx);
   assert.equal(ok.ok, true, ok.error);
   const blocks = ok.args.blocks as any[];
-  assert.deepEqual(blocks[0].picture_meta, { title: 'Fuchs', credit: 'Piktogramm: Sergio Palao, ARASAAC (arasaac.org), CC BY-NC-SA 4.0', width: 500, height: 500 });
+  assert.deepEqual(blocks[0].picture_meta, { title: 'Fuchs', credit: 'Sergio Palao, ARASAAC (arasaac.org), CC BY-NC-SA 4.0', width: 500, height: 500 });
   assert.equal(blocks[0].picture_data, undefined, 'the model cannot inject image data');
   assert.deepEqual(blocks[1].columns[0][0].picture_meta, { title: 'idefix', credit: '' });
 

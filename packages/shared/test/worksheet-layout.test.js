@@ -303,3 +303,9 @@ test('centred tables: the first column too, unless it names the rows', () => {
   assert.deepEqual(columns({}), [false, true]);
   assert.deepEqual(columns({ header: false, header_column: true }), [false, true]);
 });
+
+test('matching: the solution as one sentence', () => {
+  const block = { type: 'matching', pairs: [{ left: 'Verdunstung', right: 'Wasser wird zu Dampf.' }, { left: 'Hagel', right: 'Eis' }], show_answers: true };
+  const last = layout.compose([block], { lang: 'de', textWidthMm: 170 }).elements.at(-1);
+  assert.equal(last.runs.map((r) => r.text).join(''), 'Lösung: Verdunstung – Wasser wird zu Dampf;  Hagel – Eis');
+});
