@@ -23,6 +23,7 @@ const CONVERTER = process.env.X2T_DIR || '/opt/euro-office/euro-office/converter
 const p = (text) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
 const tbl = (text) => `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc>${p(text)}</w:tc></w:tr></w:tbl>`;
 const EMPTY = '<w:p/>';
+const control = (text) => `<w:sdt><w:sdtContent>${p(text)}</w:sdtContent></w:sdt>`;
 const BOX = { type: 'box', variant: 'rule', title: 'Merke', text: 'Wasser verdunstet.' };
 const ABC = 'X:1\nM:4/4\nL:1/4\nK:C clef=treble\nC D E F |]';
 
@@ -31,11 +32,13 @@ await withHarness(async ({ origin, browser, startServer }) => {
   async function openWord(options = {}, port = 9) {
     const context = await browser.newContext({ viewport: { width: 380, height: 900 } });
     context.setDefaultTimeout(15000);
+    if (options.clock) await context.clock.install();
     await context.addInitScript(([key, mock]) => {
       window.WORD_MOCK = mock;
+      if (mock.ie) delete window.Promise;
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ language: 'auto' }));
     }, [KEY, options]);
-    await context.route('https://officeapis.public.onecdn.static.microsoft/**', (route) => (options.offline
+    await context.route('https://officeapis.public.onecdn.static.microsoft/**', (route) => (options.silent ? undefined : options.offline
       ? route.abort() : route.fulfill({ contentType: 'text/javascript', body: MOCK })));
     await context.route(/\/worksheet-assistant\/local-config\.js/, (route) => route.fulfill({
       contentType: 'text/javascript', body: `window.WORKSHEET_LOCAL = ${JSON.stringify({ proxyUrl: `http://127.0.0.1:${port}`, token: TOKEN, companion: true })};`,
@@ -43,7 +46,7 @@ await withHarness(async ({ origin, browser, startServer }) => {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${origin}/dist/worksheet-assistant/word.html`);
+    await page.goto(`${origin}/dist/worksheet-assistant/word.html`, { waitUntil: options.silent ? 'commit' : 'load' });
     return { context, page, errors };
   }
 
@@ -73,17 +76,23 @@ await withHarness(async ({ origin, browser, startServer }) => {
     for (const [options, reason, text] of [
       [{ offline: true }, 'offline', /Internetverbindung/], [{ host: 'Excel' }, 'outside', /Microsoft Word/],
       [{ version: 1.1 }, 'old', /zu alt/], [{ version: 1.1, language: 'en-US' }, 'old', /too old/],
+      [{ ie: true }, 'old'], [{ silent: true, clock: true }, 'offline'],
     ]) {
       const { context, page, errors } = await openWord(options);
+      if (options.silent) {
+        await page.waitForFunction(() => window.MusicEditor && document.querySelector('.tabs'));
+        await page.clock.fastForward(21000);
+      }
       const box = page.locator(`#word-problem[data-reason="${reason}"]`);
       await box.waitFor();
-      if (!options.offline) assert.match(await box.textContent(), text); // offline: the language of the browser
+      const offline = reason === 'offline';
+      if (!offline && !options.ie) assert.match(await box.textContent(), text); // else: the language of the browser
       assert.equal(await page.locator('.tabs').isVisible(), false);
-      assert.equal(await box.locator('button').count(), options.offline ? 1 : 0);
-      assert.deepEqual(errors, []);
+      assert.equal(await box.locator('button').count(), offline ? 1 : 0);
+      if (!options.ie) assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log('ok - messages: no connection, outside of Word, Word too old');
+    console.log('ok - messages: no connection, no answer, outside of Word, Word too old');
   };
 
   // ---- every block type, with the different ways Word leaves empty paragraphs behind ----
@@ -189,6 +198,49 @@ await withHarness(async ({ origin, browser, startServer }) => {
     await put({ after_paragraph_index: 1 });
     assert.deepEqual(await list(), ['p:A', 'p:', 'p:neu', 'p:', 'p:B']);
     assert.equal(((await mock('xml')).match(/pBdr>/g) || []).length / 2, 2, `${name}: two lines as before`);
+    // lines to write on are content, also when nothing else is inserted
+    const lines = [{ type: 'lines', count: 4 }];
+    const drawn = async () => ((await mock('xml')).match(/<w:pBdr>/g) || []).length;
+    await start(p('A') + p('B'));
+    await put({ after_paragraph_index: 0 }, lines);
+    assert.deepEqual(await list(), ['p:A', 'p:', 'p:', 'p:', 'p:', 'p:', 'p:B']);
+    assert.equal(await drawn(), 4, `${name}: four lines`);
+    await start(p('A') + EMPTY + p('B'));
+    await mock('setCursor', 1);
+    await put('cursor', lines);
+    assert.deepEqual(await list(), ['p:A', 'p:', 'p:', 'p:', 'p:', 'p:', 'p:B']);
+    assert.equal(await drawn(), 4, `${name}: four lines in place of the empty paragraph`);
+    // the empty paragraph with the cursor is filled; the next insertion follows
+    await start(p('A') + EMPTY + p('B'));
+    await mock('setCursor', 1);
+    await put('cursor');
+    await put('cursor', [{ type: 'paragraph', text: 'danach' }]);
+    assert.deepEqual(await list(), ['p:A', 'p:neu', 'p:danach', 'p:B']);
+    // unless the user has begun to write there: while the content is written, and before it is read again
+    for (const sync of [4, 5]) {
+      await start(p('A') + EMPTY + p('B'));
+      await mock('setCursor', 1);
+      await page.evaluate((n) => { let i = 0; window.WordMock.beforeSync(() => { if (++i === n) window.WordMock.typeAtCursor('getippt'); }); }, sync);
+      const typed = await page.evaluate(() => window.MusicEditor.run('build', { req: { op: 'insert', position: 'cursor', token: 't', elements: [{ t: 'p', runs: [{ text: 'neu' }] }] } }));
+      await page.evaluate(() => window.WordMock.beforeSync(null));
+      assert.deepEqual((await list()).filter((x) => x !== 'p:'), ['p:A', 'p:neu', 'p:getippt', 'p:B'], `${name}: ${JSON.stringify(typed)}`);
+    }
+    // content controls: next to them, never into them
+    await start(control('K1') + tbl('T') + control('K2') + control('K3') + p('B'));
+    for (const [index, position] of [[0, 'start'], [3, { after_paragraph_index: 2 }], [5, { after_paragraph_index: 4 }]]) {
+      assert.equal((await put(position)).first_index, index);
+      assert.equal((await list())[index], 'p:neu');
+    }
+    assert.deepEqual(await list(), ['p:neu', 'sdt:K1', 'tbl:T', 'p:neu', 'sdt:K2', 'p:neu', 'sdt:K3', 'p:B'], name);
+    assert.match((await call('replace_elements', { from: 0, to: 1, blocks: lines })).text, /content control/);
+    assert.match((await call('delete_elements', { from: 4, to: 4 })).text, /content control/);
+    assert.equal((await list()).length, 8, 'nothing was changed');
+    // a section break
+    await start(p('A') + '<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>Ende</w:t></w:r></w:p>' + p('B'));
+    assert.match((await ok('get_document_outline')).text, /"Ende" \[SECTION BREAK/);
+    assert.match(JSON.stringify(await ok('delete_elements', { from: 1, to: 1 })), /section break/);
+
+    await start(p('A') + p('B') + p('C') + p('D') + p('E'));
     await mock('setCursorInHeader');
     assert.equal((await outline()).cursor_index, null, 'the cursor is in the header');
     await ok('delete_elements', { from: 0, to: 4 });
@@ -198,6 +250,73 @@ await withHarness(async ({ origin, browser, startServer }) => {
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`ok - all blocks, places, page setup (empty paragraphs: ${name})`);
+  };
+
+  // ---- "Track Changes": what is deleted stays until the user accepts it ----
+  const tracked = async () => {
+    const { context, errors, ok, list, outline, start, mock } = await connected({ version: 1.4, tracking: 'TrackAll' });
+    await start(p('A') + p('B') + tbl('T') + p('C') + EMPTY + p('D'));
+    const text = [{ type: 'paragraph', text: 'neu' }];
+    let r = await ok('replace_elements', { from: 1, to: 2, blocks: text });
+    assert.deepEqual([r.first_index, r.last_index], [3, 3], JSON.stringify(r));
+    assert.match(JSON.stringify(r), /Track Changes/);
+    let o = (await outline()).elements;
+    assert.deepEqual(o.map((e) => [e.text, !!e.deleted]), [['A', false], ['', true], ['', true], ['neu', false], ['C', false], ['', false], ['D', false]]);
+    assert.match((await ok('get_document_outline')).text, /deleted, but the user has not accepted/);
+    r = await ok('delete_elements', { from: 4, to: 4 });
+    assert.match(JSON.stringify(r), /Track Changes/);
+    await mock('setCursor', 5);
+    r = await ok('insert_blocks', { position: 'cursor', blocks: text });
+    assert.equal(r.first_index, 5);
+    o = (await outline()).elements;
+    assert.deepEqual(o.map((e) => [e.text, !!e.deleted]).slice(4), [['', true], ['neu', false], ['', false], ['D', false]]);
+    assert.equal((await list())[1], 'p:B', 'the user can bring it back');
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log('ok - changes are recorded');
+  };
+
+  // ---- a dialog is open in Word: nothing is done twice afterwards ----
+  const blocked = async () => {
+    const { context, page, errors } = await openWord({ clock: true });
+    const list = () => page.evaluate(() => window.WordMock.list());
+    await page.waitForFunction(() => document.documentElement.classList.contains('word'));
+    /** Starts an insertion and keeps its answer in window.answers. */
+    const insert = (text) => page.evaluate((t) => {
+      window.answers = window.answers || {};
+      window.MusicEditor.run('build', { req: { op: 'insert', position: 'end', token: 't', elements: [{ t: 'p', runs: [{ text: t }] }] } }).then((r) => { window.answers[t] = r; });
+    }, text);
+    const answer = async (text) => { await page.waitForFunction((t) => window.answers[t], text); return page.evaluate((t) => window.answers[t], text); };
+    const dialog = (open) => page.evaluate((o) => window.WordMock.dialog(o), open);
+
+    await page.evaluate((x) => window.WordMock.open(x), p('A'));
+    await dialog(true);
+    await insert('eins');
+    await insert('zwei');
+    await page.clock.fastForward(61000);
+    for (const [text, message] of [['eins', /may have been made after all/], ['zwei', /Nothing was changed/]]) {
+      const r = await answer(text);
+      assert.deepEqual([r.ok, r.fatal], [false, true]);
+      assert.match(r.error, message);
+    }
+    await insert('drei');
+    await dialog(false);
+    assert.equal((await answer('drei')).ok, true);
+    assert.deepEqual((await list()).filter((x) => x !== 'p:'), ['p:A', 'p:drei'], 'the insertions that were given up are not made later');
+
+    // the dialog opens just before the text is written: Word writes it afterwards, but nothing else
+    await page.evaluate(() => { let i = 0; window.WordMock.beforeSync(() => { if (++i === 3) window.WordMock.dialog(true); }); });
+    await insert('vier');
+    await page.waitForTimeout(300);
+    await page.clock.fastForward(61000);
+    assert.match((await answer('vier')).error, /may have been made after all/);
+    await page.evaluate(() => { window.WordMock.beforeSync(null); window.WordMock.dialog(false); });
+    await insert('fünf');
+    assert.equal((await answer('fünf')).ok, true);
+    assert.deepEqual((await list()).filter((x) => x !== 'p:'), ['p:A', 'p:drei', 'p:vier', 'p:fünf']);
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log('ok - an open dialog');
   };
 
   // ---- the user and the panel itself ----
@@ -267,7 +386,7 @@ await withHarness(async ({ origin, browser, startServer }) => {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
 
-  const results = await Promise.allSettled([messages(), allBlocks('one', true, false)(), allBlocks('two', true, true)(), allBlocks('none', false, false)(), allBlocks('before', true, false)(), people()]);
+  const results = await Promise.allSettled([messages(), allBlocks('one', true, false)(), allBlocks('two', true, true)(), allBlocks('none', false, false)(), allBlocks('before', true, false)(), tracked(), blocked(), people()]);
   const failed = results.filter((r) => r.status === 'rejected');
   for (const f of failed) console.error(f.reason);
   assert.equal(failed.length, 0, `${failed.length} part(s) failed`);

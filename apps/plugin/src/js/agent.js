@@ -327,7 +327,7 @@
           if (!r.ok) return { ok: false, error: r.error };
           var out = { ok: true, count: r.count, first_index: r.first_index, last_index: r.last_index, theme: prep.theme };
           if (replacing) { out.replaced = true; out.removed = r.removed; } else { out.inserted = true; }
-          var warnings = (prep.warnings || []).concat(r.warnings || []);
+          var warnings = (r.warnings || []).concat(prep.warnings || []);
           if (warnings.length) out.warnings = warnings.slice(0, 8);
           if (r.math && r.math.converted < r.math.equations) out.math_note = (r.math.equations - r.math.converted) + ' formula(s) could not be converted – check the LaTeX.';
           out.note = 'Indices of later elements have shifted. Call get_document_outline before further edits further down.';
@@ -385,7 +385,9 @@
         if (!accepted) return { ok: true, deleted: false, reason: 'The user did not confirm the deletion.' };
         return window.WorksheetDoc.editBlocks({ op: 'delete', from: from, to: to }).then(function (r) {
           if (!r.ok) return { ok: false, error: r.error };
-          return { ok: true, deleted: true, removed_count: r.removed.length, removed: r.removed, note: 'Indices of later elements have shifted.' };
+          var out = { ok: true, deleted: true, removed_count: r.removed.length, removed: r.removed, note: 'Indices of later elements have shifted.' };
+          if (r.warnings && r.warnings.length) out.warnings = r.warnings.slice(0, 8);
+          return out;
         });
       });
     });

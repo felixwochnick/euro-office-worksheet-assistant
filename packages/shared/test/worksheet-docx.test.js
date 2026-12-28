@@ -96,6 +96,13 @@ test('tables: fixed widths, no merging, a paragraph at the end of a cell', () =>
   assert.deepEqual(model.elements.map((e) => [e.type, e.firstParagraph, e.lastParagraph]), [['table', 0, 3], ['paragraph', 4, 4], ['table', 5, 6]]);
 });
 
+test('rows stay on one page, only columns may go on; the header is repeated', () => {
+  const trPr = (block) => [...docx.build(drawn([block])).body.matchAll(/<w:tr>(?:<w:trPr>(.*?)<\/w:trPr>)?/g)].map((m) => m[1] || '');
+  assert.deepEqual(trPr({ type: 'table', rows: [['Tier', 'Laut'], ['Hund', 'wau']] }), ['<w:cantSplit/><w:tblHeader/>', '<w:cantSplit/>']);
+  assert.deepEqual(trPr({ type: 'box', variant: 'rule', title: 'Merke', text: 'Satz.' }), ['<w:cantSplit/>']);
+  assert.equal(trPr({ type: 'columns', columns: [[{ type: 'paragraph', text: 'a' }], [{ type: 'paragraph', text: 'b' }]] })[0], '');
+});
+
 test('lists: every list its own numbering, unique across insertions', () => {
   const item = (ref, type) => ({ t: 'p', runs: [{ text: ref }], numbering: { ref, type } });
   const elements = [item('a', 'numbered'), item('a', 'numbered'), item('b', 'checkbox'), item('c', 'letters')];
@@ -158,6 +165,25 @@ test('documents written by Word: content controls, changes, text boxes, inherite
   assert.throws(() => reader.read('<kaputt', DOMParser));
 });
 
+test('section breaks and recorded changes', () => {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const text = (t, tag = 't') => `<w:r><w:${tag}>${t}</w:${tag}></w:r>`;
+  const gone = '<w:p><w:pPr><w:rPr><w:del w:id="1"/></w:rPr></w:pPr></w:p>';
+  const row = (pr) => `<w:tr>${pr}<w:tc><w:p>${text('Zelle')}</w:p></w:tc></w:tr>`;
+  const model = reader.read(`<w:document ${W}><w:body>
+    <w:p><w:pPr><w:sectPr/></w:pPr>${text('Ende')}</w:p>
+    <w:p><w:pPr><w:rPr><w:del w:id="2"/></w:rPr></w:pPr><w:del>${text('weg', 'delText')}</w:del></w:p>
+    <w:tbl>${row('<w:trPr><w:del w:id="3"/></w:trPr>')}</w:tbl>${gone}
+    <w:tbl>${row('<w:trPr><w:del w:id="4"/></w:trPr>')}${row('')}</w:tbl><w:p/>
+  </w:body></w:document>`, DOMParser);
+  const marks = (list) => list.map((e) => (e.section_break ? 'section' : e.deleted ? 'deleted' : ''));
+  const expected = ['section', 'deleted', 'deleted', 'deleted', '', ''];
+  assert.deepEqual(marks(reader.outline(model, {}).elements), expected);
+  assert.deepEqual(marks(reader.elements(model, { check: true }).elements), expected);
+  // a deleted paragraph can still be brought back: it is not simply empty
+  assert.deepEqual(model.elements.map(reader.isBlank), [false, false, false, false, false, true]);
+});
+
 test('where new content goes', () => {
   const p = (text, more) => ({ type: 'paragraph', text, drawings: [], headingLevel: null, ...more });
   const task = (n) => ({ drawings: [{ descr: `Aufgabe WSTASK {"number":"${n}"}` }] });
@@ -195,6 +221,8 @@ test('formulas', () => {
     ['x^2+y^2=z^2', 'x2+y2=z2'], ['\\frac{1}{2}', '12'], ['\\sqrt[3]{27}=3', '327=3'], ['\\sum_{i=1}^{n} i', 'i=1ni'],
     ['\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}', '1234'], ['\\text{Fläche} = a \\cdot b', 'Fläche=a⋅b'], ['50\\,\\%', '50\u2009%'], ['90^\\circ', '90°'],
   ]) assert.deepEqual(text(latex), [expected, 0], latex);
+  // Word rejects a document whose parts are in another order than the standard says
+  assert.match(omml.convert('\\xcancel{12}').xml, /<m:strikeBLTR m:val="1"\/><m:strikeTLBR m:val="1"\/>/);
   // nothing disappears silently, nothing hangs or throws
   const [shown, warnings] = text('\\foo{x}');
   assert.ok(shown.includes('foo') && shown.includes('x') && warnings === 1, shown);

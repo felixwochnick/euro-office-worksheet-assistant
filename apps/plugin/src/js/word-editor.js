@@ -6,11 +6,17 @@
  * XML, which goes into an empty paragraph (insertOoxml). Word's commands work with paragraphs, the assistant with elements
  * (paragraph or table): WorksheetDocxRead.locate connects both and refuses when they do not fit together.
  *
- * Needs WordApi 1.3 (Word 2019 and later). Page setup and page numbers need newer versions; without them the assistant is
- * told what the user has to do by hand.
+ * Needs WordApi 1.3 and a current browser engine (Word 2021 and later, Microsoft 365). Page setup and page numbers need
+ * newer versions; without them the assistant is told what the user has to do by hand.
  */
 (function (window) {
   'use strict';
+
+  if (typeof window.Promise !== 'function') { // Word 2019 shows add-ins with Internet Explorer's engine
+    window.Asc = { plugin: { info: {}, executeCommand: function () {} }, scope: {} };
+    window.addEventListener('load', function () { refuse('old'); });
+    return;
+  }
 
   var Read = window.WorksheetDocxRead;
   var Docx = window.WorksheetDocx;
@@ -31,16 +37,42 @@
     return (e.message || String(e)) + (e.code && String(e.message || '').indexOf(e.code) === -1 ? ' (' + e.code + ')' : '');
   }
 
-  function word(task) {
-    var result = queue.then(function () {
-      return new Promise(function (resolve, reject) {
-        var timer = setTimeout(function () { reject(new Error('Word did not answer in time – is a dialog open?')); }, TIMEOUT_MS);
-        window.Word.run(task).then(function (r) { clearTimeout(timer); resolve(r); }, function (e) { clearTimeout(timer); reject(new Error(errorText(e))); });
+  function deadline() { return Date.now() + TIMEOUT_MS; }
+
+  function timeoutError(started) {
+    var e = new Error('Word did not answer within a minute – is a dialog open in Word? ' + (started
+      ? 'Read the document again before you repeat a change: it may have been made after all.' : 'Nothing was changed.'));
+    e.timeout = true;
+    return e;
+  }
+
+  /**
+   * Run `task` in Word. While one of its dialogs is open, Word answers nothing and does everything afterwards. So after
+   * `until` (deadline of the whole command) nothing more is sent: the assistant has been told that the command failed and
+   * may have repeated it. The next action still waits until Word is done with this one.
+   */
+  function word(task, until) {
+    var started = false;
+    var late = false;
+    var timer;
+    var limit = new Promise(function (resolve, reject) {
+      timer = setTimeout(function () { late = true; reject(timeoutError(started)); }, Math.max(0, (until || deadline()) - Date.now()));
+    });
+    function inTime(value) { if (late) throw timeoutError(true); return value; }
+    var work = queue.then(function () {
+      if (late) return undefined;
+      started = true;
+      return window.Word.run(function (ctx) {
+        return task({ document: ctx.document, sync: function () { return late ? Promise.reject(timeoutError(true)) : ctx.sync().then(inTime); } });
       });
     });
-    queue = result.then(function () {}, function () {});
-    return result;
+    queue = work.then(function () {}, function () {});
+    work = work.then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e.timeout ? e : new Error(errorText(e)); });
+    return Promise.race([work, limit]);
   }
+
+  /** For what a command can do without: `value` instead of an error, unless Word does not answer at all. */
+  function otherwise(value) { return function (e) { if (e.timeout) throw e; return value; }; }
 
   function supports(set, version) {
     try { return window.Office.context.requirements.isSetSupported(set, version); } catch (e) { return false; }
@@ -51,9 +83,14 @@
   // ---------------------------------------------------------------------------
   // Reading
   // ---------------------------------------------------------------------------
-  /** { model, items (Word's paragraphs), places (first and last paragraph of every element, or null) } */
+  /**
+   * { model, items (Word's paragraphs), places (first and last paragraph of every element, or null), tracked (Word records
+   * changes: what is deleted stays in the document until the user accepts it) }
+   */
   function readDocument(ctx) {
     var body = ctx.document.body;
+    var tracking = supports('WordApi', '1.4');
+    if (tracking) ctx.document.load('changeTrackingMode');
     var xml = body.getOoxml();
     var paragraphs = body.paragraphs;
     paragraphs.load('tableNestingLevel');
@@ -67,7 +104,7 @@
         places = Read.locate(model, levels);
         if (!places) model.elements.push(last);
       }
-      return { model: model, items: paragraphs.items, places: places };
+      return { model: model, items: paragraphs.items, places: places, tracked: tracking && ctx.document.changeTrackingMode !== 'Off' };
     });
   }
 
@@ -91,7 +128,7 @@
    * Position of the cursor in Word's list of paragraphs (null in a header or text box), and whether a picture is selected.
    * A run of its own, because an error would also stop everything after it.
    */
-  function readCursor() {
+  function readCursor(until) {
     return word(function (ctx) {
       var selection = ctx.document.getSelection();
       var before = ctx.document.body.getRange('Start').expandTo(selection.paragraphs.getLast().getRange('Whole')).paragraphs;
@@ -99,7 +136,7 @@
       var picture = selection.inlinePictures.getFirstOrNullObject();
       picture.load('width');
       return ctx.sync().then(function () { return { paragraph: before.items.length - 1, picture: !picture.isNullObject }; });
-    }).catch(function () { return { paragraph: null, picture: false }; });
+    }, until).catch(otherwise({ paragraph: null, picture: false }));
   }
 
   function elementAt(doc, paragraph) {
@@ -109,7 +146,8 @@
   }
 
   function getOutline() {
-    return readCursor().then(function (cursor) {
+    var until = deadline();
+    return readCursor(until).then(function (cursor) {
       return word(function (ctx) {
         return readDocument(ctx).then(function (doc) {
           return readProperties(ctx).then(function (props) {
@@ -117,7 +155,7 @@
             return Read.outline(doc.model, { cursor: at, selected: cursor.picture ? at : null, props: props });
           });
         });
-      });
+      }, until);
     });
   }
 
@@ -130,7 +168,7 @@
   }
 
   /** Pages of the document, where this version of Word tells them: { pages, page(element) -> [first, last] }, else null. */
-  function readPages() {
+  function readPages(until) {
     if (!supports('WordApiDesktop', '1.2')) return Promise.resolve(null);
     return word(function (ctx) {
       var body = ctx.document.body;
@@ -164,11 +202,12 @@
           };
         });
       });
-    }).catch(function () { return null; });
+    }, until).catch(otherwise(null));
   }
 
   function getElements(req) {
-    return (req.check ? readPages() : Promise.resolve(null)).then(function (pages) {
+    var until = deadline();
+    return (req.check ? readPages(until) : Promise.resolve(null)).then(function (pages) {
       return word(function (ctx) {
         return readDocument(ctx).then(function (doc) {
           var layout = pages && {
@@ -177,7 +216,7 @@
           };
           return Read.elements(doc.model, req, layout);
         });
-      });
+      }, until);
     });
   }
 
@@ -196,47 +235,76 @@
     else for (var i = doc.places[element][1]; i >= doc.places[element][0]; i--) doc.items[i].delete();
   }
 
-  /** An empty paragraph that becomes element number `at`. */
-  function newParagraph(ctx, doc, at) {
-    var els = doc.model.elements;
+  /** An empty paragraph that becomes element number `at`; drop: before the empty paragraph with that number. */
+  function newParagraph(ctx, doc, at, drop) {
+    var before = doc.model.elements[at - 1] || {};
+    var after = doc.model.elements[at] || {};
+    var body = ctx.document.body;
+    function item(n) { return doc.items[doc.places[n][0]]; }
     var p;
-    if (at > 0 && els[at - 1].type === 'paragraph') p = doc.items[doc.places[at - 1][0]].insertParagraph('', 'After');
-    else if (at < els.length) p = (els[at].type === 'table' ? tableOf(doc, at) : doc.items[doc.places[at][0]]).insertParagraph('', 'Before');
-    else p = ctx.document.body.insertParagraph('', 'End');
+    if (before.type === 'paragraph' && drop < 0) p = item(at - 1).insertParagraph('', 'After');
+    else if (after.type === 'paragraph') p = item(at).insertParagraph('', 'Before');
+    else if (after.type === 'table') p = tableOf(doc, at).insertParagraph('', 'Before');
+    else if (before.type === 'table') p = tableOf(doc, at - 1).insertParagraph('', 'After');
+    // Next to content controls: the new paragraph must not get into one.
+    else if (after.type && !before.type) p = body.insertParagraph('', 'Start');
+    else if (after.type) p = item(at - 1).parentContentControl.insertParagraph('', 'After');
+    else p = body.insertParagraph('', 'End');
     p.styleBuiltIn = 'Normal'; // not the heading or list next to it
     return p;
   }
 
+  function kind(e) { return e.type !== 'paragraph' ? e.type : !Read.isEmpty(e) ? 'text' : e.line ? 'line' : 'blank'; }
+
+  /** Number of the first new element, when `surplus` empty paragraphs are before or after the new ones; -1: cannot be told. */
+  function findNew(els, kinds, at, surplus) {
+    for (var skip = 0; skip <= surplus; skip++) {
+      var fits = true;
+      for (var i = 0; fits && i < kinds.length + surplus; i++) {
+        var own = i >= skip && i < skip + kinds.length;
+        fits = !!els[at + i] && (own ? kind(els[at + i]) === kinds[i - skip] : Read.isEmpty(els[at + i]));
+      }
+      if (fits) return at + skip;
+    }
+    return -1;
+  }
+
   /**
-   * Write `built` as elements number at, at+1, … (drop: into the empty paragraph with that number). Resolves the document as
-   * it is afterwards. Word may leave empty paragraphs next to what it inserted: they are found by counting and removed.
+   * Write `built` as elements number at, at+1, …; drop: number of the user's empty paragraph that the new content takes the
+   * place of, or -1. Resolves the document as it is afterwards. Word may leave empty paragraphs next to what it inserted.
+   * And the user may go on typing: nothing of theirs is written over, and an empty paragraph is only removed when it is
+   * still empty after the new content is there.
    */
   function insertAt(ctx, doc, built, at, drop, warnings) {
-    var target = drop >= 0 ? doc.items[doc.places[drop][0]] : newParagraph(ctx, doc, at);
-    var expected = doc.model.elements.length + built.parts.length - (drop >= 0 ? 1 : 0);
-    target.insertOoxml(Docx.flatPackage(built, { trailing: true }), 'Replace');
+    var xml = Docx.flatPackage(built, { trailing: true });
+    var kinds = Read.read(xml).elements.slice(0, built.parts.length).map(kind);
+    newParagraph(ctx, doc, at, drop).insertOoxml(xml, 'Replace');
     return ctx.sync().then(function () { return readDocument(ctx); }).then(function (now) {
       if (!now.places) { warnings.push('Word shows the document differently than expected: read it again before the next change.'); return now; }
-      var surplus = now.model.elements.length - expected;
-      if (surplus < 0) { now.joined = true; warnings.push('Word joined new paragraphs with existing ones: read the document again before the next change.'); return now; }
-      if (!surplus) return now;
       var els = now.model.elements;
-      var same = function (a, b) { return a === undefined || b === undefined ? a === b : Read.plain(a) === Read.plain(b); };
-      if (!same(els[at - 1], doc.model.elements[at - 1]) || !same(els[at + built.parts.length + surplus], doc.model.elements[drop >= 0 ? at + 1 : at])) {
-        warnings.push('The document was changed at the same time: read it again before the next change.');
-        return now;
+      var surplus = els.length - doc.model.elements.length - kinds.length;
+      if (surplus < 0) { now.joined = true; warnings.push('Word joined new paragraphs with existing ones: read the document again before the next change.'); return now; }
+      var next = at + kinds.length + surplus; // was number `at`
+      var first = at;
+      if (surplus) {
+        var same = function (a, b) { return a === undefined || b === undefined ? a === b : Read.plain(a) === Read.plain(b); };
+        if (!same(els[at - 1], doc.model.elements[at - 1]) || !same(els[next], doc.model.elements[at])) {
+          warnings.push('The document was changed at the same time: read it again before the next change.');
+          return now;
+        }
+        first = findNew(els, kinds, at, surplus);
+        if (first < 0) { warnings.push('Word left empty paragraphs next to the new content: read the document again before the next change.'); return now; }
       }
-      var remove = [];
-      var i = at;
-      while (els[i] && Read.isEmpty(els[i])) i++;
-      for (var n = i - at - built.emptyStart; n > 0 && remove.length < surplus; n--) remove.push(at + remove.length);
-      i = at + remove.length + built.parts.length;
-      while (remove.length < surplus && els[i] && Read.isEmpty(els[i])) remove.push(i++);
-      // Word keeps the last paragraph of a document.
-      remove = remove.filter(function (n) { return n < els.length - 1; });
-      if (!remove.length) return now;
-      remove.reverse().forEach(function (n) { removeElement(now, n); });
-      return ctx.sync().then(function () { return readDocument(ctx); });
+      var last = els.length - 1; // Word keeps the last paragraph of a document
+      var removed = false;
+      for (var i = next - 1; i >= at; i--) if ((i < first || i >= first + kinds.length) && i < last) { removeElement(now, i); removed = true; }
+      if (drop >= 0 && !doc.tracked && next < last && Read.isBlank(els[next])) {
+        removeElement(doc, drop);
+        // The cursor was in it. Behind the new content, so that the next insertion follows this one.
+        now.items[now.places[first + kinds.length - 1][1]].select('End');
+        removed = true;
+      }
+      return removed ? ctx.sync().then(function () { return readDocument(ctx); }) : now;
     });
   }
 
@@ -251,8 +319,6 @@
       if (before && /^<w:tbl>/.test(parts[0])) parts.unshift('<w:p/>');
       if (after && /^<w:tbl>/.test(parts[parts.length - 1])) parts.push('<w:p/>');
       built.body = parts.join('');
-      built.emptyStart = 0;
-      while (built.emptyStart < parts.length && !/<w:(t|tab|br|drawing|tbl)[ >\/]|<m:t[ >]/.test(parts[built.emptyStart])) built.emptyStart++;
     }
     return built;
   }
@@ -266,7 +332,7 @@
     if (!doc.places) throw new Error('the structure of this document could not be read reliably, nothing was changed');
   }
 
-  function insertBlocks(req, cursor) {
+  function insertBlocks(req, cursor, until) {
     return word(function (ctx) {
       return readDocument(ctx).then(function (doc) {
         needPlaces(doc);
@@ -284,10 +350,10 @@
           return { ok: true, op: 'insert', first_index: place.at, last_index: place.at + n - 1, count: n, math: mathInfo(built), warnings: warnings };
         });
       });
-    });
+    }, until);
   }
 
-  function replaceBlocks(req) {
+  function replaceBlocks(req, until) {
     return word(function (ctx) {
       return readDocument(ctx).then(function (doc) {
         needPlaces(doc);
@@ -297,7 +363,14 @@
         if (!(from >= 0 && to >= from && to < count)) return { ok: false, fatal: true, error: 'range ' + from + '..' + to + ' is out of range (0..' + (count - 1) + ')' };
         var els = doc.model.elements;
         var removed = [];
-        for (var i = from; i <= to; i++) removed.push(Read.plain(els[i]).slice(0, 80));
+        var sectionBreak = false;
+        for (var i = from; i <= to; i++) {
+          if (els[i].type !== 'paragraph' && !isTable(els[i])) {
+            return { ok: false, fatal: true, error: 'element ' + i + ' is a content control of Word (such as a table of contents, a cover page or a form field), nothing was changed: ask the user to change it in Word' };
+          }
+          sectionBreak = sectionBreak || !!els[i].sectionBreak;
+          removed.push(Read.plain(els[i]).slice(0, 80));
+        }
         var built = null;
         if (req.op === 'replace') {
           // The new content comes after the old one first, so nothing is lost when Word refuses it.
@@ -305,26 +378,29 @@
           if (!built.parts.length) built = null;
         }
         var warnings = built ? built.warnings : [];
+        if (sectionBreak) warnings.push('This also removed a section break: the pages before it now have the paper size, margins and columns of the pages after it. Tell the user (Word can undo it).');
+        if (doc.tracked) warnings.push('Word records changes here ("Track Changes", German: "Änderungen nachverfolgen"): the old content stays in the document, marked as deleted, until the user accepts the changes.');
         // An empty paragraph that only kept the new table apart from the old one goes as well.
         var extra = built && built.parts[0] === '<w:p/>' && !isTable(els[from - 1]) ? 1 : 0;
         var n = built ? built.parts.length - extra : 0;
         return (built ? insertAt(ctx, doc, built, to + 1, -1, warnings) : Promise.resolve(doc)).then(function (now) {
           if (!now.places || now.joined) throw new Error('Word inserted the new content differently than expected, so the old content was not deleted. Read the document again and delete what is there twice');
-          if (!built && isTable(els[from - 1]) && isTable(els[to + 1])) tableOf(doc, to + 1).insertParagraph('', 'Before').styleBuiltIn = 'Normal';
+          if (!built && !doc.tracked && isTable(els[from - 1]) && isTable(els[to + 1])) tableOf(doc, to + 1).insertParagraph('', 'Before').styleBuiltIn = 'Normal';
           // Not by their numbers in `now`: somebody may be typing further up. Word knows the paragraphs read at first.
           // Tables first: when the paragraph next to one goes before it, Word joins it with the table behind.
           var old = [];
           for (var d = from; d <= to; d++) old.push(d);
           old.filter(function (n) { return isTable(els[n]); }).forEach(function (n) { removeElement(doc, n); });
           old.filter(function (n) { return !isTable(els[n]); }).reverse().forEach(function (n) { removeElement(doc, n); });
-          if (extra && Read.isEmpty(now.model.elements[to + 1])) removeElement(now, to + 1);
+          if (extra && !doc.tracked && Read.isEmpty(now.model.elements[to + 1])) removeElement(now, to + 1);
           if (built) saveProperties(ctx, req);
           return ctx.sync();
         }).then(function () {
-          return { ok: true, op: req.op, first_index: n ? from : null, last_index: n ? from + n - 1 : null, count: n, removed: removed, math: built ? mathInfo(built) : null, warnings: warnings };
+          var first = doc.tracked ? to + 1 + extra : from;
+          return { ok: true, op: req.op, first_index: n ? first : null, last_index: n ? first + n - 1 : null, count: n, removed: removed, math: built ? mathInfo(built) : null, warnings: warnings };
         });
       });
-    });
+    }, until);
   }
 
   // --- page, header and footer -------------------------------------------------
@@ -343,7 +419,7 @@
     });
   }
 
-  function setupPage(req) {
+  function setupPage(req, until) {
     var page = req.page || {};
     var changed = [];
     var warnings = [];
@@ -357,7 +433,7 @@
         var sections = ctx.document.sections;
         sections.load('items');
         return ctx.sync().then(function () { setUpPages(sections.items, page); return ctx.sync(); });
-      }).then(function () { changed = changed.concat(wanted); }, function (e) { warnings.push(note + ' [' + e.message + ']'); });
+      }, until).then(function () { changed = changed.concat(wanted); }, function (e) { otherwise()(e); warnings.push(note + ' [' + e.message + ']'); });
     }
 
     /** Header or footer of the first section; later sections take it over unless they have their own. */
@@ -379,20 +455,21 @@
           for (var i = items.length - 1; i >= built.parts.length && !items[i].text; i--) items[i].delete();
           return ctx.sync();
         });
-      }).then(function () { changed.push(name); }, function (e) { warnings.push(name + ': ' + e.message); });
+      }, until).then(function () { changed.push(name); }, function (e) { otherwise()(e); warnings.push(name + ': ' + e.message); });
     }
 
     return pages()
       .then(function () { return margin('header', req.header); })
       .then(function () { return margin('footer', req.footer); })
-      .then(function () { return word(function (ctx) { saveProperties(ctx, req); return ctx.sync(); }); })
+      .then(function () { return word(function (ctx) { saveProperties(ctx, req); return ctx.sync(); }, until); })
       .then(function () { return { ok: true, op: 'setup_page', changed: changed, warnings: warnings }; });
   }
 
   function build(req) {
-    if (req.op === 'setup_page') return setupPage(req);
-    if (req.op === 'insert') return readCursor().then(function (cursor) { return insertBlocks(req, cursor); });
-    return replaceBlocks(req);
+    var until = deadline();
+    if (req.op === 'setup_page') return setupPage(req, until);
+    if (req.op === 'insert') return readCursor(until).then(function (cursor) { return insertBlocks(req, cursor, until); });
+    return replaceBlocks(req, until);
   }
 
   /** The commands of blocks.js. Errors come back as an answer, as from Euro-Office. */
@@ -400,7 +477,7 @@
     var req = (scope && scope.req) || {};
     if (name === 'docInfo') return docInfo();
     if (name === 'getElements') return getElements(req);
-    if (name === 'build') return build(req).catch(function (e) { return { ok: false, error: e.message, warnings: [] }; });
+    if (name === 'build') return build(req).catch(function (e) { return { ok: false, fatal: !!e.timeout, error: e.message, warnings: [] }; });
     return Promise.reject(new Error('unknown command ' + name));
   }
 
@@ -546,12 +623,16 @@
     document.body.appendChild(box);
   }
 
+  // From now on, not from the "load" event: it does not come when Microsoft's server never answers the request for
+  // Office.js (that is why Office.js is the last script of the page).
+  var waiting = setTimeout(function () { giveUp(); }, START_TIMEOUT_MS);
+  function stopWaiting() { var was = waiting; clearTimeout(waiting); waiting = null; return !!was; }
+  function giveUp() { if (stopWaiting()) refuse('offline'); }
+
   window.addEventListener('load', function () {
-    if (!window.Office || !window.Office.onReady) { refuse('offline'); return; }
-    var timer = setTimeout(function () { timer = null; refuse('offline'); }, START_TIMEOUT_MS);
+    if (!window.Office || !window.Office.onReady) { giveUp(); return; }
     window.Office.onReady(function (info) {
-      if (!timer) return;
-      clearTimeout(timer);
+      if (!stopWaiting()) return;
       try { plugin.info.lang = window.Office.context.displayLanguage; } catch (e) {}
       if (!info || info.host !== 'Word') { refuse('outside'); return; }
       if (!supports('WordApi', '1.3')) { refuse('old'); return; }

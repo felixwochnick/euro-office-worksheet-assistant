@@ -8,9 +8,11 @@
  *     formatting unless another one follows (office-js #2914)
  *   - the last paragraph of a document cannot be deleted, two tables without a paragraph between them become one
  *   - newer commands are errors unless the option "desktop" is on
+ *   - with "Track Changes" on, deleted text stays in the document and is marked
+ *   - nothing is answered while a dialog is open (WordMock.dialog)
  *
  * Options, set before the page loads: window.WORD_MOCK = { host, version, desktop, surplus: 'none' | 'one' | 'two' |
- * 'before', exportTail, language, theme, url }. The tests use window.WordMock.
+ * 'before', exportTail, tracking, language, theme, url }. The tests use window.WordMock.
  */
 (function (window) {
   'use strict';
@@ -26,7 +28,7 @@
   var EMU = 12700;
 
   var options = Object.assign({
-    host: 'Word', version: 1.3, desktop: true, surplus: 'one', exportTail: false, language: 'de-DE', theme: null,
+    host: 'Word', version: 1.3, desktop: true, surplus: 'one', exportTail: false, tracking: 'Off', language: 'de-DE', theme: null,
     url: 'C:\\Users\\Test\\Documents\\Mein%20Arbeitsblatt.docx'
   }, window.WORD_MOCK || {});
 
@@ -35,6 +37,7 @@
   // ---------------------------------------------------------------------------
   var doc;     // { body, header, footer: XML elements, styles, numbering, rels: [{ id, type, target }], media: { name: base64 }, props }
   var cursor;  // { p: paragraph, picture: drawing or null }
+  var added = new Set(); // elements that this page inserted: deleting them leaves no marks
 
   function parse(xml) {
     var d = new DOMParser().parseFromString(xml, 'text/xml');
@@ -195,13 +198,31 @@
     var trailing = last && last.localName === 'p' && nodes.length > 1 && !textOf(last) && !all(last, W, 'drawing').length;
     if (last && !trailing && last.localName === 'p' && child(last, 'pPr')) child(last, 'pPr').remove(); // office-js #2914
     if (trailing && surplus !== 'two') nodes.pop();
+    kids(target).forEach(function (n) { if (n.localName !== 'pPr') n.remove(); }); // "Replace"
+    nodes.forEach(function (n) { added.add(n); });
     nodes.forEach(function (n) { target.parentNode.insertBefore(n, surplus === 'before' ? child(doc.body, 'sectPr') : target); });
     if (surplus === 'before') { var at = target; nodes.forEach(function (n) { at.after(n); at = n; }); }
     if (surplus === 'none') removeParagraph(target);
   }
 
+  /** "Track Changes": the paragraph stays, marked as deleted. */
+  function strike(p) {
+    kids(p).forEach(function (n) {
+      if (n.localName === 'pPr') return;
+      var d = make('del');
+      p.replaceChild(d, n);
+      d.appendChild(n);
+    });
+    ensure(ensure(ensure(p, 'pPr'), 'rPr'), 'del');
+  }
+  function removeTable(t) {
+    if (options.tracking === 'Off' || added.has(t)) { t.remove(); return; }
+    all(t, W, 'tr').forEach(function (r) { ensure(ensure(r, 'trPr'), 'del'); });
+    paragraphs(t).forEach(strike);
+  }
   function removeParagraph(p) {
     alive(p);
+    if (options.tracking !== 'Off' && !added.has(p)) { strike(p); return; }
     var root = rootOf(p);
     var cell = up(p, 'tc');
     var own = p.parentNode === root || p.parentNode.localName === 'sdtContent' ? root : p.parentNode;
@@ -209,8 +230,10 @@
     var last = siblings[siblings.length - 1] === p;
     // The end of a document, a cell or a header stays.
     if (last && (cell || root === doc.body || siblings.length === 1)) { kids(p).forEach(function (n) { if (n.localName !== 'pPr') n.remove(); }); return; }
+    if (cursor.p === p) { var list = paragraphs(root); cursor = { p: list[list.indexOf(p) + 1] || list[list.indexOf(p) - 1], picture: null }; }
     p.remove();
   }
+  function insertNear(n, where) { var p = make('p'); added.add(p); if (where === 'Before') n.before(p); else n.after(p); return p; }
 
   // ---------------------------------------------------------------------------
   // The objects of Office.js
@@ -350,9 +373,13 @@
   T.table = {
     props: {},
     methods: {
-      delete: { run: function (n) { n.remove(); } },
-      insertParagraph: { type: t('paragraph'), run: function (n, s, where) { var p = make('p'); if (where === 'Before') n.before(p); else n.after(p); return p; } }
+      delete: { run: removeTable },
+      insertParagraph: { type: t('paragraph'), run: function (n, s, where) { return insertNear(n, where); } }
     }
+  };
+  T.contentControl = {
+    props: {},
+    methods: { insertParagraph: { type: t('paragraph'), run: function (n, s, where) { if (where !== 'Before' && where !== 'After') throw fail('NotImplemented'); return insertNear(n, where); } } }
   };
   T.paragraph = {
     props: {
@@ -361,15 +388,16 @@
     },
     links: {
       parentTable: { type: t('table'), get: function (p) { return up(alive(p), 'tbl'); } },
+      parentContentControl: { type: t('contentControl'), get: function (p) { return up(alive(p), 'sdt'); } },
       inlinePictures: { type: t('picture'), list: true, get: function (p) { return drawings(alive(p)); } }
     },
     methods: {
       delete: { run: removeParagraph },
+      select: { run: function (p, mode) { if (mode !== 'End') throw fail('NotImplemented'); cursor = { p: alive(p), picture: null }; } },
       getRange: { type: t('range'), run: function (p) { return { from: p, to: p }; } },
       insertParagraph: { type: t('paragraph'), run: function (p, s, where) {
-        var n = make('p');
-        if (child(alive(p), 'pPr')) { n.appendChild(child(p, 'pPr').cloneNode(true)); var sect = child(n.firstChild, 'sectPr'); if (sect) sect.remove(); }
-        if (where === 'Before') p.before(n); else p.after(n);
+        var n = insertNear(alive(p), where);
+        if (child(p, 'pPr')) { n.appendChild(child(p, 'pPr').cloneNode(true)); ['sectPr', 'rPr'].forEach(function (k) { var c = child(n.firstChild, k); if (c) c.remove(); }); }
         return n;
       } },
       insertOoxml: { type: t('range'), run: function (p, xml, where) {
@@ -399,7 +427,7 @@
     methods: {
       getOoxml: { type: t('range'), result: true, run: function (b) { if (b !== doc.body) throw fail('NotImplemented'); return getOoxml(); } },
       getRange: { type: t('range'), run: function (b, where) { var l = paragraphs(b); return range(where === 'Start' ? [l[0]] : where === 'End' ? l.slice(-1) : l); } },
-      insertParagraph: { type: t('paragraph'), run: function (b, s, where) { var p = make('p'); if (where === 'Start') b.insertBefore(p, b.firstChild); else b.insertBefore(p, child(b, 'sectPr')); return p; } },
+      insertParagraph: { type: t('paragraph'), run: function (b, s, where) { var p = make('p'); added.add(p); if (where === 'Start') b.insertBefore(p, b.firstChild); else b.insertBefore(p, child(b, 'sectPr')); return p; } },
       clear: { run: function (b) { kids(b).forEach(function (n) { if (n.localName !== 'sectPr') n.remove(); }); b.insertBefore(make('p'), b.firstChild); } },
       insertOoxml: { type: t('range'), run: function (b, xml, where) {
         if (where !== 'Replace') throw fail('InvalidArgument');
@@ -445,7 +473,7 @@
   };
   T.documentProperties = { props: {}, links: { customProperties: { type: t('properties'), get: function () { return doc; } } } };
   T.document = {
-    props: {},
+    props: { changeTrackingMode: { get: function () { return options.tracking; } } },
     links: {
       body: { type: t('body'), get: function () { return doc.body; } }, properties: { type: t('documentProperties'), get: function () { return doc; } },
       sections: { type: t('section'), list: true, get: function () { return [child(doc.body, 'sectPr')]; } }
@@ -455,13 +483,15 @@
 
   var syncs = 0;
   var beforeSync = null; // the tests change the document here, as a person who types while the assistant works
+  var dialog = null; // what waits until the dialog is closed
   function Context() {
     var ctx = this;
     ctx._ops = [];
     ctx.document = new Item(ctx, T.document, function () { return doc; }, false);
     ctx.sync = function () {
       return new Promise(function (resolve, reject) {
-        setTimeout(function () {
+        setTimeout(function work() {
+          if (dialog) { dialog.push(work); return; }
           var ops = ctx._ops;
           ctx._ops = [];
           syncs++;
@@ -487,12 +517,16 @@
   // Office pages have no dialogs of the browser.
   window.alert = window.confirm = window.prompt = function () { throw new Error('dialogs are not available in Office'); };
 
+  function first(n) { return n.localName === 'p' ? n : paragraphs(n)[0]; }
   function elements() { return kids(doc.body).filter(function (n) { return n.localName !== 'sectPr'; }); }
   window.WordMock = {
     options: options, open: function (xml) { open(xml); tidy(); }, files: files,
     /** The elements as short texts: "p:Text", "tbl:first cell". */
-    list: function () { return elements().map(function (n) { return n.localName + ':' + (n.localName === 'p' ? textOf(n) : textOf(paragraphs(n)[0])); }); },
-    setCursor: function (i) { var n = elements()[i]; cursor = { p: n.localName === 'p' ? n : paragraphs(n)[0], picture: null }; },
+    list: function () { return elements().map(function (n) { return n.localName + ':' + textOf(first(n)); }); },
+    setCursor: function (i) { cursor = { p: first(elements()[i]), picture: null }; },
+    /** Types where the cursor is. */
+    typeAtCursor: function (value) { WordMock.type(elements().indexOf(cursor.p), value); },
+    dialog: function (open) { var waiting = dialog || []; dialog = open ? waiting : null; if (!open) waiting.forEach(function (work) { work(); }); },
     setCursorInHeader: function () { cursor = { p: paragraphs(doc.header)[0], picture: null }; },
     selectPicture: function (i) { var n = elements()[i]; cursor = { p: n, picture: drawings(n)[0] }; },
     type: function (i, value) { var r = make('r'); var x = make('t'); x.textContent = value; r.appendChild(x); elements()[i].appendChild(r); },

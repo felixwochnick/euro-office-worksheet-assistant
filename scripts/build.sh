@@ -126,10 +126,13 @@ node -e '
     html = html.replace(from, () => to);
   };
   const script = (src) => `<script src="${src}"></script>`;
-  swap(/<!-- Plugin SDK [^]*?-->/.exec(html)[0], "<!-- Office.js: Microsoft only supports loading it from its own server -->");
-  swap(script("vendor/plugins.js"), script("https://officeapis.public.onecdn.static.microsoft/1/office.js"));
+  swap("  " + /<!-- Plugin SDK [^]*?-->/.exec(html)[0] + "\n", "");
+  swap("  " + script("vendor/plugins.js") + "\n", "");
   swap("  " + script("vendor/plugins-ui.js") + "\n", "");
   swap(script("js/editor.js"), ["latex-omml", "worksheet-docx", "worksheet-docx-read", "word-editor"].map((f) => script(`js/${f}.js`)).join("\n  "));
+  // Office.js: Microsoft only supports loading it from its own server. Last, so that word-editor.js can tell the user when
+  // that server does not answer.
+  swap("\n</body>", "\n  " + script("https://officeapis.public.onecdn.static.microsoft/1/office.js") + "\n</body>");
   fs.writeFileSync(dir + "/word.html", html);
 ' "$OUT"
 

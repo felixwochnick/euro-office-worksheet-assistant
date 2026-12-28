@@ -143,6 +143,7 @@
       type: 'paragraph', text: info.text, style: style.name, headingLevel: lvl,
       list: numPr ? val(numPr, 'numId') !== '0' : !!inherit(ctx.styles, styleId, function (s) { return s.list; }),
       drawings: info.drawings, math: !!info.math, pageBreak: !!info.pageBreak, sectionBreak: !!(pPr && child(pPr, 'sectPr')),
+      deleted: !!(pPr && child(child(pPr, 'rPr'), 'del')),
       line: !!(brd && attr(brd, 'val') && !/^(nil|none)$/.test(attr(brd, 'val'))),
       format: {
         font: direct.font || inherit(ctx.styles, styleId, function (s) { return s.format.font; }) || undefined,
@@ -154,6 +155,7 @@
   function table(t, ctx) {
     var pr = child(t, 'tblPr');
     var rows = [];
+    var kept = 0;
     function rowsOf(node) {
       kids(node).forEach(function (r) {
         if (r.localName === 'sdt') return rowsOf(child(r, 'sdtContent'));
@@ -166,10 +168,11 @@
           });
         })(r);
         rows.push(cells);
+        if (!child(child(r, 'trPr'), 'del')) kept++;
       });
     }
     rowsOf(t);
-    return { type: 'table', rows: rows, description: pr ? val(pr, 'tblDescription') : null };
+    return { type: 'table', rows: rows, description: pr ? val(pr, 'tblDescription') : null, deleted: rows.length > 0 && !kept };
   }
   function blocks(node, ctx) {
     var out = [];
@@ -234,8 +237,8 @@
     return list.reduce(function (all, x) { return all.concat(drawingsOf(x)); }, []);
   }
   function isEmpty(e) { return !!e && e.type === 'paragraph' && !e.text.replace(/\s+/g, '') && !e.drawings.length && !e.math && !e.pageBreak && !e.sectionBreak; }
-  /** Nothing is lost when it is removed: not a line to write on. */
-  function isBlank(e) { return isEmpty(e) && !e.line; }
+  /** Nothing is lost when it is removed: not a line to write on, nor a deleted paragraph that the user can still bring back. */
+  function isBlank(e) { return isEmpty(e) && !e.line && !e.deleted; }
   function staffIn(e) { for (var i = 0; e.type === 'paragraph' && i < e.drawings.length; i++) if (isStaff(e.drawings[i].descr)) return { index: i, drawing: e.drawings[i] }; return null; }
   function info(e, name) { var found = null; drawingsOf(e).forEach(function (d) { if (!found) found = marker(d.descr, name); }); return found; }
   function shorten(s, max) { return s.length > max ? s.slice(0, max) + '…' : s; }
@@ -261,7 +264,9 @@
       if (staff) staffNo++;
       if (i < from || i >= from + max) return;
       var item = { index: i, type: e.type, text: shorten(plain(e).replace(/[\r\n]+/g, ' '), opts.maxText || 300) };
+      if (e.deleted) item.deleted = true;
       if (e.type === 'paragraph') {
+        if (e.sectionBreak) item.section_break = true;
         item.style = e.style;
         item.is_heading = e.headingLevel !== null;
         item.heading_level = e.headingLevel;
@@ -294,7 +299,9 @@
     for (var i = from; i <= to && out.length < (check ? 600 : 60); i++) {
       var e = model.elements[i];
       var item = { index: i, type: e.type };
+      if (e.deleted) item.deleted = true;
       if (e.type === 'paragraph') {
+        if (e.sectionBreak) item.section_break = true;
         item.text = e.text.slice(0, check ? 2000 : 4000);
         item.style = e.style;
         if (HEADING.test(e.style)) { item.is_heading = true; item.heading_level = e.headingLevel || 1; }
