@@ -157,6 +157,15 @@ if (major > 25 || (major === 25 && minor >= 5)) {
 }
 if (process.platform === 'darwin') execFileSync('codesign', ['--sign', '-', '--force', exe], { stdio: 'inherit' });
 
+// A program that does not start must not get into an installer. It happened with Node 24.24.0 on Intel Macs, see
+// https://github.com/nodejs/node/issues/68460 (use 24.23.0 there).
+try {
+  console.log(`    starts: ${execFileSync(exe, ['version'], { encoding: 'utf8' }).trim()}`);
+} catch (e) {
+  console.error(`The built program does not start (built with Node ${process.versions.node}): ${e.message}`);
+  process.exit(1);
+}
+
 if (process.argv.includes('--no-archive')) {
   console.log(`    ${path.relative(root, exe)} (${(fs.statSync(exe).size / 1048576).toFixed(1)} MB)`);
   process.exit(0);
