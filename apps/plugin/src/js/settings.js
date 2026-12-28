@@ -84,10 +84,12 @@
       }
       if (src.mcpEnabled === undefined) s.mcpEnabled = true;
     }
-    if (MANAGED && !s.ownServer && s.proxyUrl !== MANAGED) {
+    if (MANAGED && !s.ownServer) {
+      if (normalizeUrl(s.proxyUrl) !== MANAGED) {
+        s.token = ''; // belongs to another server
+        s.userName = '';
+      }
       s.proxyUrl = MANAGED;
-      s.token = ''; // belongs to another server
-      s.userName = '';
     }
     return s;
   }
@@ -119,6 +121,8 @@
 
   window.MusicSettings = {
     DEFAULTS: DEFAULTS,
+    /** Name of the entry in localStorage (all open documents share it). */
+    KEY: KEY,
     load: load,
     save: save,
     isPersistent: function () { return persistent; },

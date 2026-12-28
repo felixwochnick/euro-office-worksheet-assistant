@@ -381,6 +381,21 @@ test('nextcloud mode: a school behind one IP – limits count per person, the pa
     for (let i = 0; i < 3; i++) assert.equal((await info(`wrong-${i}`)).statusCode, 401);
     assert.equal((await info('wrong-3')).statusCode, 429);
     for (let i = 0; i < 40; i++) assert.equal((await app.inject({ method: 'GET', url: '/v1/meta' })).statusCode, 200);
+
+    // several people wait for the confirmation of their sign-in at the same time
+    const poll = async (id: string) => (await app.inject({ method: 'POST', url: '/v1/auth/login/poll', payload: { flow_id: id } })).statusCode;
+    const flows: string[] = [];
+    for (let i = 0; i < 3; i++) flows.push((await app.inject({ method: 'POST', url: '/v1/auth/login' })).json().flow_id);
+    for (const id of flows) for (let i = 0; i < 40; i++) assert.equal(await poll(id), 200);
+    assert.equal(await poll(flows[0]), 429, 'one sign-in has a limit');
+    // made-up ids count per IP
+    const guessed: number[] = [];
+    for (let i = 0; i < 41; i++) guessed.push(await poll(`guess-${i}`));
+    assert.deepEqual([...new Set(guessed)], [404, 429]);
+    assert.equal(guessed.indexOf(429), 40);
+    assert.equal(await poll(flows[1]), 429);
+    const next = (await app.inject({ method: 'POST', url: '/v1/auth/login' })).json().flow_id;
+    assert.equal(await poll(next), 200, 'a new sign-in is not affected');
   } finally {
     await app.close();
     await nc.close();

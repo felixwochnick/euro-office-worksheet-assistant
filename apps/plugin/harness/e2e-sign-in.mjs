@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
-import { TOKEN, freePort, until, withHarness } from './e2e-lib.mjs';
+import { TOKEN, freePort, stop, until, withHarness } from './e2e-lib.mjs';
 
 const shot = process.argv[2];
 const TECHNICAL = /proxy|token|mcp|cors|oauth|\burl\b/i;
@@ -56,16 +56,18 @@ try {
     const address = (port) => `http://127.0.0.1:${port}`;
     const nextcloudServer = (port, env) => startServer(port, { AUTH_MODE: 'nextcloud', PROXY_TOKEN: '', NEXTCLOUD_URL: nc.url, PUBLIC_URL: address(port), ...env });
     const withOAuth = { LLM_PROVIDER: 'mock', NEXTCLOUD_OAUTH_CLIENT_ID: 'client', NEXTCLOUD_OAUTH_CLIENT_SECRET: 'secret' };
-    const [chatPort, plainPort, tokenPort, latePort] = await Promise.all([freePort(), freePort(), freePort(), freePort()]);
+    const [chatPort, plainPort, tokenPort, latePort, codePort, movedPort] = await Promise.all([1, 2, 3, 4, 5, 6].map(freePort));
     await Promise.all([
       nextcloudServer(chatPort, withOAuth),
       nextcloudServer(plainPort, {}),
+      nextcloudServer(movedPort, { LLM_PROVIDER: 'mock' }),
       startServer(tokenPort, { AUTH_MODE: 'token' }),
     ]);
 
     const card = (frame, name) => frame.locator(`#sign-in.active[data-state="${name}"]`).waitFor();
     const noCard = (frame) => frame.locator('#sign-in').waitFor({ state: 'hidden' });
     const tabs = (frame) => frame.locator('.tab:visible').allTextContents();
+    const chat = async (frame, text) => { await frame.locator('#chat-text').fill(text); await frame.locator('#chat-send').click(); };
     const aiState = (frame, name) => frame.locator(`#ai-state[data-state="${name}"]`).waitFor({ state: 'attached' });
     async function confirm(context, click) {
       const [popup] = await Promise.all([context.waitForEvent('page'), click()]);
@@ -101,7 +103,10 @@ try {
       await frame.locator('.tab[data-tab=chat]').click();
 
       // one click, one confirmation
-      const popup = await confirm(context, () => frame.locator('#si-login').click());
+      const popup = await confirm(context, async () => {
+        await frame.locator('#si-login').click();
+        await until(() => p.panel().evaluate(() => document.activeElement.id === 'si-cancel'), 'the keyboard stays in the card');
+      });
       await noCard(frame);
       await frame.locator('#chat-text').waitFor();
       await until(() => popup.isClosed(), 'the window closes by itself');
@@ -173,6 +178,7 @@ try {
       await card(frame, 'nextcloud');
       await frame.locator('#si-notice', { hasText: 'abgelaufen' }).waitFor();
       assert.equal((await p.saved()).token, '');
+      assert.equal(await frame.locator('#chat-log .msg.user').count(), 0, 'not shown as sent');
       await shots(p, 'again');
       await confirm(context, () => frame.locator('#si-login').click());
       await noCard(frame);
@@ -305,17 +311,156 @@ try {
 
       p.config.value = { proxyUrl: address(plainPort) };
       const sent = [];
+      const configs = [];
+      p.page.on('request', (r) => { if (/local-config\.js/.test(r.url())) configs.push(r.url()); });
       p.page.on('request', (r) => { if (r.url().startsWith(address(plainPort))) sent.push(r.headers().authorization || ''); });
       await p.page.reload();
       await card(frame, 'nextcloud');
-      assert.equal((await p.saved()).token === token && sent.some((h) => h.includes(token)), false, 'the old sign-in is not sent to the new server');
+      assert.equal(sent.some((h) => h.includes(token)), false, 'the old sign-in is not sent to the new server');
+      await p.page.reload();
+      await card(frame, 'nextcloud');
+      assert.equal(new Set(configs).size, 2, `never from the browser's cache: ${configs}`);
       assert.deepEqual(errors, []);
       await context.close();
       console.log('ok - server down, back by itself, new address from the administrator');
     };
 
+    // ---- 5) Several documents open at the same time share the sign-in ----
+    const documents = async () => {
+      const a = await open({}, { proxyUrl: address(chatPort) });
+      const { context, errors } = a;
+      const page = await context.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(a.page.url());
+      const b = { page, frame: page.frameLocator('#panel') };
+      await Promise.all([card(a.frame, 'nextcloud'), card(b.frame, 'nextcloud')]);
+      await confirm(context, () => a.frame.locator('#si-login').click());
+      await Promise.all([a, b].map(async (d) => { await noCard(d.frame); await aiState(d.frame, 'connected'); }));
+      const first = (await a.saved()).token;
+
+      // the other document saves its own fields only; what is being typed there stays
+      await b.frame.locator('.tab[data-tab=settings]').click();
+      await b.frame.locator('#s-school').fill('Musterschule');
+      await a.frame.locator('#chat-auto').click();
+      await b.frame.locator('#s-auto:checked').waitFor();
+      assert.equal(await b.frame.locator('#s-school').inputValue(), 'Musterschule');
+      await b.frame.locator('#s-save').click();
+      await until(async () => (await a.saved()).school === 'Musterschule', 'saved');
+      const saved = await a.saved();
+      assert.deepEqual([saved.token, saved.autoInsert, saved.userName], [first, true, 'Kim Lehrkraft']);
+      assert.equal(await a.frame.locator('#s-school').inputValue(), 'Musterschule');
+
+      // a new sign-in in A that B has not heard of: B goes on with it instead of deleting it
+      const revoke = (token) => fetch(`${address(chatPort)}/v1/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
+      await b.frame.locator('.tab[data-tab=chat]').click();
+      const panelB = page.frames().find((f) => /worksheet-assistant\/index\.html/.test(f.url()));
+      await panelB.evaluate(() => { window.addEventListener('storage', (e) => e.stopImmediatePropagation(), true); });
+      await revoke(first);
+      await chat(a.frame, 'Hallo');
+      await card(a.frame, 'nextcloud');
+      await confirm(context, () => a.frame.locator('#si-login').click());
+      await noCard(a.frame);
+      const second = (await a.saved()).token;
+      assert.ok(second && second !== first);
+      await chat(b.frame, 'Hallo aus B');
+      await b.frame.locator('#chat-log .msg.assistant').nth(1).waitFor();
+      assert.equal(await b.frame.locator('#chat-log .msg.user').count(), 1);
+      assert.equal((await a.saved()).token, second);
+      await noCard(b.frame);
+
+      // signed out in A: the card in B as well
+      await page.reload();
+      await aiState(b.frame, 'connected');
+      await a.frame.locator('.tab[data-tab=settings]').click();
+      await a.frame.locator('#s-nc-logout').click();
+      await card(b.frame, 'nextcloud');
+
+      // B waits for the confirmation while A moves to another server: the sign-in is not used there
+      const hello = [];
+      page.on('websocket', (ws) => ws.on('framesent', (f) => { const m = JSON.parse(f.payload); if (m.type === 'hello') hello.push(ws.url()); }));
+      const [popup] = await Promise.all([context.waitForEvent('page'), b.frame.locator('#si-login').click()]);
+      await popup.getByRole('button', { name: 'Zugriff gewähren' }).waitFor();
+      await a.frame.locator('#s-advanced summary').click();
+      await a.frame.locator('#s-url').fill(address(movedPort));
+      await a.frame.locator('#s-save').click();
+      await until(() => popup.isClosed(), 'the sign-in at the other server ends');
+      await card(b.frame, 'nextcloud');
+      assert.deepEqual([(await a.saved()).token, hello], ['', []]);
+      await confirm(context, () => b.frame.locator('#si-login').click());
+      await Promise.all([a, b].map((d) => aiState(d.frame, 'connected')));
+      assert.deepEqual(hello, [`${address(movedPort).replace('http', 'ws')}/v1/bridge`]);
+      assert.deepEqual(errors, []);
+      await context.close();
+      console.log('ok - several documents: one sign-in, nothing overwritten, no sign-in for another server');
+    };
+
+    // ---- 6) The administrator changes the access code, then switches to Nextcloud; a server that hangs ----
+    const changedCode = async () => {
+      let server = await startServer(codePort, { AUTH_MODE: 'token', LLM_PROVIDER: 'mock' });
+      const p = await open({}, { proxyUrl: address(codePort) });
+      const { context, frame, errors } = p;
+      await card(frame, 'token');
+      assert.equal(await frame.locator('#si-notice').isVisible(), false);
+      await frame.locator('#si-input').fill(TOKEN);
+      await frame.locator('#si-next').click();
+      await noCard(frame);
+      await aiState(frame, 'connected');
+      await frame.locator('.tab[data-tab=settings]').click();
+      await frame.locator('label:has(#s-mcp)').click(); // access off: only the chat notices the new code
+      await frame.locator('#s-save').click();
+      await frame.locator('.tab[data-tab=chat]').click();
+      await aiState(frame, 'off');
+
+      await stop(server);
+      server = await startServer(codePort, { AUTH_MODE: 'token', LLM_PROVIDER: 'mock', PROXY_TOKEN: 'another-code-0123456789' });
+      await chat(frame, 'Ein langer Auftrag');
+      await card(frame, 'token');
+      await frame.locator('#si-notice', { hasText: 'Zugangscode gilt nicht mehr' }).waitFor();
+      assert.equal(await frame.locator('#si-input').inputValue(), '');
+      await shots(p, 'code-again');
+      await frame.locator('#si-input').fill('another-code-0123456789');
+      await frame.locator('#si-next').click();
+      await noCard(frame);
+      assert.equal(await frame.locator('#chat-text').inputValue(), 'Ein langer Auftrag');
+      await aiState(frame, 'off');
+
+      await stop(server);
+      await nextcloudServer(codePort, { LLM_PROVIDER: 'mock' });
+      await frame.locator('#chat-send').click();
+      await card(frame, 'nextcloud');
+      await confirm(context, () => frame.locator('#si-login').click());
+      await noCard(frame);
+      assert.deepEqual(errors, []);
+      await context.close();
+      console.log('ok - changed access code, server switched to Nextcloud');
+
+      const silent = http.createServer(() => {}); // accepts the connection and never answers
+      await new Promise((resolve) => silent.listen(0, '127.0.0.1', resolve));
+      const h = await open({}, { proxyUrl: address(silent.address().port) });
+      await h.frame.locator('#sign-in.active[data-state=unreachable]').waitFor({ timeout: 13000 });
+      await h.context.close();
+      silent.closeAllConnections();
+      silent.close();
+      console.log('ok - server that does not answer');
+    };
+
+    // ---- 7) A browser that stores nothing ----
+    const nothingStored = async () => {
+      const p = await open({}, { proxyUrl: address(plainPort) });
+      const { context, frame, errors } = p;
+      await card(frame, 'nextcloud');
+      await p.panel().evaluate(() => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; Storage.prototype.getItem = () => { throw new Error('blocked'); }; });
+      await confirm(context, () => frame.locator('#si-login').click());
+      await noCard(frame);
+      await aiState(frame, 'connected');
+      await frame.locator('#view-ai', { hasText: 'speichert die Anmeldung nicht' }).waitFor();
+      assert.deepEqual(errors, []);
+      await context.close();
+      console.log('ok - storage blocked: works for this document and says so');
+    };
+
     // Independent of each other (own browser profiles)
-    await Promise.all([school(), withoutChat(), byHand(), late()]);
+    await Promise.all([school(), withoutChat(), byHand(), late(), documents(), changedCode(), nothingStored()]);
   });
 } finally {
   nc.close();

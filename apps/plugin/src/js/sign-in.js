@@ -62,7 +62,11 @@
     if (state.name !== 'nextcloud' || state.url !== before.url) this.stop();
     if (state.name !== before.name) this.error('');
     this.state = state;
-    if (state.name === 'hidden') this.notice('');
+    if (state.name === 'hidden') {
+      this.notice('');
+      $('si-input').value = ''; // no access code stays there
+      $('si-input').removeAttribute('data-for');
+    }
     this.render();
     if ((before.name === 'hidden') !== (state.name === 'hidden')) this.opts.onChange();
   };
@@ -130,7 +134,9 @@
     this.error('');
     // Right away: pop-up blockers allow a window only during the click.
     this.openWindow('about:blank');
+    var focused = document.activeElement === $('si-login');
     this.render();
+    if (focused) $('si-cancel').focus(); // the button is hidden now
     this.opts.request(url, '/v1/auth/login', {}).then(function (r) {
       if (self.flow !== flow) { closeWindow(flow); return; }
       flow.id = r.flow_id;
@@ -181,7 +187,10 @@
     this.render();
   };
 
-  SignIn.prototype.cancel = function () { this.stop(); };
+  SignIn.prototype.cancel = function () {
+    this.stop();
+    $('si-login').focus();
+  };
 
   window.WorksheetSignIn = { SignIn: SignIn };
 })(window);

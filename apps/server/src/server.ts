@@ -342,8 +342,17 @@ export async function buildServer(cfg: Config, deps: ServerDeps = {}): Promise<F
     app.post(
       '/v1/auth/login/poll',
       {
-        // Keyed by flow id: several users behind one IP (school network) poll at the same time.
-        config: { rateLimit: { max: 40, timeWindow: '1 minute', keyGenerator: (req: FastifyRequest) => 'poll:' + String((req.body as { flow_id?: string } | undefined)?.flow_id ?? req.ip) } },
+        // Counted per sign-in: many people behind one IP (school network) wait for their confirmation at the same time.
+        // Unknown ids count per IP. preHandler: the body with the id is only read then.
+        config: {
+          rateLimit: {
+            max: 40, timeWindow: '1 minute', hook: 'preHandler',
+            keyGenerator: (req: FastifyRequest) => {
+              const id = (req.body as { flow_id: string }).flow_id;
+              return 'poll:' + (auth.hasFlow(id) ? id : req.ip);
+            },
+          },
+        },
         schema: { body: { type: 'object', required: ['flow_id'], properties: { flow_id: { type: 'string', maxLength: 100 } } } },
       },
       async (req, reply) => {

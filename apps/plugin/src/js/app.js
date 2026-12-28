@@ -31,6 +31,8 @@
   var READ_ONLY = ['get_document_outline', 'get_elements', 'check_worksheet'];
   // The server did not answer: ask again after this time.
   var RETRY_MS = 15000;
+  // Longest time to wait for the answer what the server offers.
+  var META_TIMEOUT_MS = 10000;
 
   var settings = Settings.load();
   var agent = null;
@@ -131,9 +133,7 @@
   }
 
   function setAccess(on) {
-    settings = Settings.save({ mcpEnabled: on, accessOff: !on });
-    $('s-mcp').checked = on;
-    if (bridge) bridge.update();
+    adopt(Settings.save({ mcpEnabled: on, accessOff: !on }));
   }
 
   function initAiView() {
@@ -167,15 +167,25 @@
     if (state.name === 'unreachable') retryTimer = setTimeout(function () { refreshMeta(settings.proxyUrl); }, RETRY_MS);
   }
 
-  /** Save values that belong to the connection and use them (other fields of the settings may be half edited). */
-  function saveConnection(values) {
-    var before = settings.proxyUrl;
-    settings = Settings.save(values);
-    if (settings.proxyUrl !== before) { savedMeta = null; askedUrl = ''; $('s-url').value = settings.proxyUrl; }
-    $('s-token').value = settings.token;
-    $('s-mcp').checked = settings.mcpEnabled;
-    updateAuthUi();
+  /**
+   * Use saved settings. All open documents share them, so the result of saving may contain what was changed in the
+   * panel of another document (signed in or out there, another server).
+   */
+  function adopt(next) {
+    var before = settings;
+    var moved = next.proxyUrl !== before.proxyUrl;
+    settings = next;
+    if (moved) { savedMeta = null; askedUrl = ''; }
+    if (next.language !== before.language) { I18n.setLanguage(next.language); I18n.apply(); signIn.render(); }
+    $('chat-auto').checked = next.autoInsert;
+    fillSettings(true);
     if (bridge) bridge.update();
+    if (moved) refreshMeta(settings.proxyUrl);
+  }
+
+  /** Save the connection. Address and sign-in always together: a sign-in belongs to one server. */
+  function saveConnection(values) {
+    adopt(Settings.save(Object.assign({ proxyUrl: settings.proxyUrl, token: settings.token, userName: settings.userName }, values)));
   }
 
   /** Signed in or the access code accepted: the user's AI program may work here, too, unless it was switched off. */
@@ -183,13 +193,27 @@
     var values = { token: token, userName: userName };
     if (savedMeta && savedMeta.mcp && !settings.accessOff) values.mcpEnabled = true;
     saveConnection(values);
+    if (!Settings.isPersistent()) {
+      addChat('tool', t('signin.notStored'));
+      aiView.notice(t('signin.notStored'));
+    }
   }
 
-  /** The server does not know the sign-in any more (signed out in Nextcloud, or it expired). */
-  function signInExpired() {
-    if (!settings.token) return;
-    saveConnection({ token: '', userName: '' });
-    signIn.notice(t('signin.again'));
+  /** The app's own token comes from local-config.js; every other sign-in or access code can be entered again. */
+  function canSignIn() { return !!savedMeta && !usesApp(); }
+
+  /**
+   * The server does not accept this sign-in or access code (any more): ask for it again, unless the panel of another
+   * document has saved a newer one. Returns true when there is one to go on with.
+   */
+  function signInExpired(rejected) {
+    var stored = Settings.load();
+    if (stored.token !== rejected || stored.proxyUrl !== settings.proxyUrl) adopt(stored);
+    else saveConnection({ token: '', userName: '' });
+    if (settings.token) return true;
+    signIn.notice(t(isNextcloud(savedMeta) ? 'signin.again' : 'signin.codeAgain'));
+    refreshMeta(settings.proxyUrl); // the administrator may have changed how people sign in
+    return false;
   }
 
   function useAddress(text) {
@@ -205,10 +229,11 @@
   }
 
   function useCode(code) {
+    var url = settings.proxyUrl;
     signIn.busy(true);
-    window.MusicAgent.testConnection({ proxyUrl: settings.proxyUrl, token: code }).then(function () {
+    window.MusicAgent.testConnection({ proxyUrl: url, token: code }).then(function () {
       signIn.busy(false);
-      signedIn(code, '');
+      if (url === settings.proxyUrl) signedIn(code, '');
     }, function (err) {
       signIn.busy(false);
       signIn.error(err && err.kind === 'auth' ? t('signin.badCode') : errorText(err));
@@ -401,25 +426,29 @@
 
     $('chat-auto').checked = settings.autoInsert;
     $('chat-auto').addEventListener('change', function () {
-      settings = Settings.save({ autoInsert: $('chat-auto').checked });
-      $('s-auto').checked = settings.autoInsert;
+      adopt(Settings.save({ autoInsert: $('chat-auto').checked }));
     });
 
     function send() {
       var text = $('chat-text').value.trim();
       if (!text || agent.busy) return;
       $('chat-text').value = '';
-      addChat('user', text);
+      var bubble = addChat('user', text);
       setLoading(true);
       var gen = chatGeneration;
+      var token = settings.token;
       agent.send(text).then(function () {
         if (gen === chatGeneration) setLoading(false);
       }, function (err) {
         if (gen !== chatGeneration) return; // chat was reset meanwhile
         setLoading(false);
-        if (err && err.kind === 'auth' && isNextcloud(savedMeta)) {
-          if (!$('chat-text').value) $('chat-text').value = text; // to be sent again after signing in
-          signInExpired();
+        if (err && err.kind === 'auth' && canSignIn()) {
+          var typed = $('chat-text').value;
+          if (err.unsent) { // to be sent again after signing in
+            bubble.parentNode.removeChild(bubble);
+            $('chat-text').value = typed ? text + '\n' + typed : text;
+          }
+          if (signInExpired(token) && err.unsent && !typed) send(); // signed in again in another document
           return;
         }
         addChat(err && err.kind === 'aborted' ? 'tool' : 'error', errorText(err));
@@ -626,23 +655,25 @@
   // ---------------------------------------------------------------------------
   // Settings
   // ---------------------------------------------------------------------------
-  function fillSettings() {
-    $('s-url').value = settings.proxyUrl;
-    $('s-token').value = settings.token;
-    $('s-auto').checked = settings.autoInsert;
-    $('s-width').value = settings.widthCm;
-    $('s-dpi').value = settings.dpi;
-    $('s-method').value = settings.insertMethod;
-    $('s-lang').value = settings.language;
-    $('s-mcp').checked = settings.mcpEnabled;
-    $('s-theme').value = settings.theme;
-    $('s-school').value = settings.school;
-    $('s-font').value = settings.font;
-    showLogo(settings.logo);
+  var FIELDS = {
+    proxyUrl: 's-url', token: 's-token', autoInsert: 's-auto', widthCm: 's-width', dpi: 's-dpi', insertMethod: 's-method',
+    language: 's-lang', mcpEnabled: 's-mcp', theme: 's-theme', school: 's-school', font: 's-font'
+  };
+  var shown = null; // the settings the form was filled with
+  var pendingLogo = null; // null = unchanged, '' = removed, data URL = new logo
+
+  /** keepEdited: fields that were changed and not saved yet keep what was entered. */
+  function fillSettings(keepEdited) {
+    Object.keys(FIELDS).forEach(function (k) {
+      var el = $(FIELDS[k]);
+      var prop = el.type === 'checkbox' ? 'checked' : 'value';
+      if (keepEdited && shown && String(el[prop]) !== String(shown[k])) return;
+      el[prop] = settings[k];
+    });
+    shown = settings;
+    showLogo(pendingLogo === null ? settings.logo : pendingLogo);
     updateAuthUi();
   }
-
-  var pendingLogo = null; // null = unchanged, '' = removed, data URL = new logo
 
   function showLogo(dataUrl) {
     var img = $('s-logo-preview');
@@ -701,6 +732,17 @@
     };
   }
 
+  /** Save what was changed in the form; everything else may have been changed in another document meanwhile. */
+  function saveSettingsForm() {
+    var values = readSettingsForm();
+    Object.keys(values).forEach(function (k) { if (values[k] === settings[k]) delete values[k]; });
+    if ('mcpEnabled' in values) values.accessOff = !values.mcpEnabled; // signing in again does not switch it on
+    pendingLogo = null;
+    if ('proxyUrl' in values || 'token' in values || 'userName' in values) saveConnection(values);
+    else adopt(Settings.save(values));
+    fillSettings();
+  }
+
   // ---------------------------------------------------------------------------
   // What the server offers, and the MCP bridge
   // ---------------------------------------------------------------------------
@@ -734,9 +776,13 @@
   /** GET /v1/meta (public), null without an answer. Servers before 0.3 do not have it (token mode, no MCP). */
   function readMeta(url) {
     if (!url) return Promise.resolve(null);
-    return window.MusicAgent.request({ proxyUrl: url, token: '' }, '/v1/meta', null, null).then(function (m) {
+    var limit = new AbortController();
+    var timer = setTimeout(function () { limit.abort(); }, META_TIMEOUT_MS);
+    return window.MusicAgent.request({ proxyUrl: url, token: '' }, '/v1/meta', null, limit.signal).then(function (m) {
+      clearTimeout(timer);
       return m && m.auth_mode ? m : null;
     }, function (err) {
+      clearTimeout(timer);
       return err && err.status === 404 ? { auth_mode: 'token', chat: true, mcp: null } : null;
     });
   }
@@ -745,7 +791,7 @@
     if (url === settings.proxyUrl) { savedMeta = m; askedUrl = url; }
     if (url === formUrl()) formMeta = m;
     updateAuthUi();
-    if (access.status === 'auth' && isNextcloud(savedMeta)) signInExpired();
+    if (access.status === 'auth') showMcpStatus(access.status, access.detail); // was waiting for this answer
   }
 
   function refreshMeta(url) {
@@ -753,7 +799,11 @@
   }
 
   function showMcpStatus(status, detail) {
-    if (status === 'auth' && isNextcloud(savedMeta)) { signInExpired(); return; }
+    if (status === 'auth' && canSignIn()) {
+      access = { status: 'off', detail: null };
+      if (settings.token) signInExpired(settings.token);
+      return;
+    }
     // While it keeps trying, the reason stays visible instead of alternating with "Verbinde …".
     if (!(status === 'connecting' && access.status === 'error')) access = { status: status, detail: detail };
     updateAiView();
@@ -811,14 +861,8 @@
     $('s-logo-remove').addEventListener('click', function () { pendingLogo = ''; $('s-logo-file').value = ''; showLogo(''); });
     $('s-save').addEventListener('click', function () {
       if (formUrl() === null) { $('s-advanced').open = true; show($('s-status'), t('signin.badAddress'), 'error'); return; }
-      var langBefore = settings.language;
-      var values = readSettingsForm();
-      pendingLogo = null;
-      saveConnection(values);
-      fillSettings();
-      $('chat-auto').checked = settings.autoInsert;
+      saveSettingsForm();
       $('m-width').value = settings.widthCm;
-      if (settings.language !== langBefore) { I18n.setLanguage(settings.language); I18n.apply(); signIn.render(); }
       show($('s-status'), Settings.isPersistent() ? t('settings.saved') : t('settings.storageWarning'), Settings.isPersistent() ? 'ok' : 'error');
       refreshMeta(settings.proxyUrl);
     });
@@ -877,6 +921,7 @@
     initChat();
     initManual();
     initSettings();
+    window.addEventListener('storage', function (e) { if (e.key === null || e.key === Settings.KEY) adopt(Settings.load()); });
     refreshMeta(settings.proxyUrl).then(initBridge);
   }
 

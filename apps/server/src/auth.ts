@@ -246,6 +246,11 @@ export class AuthService {
     return { flowId, loginUrl };
   }
 
+  /** Is somebody signing in with this id right now? */
+  hasFlow(flowId: string): boolean {
+    return this.flows.has(flowId);
+  }
+
   /** null = still waiting for the user. */
   async loginPoll(flowId: string): Promise<{ token: string; userId: string; displayName: string } | null> {
     const flow = this.flows.get(flowId);

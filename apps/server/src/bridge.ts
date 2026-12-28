@@ -219,8 +219,8 @@ export class Bridge {
     }
     if (!own.length) {
       throw new BridgeError(
-        'No document is connected. Ask the user to open the document in Euro-Office, open the panel ' +
-          '"Arbeitsblatt-Assistent" (Plugins) and switch on the AI access there ("KI-Zugriff": tab "KI", or "Einstellungen" when the panel has a chat).',
+        'No document is connected. Ask the user to open the document in Euro-Office and the panel "Arbeitsblatt-Assistent" ' +
+          '(Plugins), to sign in there if it asks for it, and to switch on the AI access if it is off (tab "Eigene KI" or "KI", or "KI-Zugriff erlauben" in "Einstellungen").',
       );
     }
     return own[0];

@@ -11,7 +11,9 @@
 - **Tab *Eigene KI*** next to the chat (with Nextcloud): step-by-step guides for Claude, ChatGPT, Le Chat and other AI
   programs.
 - **When something is wrong, the panel says what to do:** expired sign-in (a typed request stays in the input field),
-  server not reachable (tries again by itself, a hint for the administrator), wrong address or access code.
+  server not reachable (tries again by itself, a hint for the administrator), wrong address, wrong or changed access code.
+- **Several documents at the same time share the sign-in:** signing in or out in one of them works for all, and saving
+  settings in one no longer overwrites what was changed in another.
 - **Settings tidied:** account, access and house style first; address, access code, connection test and picture settings
   under *Erweitert*. An address can be typed without `https://`.
 - **Security:** a sign-in is never sent to another server address that is entered or tested in the settings.

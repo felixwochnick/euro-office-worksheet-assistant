@@ -293,7 +293,8 @@ Run the Euro-Office Document Server yourself (e.g. in [Coolify](https://coolify.
 mount the plugin folder as a volume. Nextcloud uses it as an **external Document Server**.
 
 ```bash
-bash scripts/build.sh --server https://worksheets.example.org   # the address of worksheet-server, see below
+# the address of worksheet-server, see below; needed again for every later build (updates)
+bash scripts/build.sh --server https://worksheets.example.org
 cd deploy
 cp .env.example .env      # set JWT_SECRET, AUTH_MODE, NEXTCLOUD_URL, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY
 docker compose up -d
