@@ -293,3 +293,13 @@ test('tasks written in an own design are read back with the same look', () => {
   const again = own.derive(reader.sample(read(docx.build(elements, { token: 't' }))));
   assert.deepEqual(again.task, design.task);
 });
+
+test('the formatting checks find nothing in what the assistant makes itself', () => {
+  const check = require('../worksheet-check.js');
+  for (const theme of themes.THEME_IDS) {
+    const model = read(docx.build(drawn([...ALL_BLOCKS, { type: 'task', number: '3', title: 'Noch eine', instruction: 'Lies.' }], theme), { token: theme, textWidth: 9638 }));
+    const { elements } = reader.elements(model, { check: true });
+    const issues = check.check({ elements, sample: reader.sample(model, {}) }).issues.filter((x) => /^(task_look|font_mix|size_mix|too_wide)$/.test(x.code));
+    assert.deepEqual(issues, [], theme);
+  }
+});

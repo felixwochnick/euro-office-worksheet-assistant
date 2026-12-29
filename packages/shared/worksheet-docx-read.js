@@ -334,6 +334,7 @@
         if (!text) return;
         var f = c.localName === 'r' ? runLook(base, child(c, 'rPr')) : copy(base);
         var last = out[out.length - 1];
+        if (c.localName === 'oMath') f.math = true;
         f.text = '';
         if (last && JSON.stringify(f) === JSON.stringify(Object.assign({}, last, { text: '' }))) last.text += text;
         else { f.text = text; out.push(f); }
@@ -356,6 +357,7 @@
         if (e.drawings.length) {
           item.media = true;
           item.widthMm = round1(Math.max.apply(null, e.drawings.map(function (d) { return d.wEmu / 36000; })));
+          if (!e.drawings.some(function (d) { return d.inline; })) item.floating = true;
           if (info(e, 'WSTASK ')) item.task = true;
         }
         if (!item.text) item.mark = runLook(l.r, child(pPr, 'rPr'));
@@ -390,11 +392,13 @@
       defaults: look.defaults(), paragraphs: [], tables: []
     };
     Object.keys(extra || {}).forEach(function (k) { res[k] = extra[k]; });
-    var sections = model.body.getElementsByTagName('*');
-    for (var i = 0; i < sections.length && !res.border; i++) {
-      if (sections[i].localName !== 'pgBorders') continue;
-      kids(sections[i]).forEach(function (side) { var b = lineOf(side); if (b && !res.border) res.border = { color: b.color, size: b.size }; });
-    }
+    var sections = Array.prototype.filter.call(model.body.getElementsByTagName('*'), function (n) { return n.localName === 'sectPr'; });
+    sections.forEach(function (s) {
+      kids(child(s, 'pgBorders')).forEach(function (side) { var b = lineOf(side); if (b && !res.border) res.border = { color: b.color, size: b.size }; });
+      var size = child(s, 'pgSz');
+      var mar = child(s, 'pgMar');
+      if (sections.length > 1 && size && mar) res.widestMm = Math.max(res.widestMm || 0, round1(mm(attr(size, 'w')) - Math.abs(mm(attr(mar, 'left') || 0)) - Math.abs(mm(attr(mar, 'right') || 0))));
+    });
     function walk(list, index, inTable) {
       list.forEach(function (e, n) {
         var at = index === null ? n : index;

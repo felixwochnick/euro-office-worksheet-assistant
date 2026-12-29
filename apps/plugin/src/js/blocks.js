@@ -757,6 +757,7 @@
         item.media = true;
         item.widthMm = round(Math.max.apply(null, ds.map(function (d) { return attempt(function () { return d.GetWidth() / 36000; }, 0); })), 10);
         if (ds.some(function (d) { return description(d).indexOf('WSTASK ') !== -1; })) item.task = true;
+        if (!ds.some(function (d) { return attempt(function () { return (d.getParaDrawing ? d.getParaDrawing() : d.Drawing.parent).Is_Inline(); }, true); })) item.floating = true;
       }
       if (!item.text) item.mark = textFormat(attempt(function () { return p.TextPr.Value && p.Get_CompiledPr2(false).TextPr; }, compiled.TextPr));
       return item;
@@ -835,6 +836,10 @@
       ['Top', 'Left', 'Bottom', 'Right'].forEach(function (side) {
         var b = lineOf(borders[side]);
         if (b && !res.border) res.border = { color: b.color, size: b.size };
+      });
+      if (sections.length > 1) attempt(function () {
+        var m = sec.Section.PageMargins;
+        res.widestMm = Math.max(res.widestMm || 0, round(sec.GetPageWidth() / 1440 * 25.4 - m.Left - m.Right, 10));
       });
     });
     attempt(function () {
@@ -1144,9 +1149,14 @@
     return command('getElements', cmdGetElements, { req: { from: from, to: to } }, false);
   }
 
-  /** All elements with page information, for WorksheetCheck. */
+  /** All elements with page information and the formats of the text, for WorksheetCheck. */
   function checkData() {
-    return command('getElements', cmdGetElements, { req: { check: true } }, false);
+    return command('getElements', cmdGetElements, { req: { check: true } }, false).then(function (data) {
+      return command('sample', cmdSample, {}, false).catch(function () { return null; }).then(function (sample) {
+        data.sample = sample || null; // without it, everything but the formatting is checked
+        return data;
+      });
+    });
   }
 
   // --- page setup ------------------------------------------------------------

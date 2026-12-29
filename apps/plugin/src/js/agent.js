@@ -240,7 +240,7 @@
     if (call.name === 'setup_page') return this.setupPage(call, signal);
     if (call.name === 'check_worksheet') {
       return window.WorksheetDoc.checkData().then(function (data) {
-        var r = window.WorksheetCheck.check({ elements: data.elements, layout: data.layout }, { grade: args.grade, max_pages: args.max_pages });
+        var r = window.WorksheetCheck.check({ elements: data.elements, layout: data.layout, sample: data.sample }, { grade: args.grade, max_pages: args.max_pages });
         return { ok: true, passed: r.ok, summary: r.summary, stats: r.stats, tasks: r.tasks, issues: r.issues.slice(0, 40) };
       });
     }

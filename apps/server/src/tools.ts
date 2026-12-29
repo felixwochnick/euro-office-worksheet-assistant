@@ -586,7 +586,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     name: 'check_worksheet',
     description:
       'Check the worksheet in the document: task numbering, instructions, space for answers, points, solutions, leftover markup, ' +
-      'readability for the grade and the page layout (tasks split across pages, nearly empty last page). Call it after creating or ' +
+      'readability for the grade, the page layout (tasks split across pages, nearly empty last page) and the formatting (a task that ' +
+      'looks different from the others, text in another font or size, tables wider than the page). Call it after creating or ' +
       'changing a worksheet and fix the errors and warnings it reports.',
     parameters: {
       type: 'object',

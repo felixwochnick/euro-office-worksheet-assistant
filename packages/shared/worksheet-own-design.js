@@ -11,10 +11,10 @@
  *
  * sample (made by cmdSample in apps/plugin/src/js/blocks.js for Euro-Office and by worksheet-docx-read.js for Word):
  *   { header, footer: text or null, headerMedia, footerMedia: pictures or shapes in them, border: { color, size } or null (page
- *     border), textWidthMm, mine: stored fingerprints "header footer" or null, defaults: { font, size, line?, after? } of the document's normal text,
+ *     border), textWidthMm, widestMm? (several sections: the widest one), mine: stored fingerprints "header footer" or null, defaults: { font, size, line?, after? } of the document's normal text,
  *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor: true or its
- *         pattern, "Aufgabe %1:"), task? (header with our badge), media?, widthMm?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
- *         mark? (format of an empty paragraph), runs: [{ text, b, i, u, color, size, font }] }],
+ *         pattern, "Aufgabe %1:"), task? (header with our badge), media?, widthMm?, floating?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
+ *         mark? (format of an empty paragraph), runs: [{ text, b, i, u, color, size, font, math? }] }],
  *     tables: [{ index, block, widthMm, border: { color, size } or null, head: { shd, b, color } or null }] }
  * Lengths and spacing as in the layout elements (worksheet-layout.js), formats as they are shown (styles included).
  */

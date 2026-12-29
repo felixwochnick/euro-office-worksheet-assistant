@@ -391,3 +391,83 @@ test('output of the worksheet layout: title after a subject line, one-cell word 
   assert.ok(codes(off).includes('missing_title'));
   assert.ok(codes(off).includes('cloze_bank_mismatch'));
 });
+
+// ---------------------------------------------------------------------------
+// Formatting (from the sample that also describes the own design)
+// ---------------------------------------------------------------------------
+const ARIAL = { b: false, i: false, u: false, color: '#000000', size: 12, font: 'Arial' };
+const LABEL = { ...ARIAL, b: true, u: true };
+const SENTENCE = 'Der Igel lebt im Garten und sucht dort in der Nacht nach Käfern.';
+/** paragraphs: [text or [[text, format], …], extra]; every paragraph is one element. */
+function looks(paragraphs, extra) {
+  const list = paragraphs.map((p, index) => {
+    const [content, more] = Array.isArray(p) ? p : [p];
+    const runs = (typeof content === 'string' ? [[content, ARIAL]] : content).map(([text, format]) => ({ text, ...format }));
+    return { index, runs, text: runs.map((r) => r.text).join(''), level: null, ...more };
+  });
+  return { elements: list.map((p) => P(p.text)).map((e, index) => ({ ...e, index })), sample: { textWidthMm: 170, tables: [], paragraphs: list, ...extra } };
+}
+const aufgabe = (n, format = LABEL, more) => [[[`Aufgabe ${n}:`, format], [` Lies den Text ${n} und schreibe etwas dazu.`, ARIAL]], more];
+const LOOK_CODES = ['task_look', 'font_mix', 'size_mix', 'too_wide'];
+const look = (doc) => wc.check(doc).issues.filter((x) => LOOK_CODES.includes(x.code));
+
+test('formatting: one task header looks different from the others', () => {
+  assert.deepEqual(look(looks([aufgabe(1), SENTENCE, aufgabe(2), aufgabe(3)])), []);
+  const [issue, ...more] = look(looks([aufgabe(1), SENTENCE, aufgabe(2), aufgabe(3, { ...LABEL, u: false, size: 14 })]));
+  assert.deepEqual(more, []);
+  assert.equal(issue.code, 'task_look');
+  assert.equal(issue.severity, 'warning');
+  assert.equal(issue.element_index, 3);
+  assert.match(issue.message, /element 3.*not underlined.*14 pt instead of 12 pt/);
+  // two tasks: the first one is the example; our badge next to written headers
+  assert.equal(look(looks([aufgabe(1), aufgabe(2, ARIAL)]))[0].element_index, 1);
+  assert.match(look(looks([aufgabe(1), aufgabe(2), ['Lies den Text.', { task: true }]]))[0].message, /badge/);
+  assert.match(look(looks([aufgabe(1), aufgabe(2), [[['Aufgabe 3)', LABEL], [' Male.', ARIAL]]]]))[0].message, /"\)" instead of ":"/);
+});
+
+test('formatting: task headers that differ on purpose are left alone', () => {
+  const colours = ['#c62828', '#2e7d32', '#1565c0', '#6a1b9a'];
+  assert.deepEqual(look(looks(colours.map((color, i) => aufgabe(i + 1, { ...LABEL, color })))), []);
+  // "2a" below "2", a sentence that mentions a task, the headers of the solutions
+  assert.deepEqual(look(looks([aufgabe(1), aufgabe(2), aufgabe('2a', ARIAL), 'Aufgabe 1 war schwer, sagt Tom.'])), []);
+  const doc = looks([aufgabe(1), aufgabe(2), 'Lösungen', aufgabe(1, ARIAL), aufgabe(2, ARIAL)]);
+  doc.elements[2] = { ...H('Lösungen', 1), index: 2 };
+  assert.deepEqual(look(doc), []);
+});
+
+test('formatting: a pasted paragraph in another font', () => {
+  const comic = { ...ARIAL, font: 'Comic Sans MS' };
+  const issues = look(looks([SENTENCE, SENTENCE, SENTENCE, SENTENCE, [[[SENTENCE, comic]]], SENTENCE, [[[SENTENCE, comic]]]]));
+  assert.deepEqual(issues.map((x) => [x.code, x.severity, x.element_index]), [['font_mix', 'warning', 4]]);
+  assert.match(issues[0].message, /elements 4 and 6 .*"Comic Sans MS".*"Arial"/);
+  // headings, single words, symbols, code and handwriting are not mistakes
+  for (const font of ['Wingdings', 'DejaVu Sans', 'Liberation Mono', 'Courier New', 'Schulschrift BY']) {
+    assert.deepEqual(look(looks([SENTENCE, SENTENCE, SENTENCE, SENTENCE, [[[SENTENCE, { ...ARIAL, font }]]]])), [], font);
+  }
+  assert.deepEqual(look(looks([[[['Der Igel im Garten', comic]], { level: 1 }], SENTENCE, SENTENCE, [[['Merke dir das', comic]]], [[['Igel', comic], [' ' + SENTENCE, ARIAL]]]])), []);
+  // two fonts in equal parts are a decision
+  assert.deepEqual(look(looks([SENTENCE, [[[SENTENCE, comic]]], SENTENCE, [[[SENTENCE, comic]]]])), []);
+});
+
+test('formatting: a paragraph in another size', () => {
+  const sized = (size) => look(looks([SENTENCE, SENTENCE, SENTENCE, SENTENCE, [[[SENTENCE, { ...ARIAL, size }]]]]));
+  assert.deepEqual(sized(10).map((x) => [x.code, x.severity, x.element_index]), [['size_mix', 'hint', 4]]);
+  assert.match(sized(14)[0].message, /element 4 .*14 pt.*12 pt/);
+  assert.deepEqual(sized(9), [], 'small print');
+  assert.deepEqual(sized(12.5), []);
+});
+
+test('formatting: wider than the page', () => {
+  const table = (widthMm) => look({ ...looks([SENTENCE], { tables: [{ index: 0, block: null, widthMm }] }) });
+  assert.deepEqual(table(190).map((x) => [x.code, x.severity, x.element_index]), [['too_wide', 'warning', 0]]);
+  assert.match(table(190)[0].message, /table in element 0 is 190 mm wide.*170 mm/);
+  assert.deepEqual(table(173.8), [], 'Word lets the cell margins stick out');
+  const picture = (extra) => look(looks([['', { media: true, widthMm: 200, ...extra }]]));
+  assert.match(picture()[0].message, /picture in element 0/);
+  assert.deepEqual(picture({ floating: true }), [], 'a background');
+  assert.deepEqual(look(looks([['', { media: true, widthMm: 200 }]], { widestMm: 247 })), [], 'a page in landscape');
+});
+
+test('robust against an incomplete sample', () => {
+  for (const sample of [null, {}, { paragraphs: [{}], tables: [{}] }, { paragraphs: 'x' }]) assert.equal(wc.check({ elements: [], sample }).ok, true);
+});

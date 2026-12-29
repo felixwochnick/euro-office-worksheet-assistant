@@ -6,7 +6,8 @@
  *
  * check(doc, opts) inspects a document description produced by the editor plugin
  * (doc.elements[] with index, type, text, style, is_heading, heading_level, empty, line,
- * has_image, abc, graphic, task, block, rows, page_start, page_end; doc.layout) and
+ * has_image, abc, graphic, task, block, rows, page_start, page_end; doc.layout; doc.sample
+ * with the formats of the paragraphs, described in worksheet-own-design.js) and
  * returns { ok, summary, stats, tasks, issues }. Messages are English (they are read by
  * the AI model), short, actionable and name the element index.
  *
@@ -25,6 +26,8 @@
  *    The LIX warning needs at least 20 words; grades 11–13 get no LIX warning.
  *  - A workspace is only required when an instruction (task header or the first two
  *    instruction paragraphs) asks for written work with an imperative verb.
+ *  - Formatting: only what differs from most of the sheet is reported, never a look as such.
+ *    A sheet where every task looks different, or two fonts in equal parts, are a decision.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -676,6 +679,145 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Formatting (doc.sample, see worksheet-own-design.js)
+  // ---------------------------------------------------------------------------
+
+  var BARE_TASK_RE = /^\s*(?:Aufgabe|Übung|Task|Exercise|Station)\s*\d+\s*$/i;
+  /** Fonts that are used for single things on purpose: symbols, notes, program code, handwriting. */
+  var SPECIAL_FONT_RE = /symbol|dings|dejavu|emoji|math|music|mono|courier|consolas|menlo|code|schrift|schul|script|cursive|hand/i;
+
+  function runsIn(p) { return Array.isArray(p.runs) ? p.runs.filter(function (r) { return r && r.text && !r.math; }) : []; }
+  function paragraphText(p) { return runsIn(p).map(function (r) { return r.text; }).join(''); }
+  function letters(s) { return (s.match(/[A-Za-zÀ-ž]/g) || []).length; }
+
+  /** The value of most of the text: { value, share } of a list of { value, weight }. */
+  function prevailing(list) {
+    var total = 0;
+    var best = null;
+    var sums = [];
+    list.forEach(function (x) {
+      if (x.value === null || x.value === undefined || !x.weight) return;
+      total += x.weight;
+      var found = sums.filter(function (y) { return y.value === x.value; })[0];
+      if (!found) sums.push(found = { value: x.value, weight: 0 });
+      found.weight += x.weight;
+    });
+    sums.forEach(function (x) { if (!best || x.weight > best.weight) best = x; });
+    return best && { value: best.value, share: best.weight / total, shareOf: function (v) {
+      return sums.reduce(function (n, x) { return x.value === v ? x.weight / total : n; }, 0);
+    } };
+  }
+
+  /** The visible parts of a task header, or null: { index, badge, b, i, u, color, size, font, after }. */
+  function taskLook(p) {
+    if (p.task) return { index: p.index, badge: true };
+    var text = paragraphText(p);
+    var m = (p.level ? TASK_HEADING_RE : TASK_PARAGRAPH_RE).exec(text) || BARE_TASK_RE.exec(text);
+    if (!m || /\d[a-z]/i.test(m[0])) return null; // "2a" may look different from "2"
+    var first = runsIn(p).filter(function (r) { return /\S/.test(r.text); })[0];
+    return {
+      index: p.index, badge: false, b: !!first.b, i: !!first.i, u: !!first.u, color: first.color || '#000000', size: first.size || null,
+      font: first.font || null, after: (/\d+\s*([.:)]*)/.exec(text) || ['', ''])[1]
+    };
+  }
+
+  /** What is different, in words; the usual look first. */
+  function differences(usual, x) {
+    if (usual.badge !== x.badge) return [x.badge ? 'a badge instead of a written header' : 'a written header instead of a badge'];
+    if (x.badge) return [];
+    var out = [];
+    [['b', 'bold'], ['i', 'italic'], ['u', 'underlined']].forEach(function (k) {
+      if (usual[k[0]] !== x[k[0]]) out.push((x[k[0]] ? '' : 'not ') + k[1]);
+    });
+    if (usual.size && x.size && Math.abs(usual.size - x.size) >= 0.5) out.push(x.size + ' pt instead of ' + usual.size + ' pt');
+    if (usual.font && x.font && usual.font !== x.font) out.push('font "' + x.font + '" instead of "' + usual.font + '"');
+    if (usual.color !== x.color) out.push('colour ' + x.color + ' instead of ' + usual.color);
+    if (usual.after !== x.after) out.push('"' + x.after + '" instead of "' + usual.after + '" after the number');
+    return out;
+  }
+
+  function checkTaskLook(paragraphs, add) {
+    var heads = paragraphs.map(taskLook).filter(Boolean);
+    if (heads.length < 2) return;
+    var usual = null;
+    var count = 0;
+    heads.forEach(function (h) {
+      var same = heads.filter(function (x) { return !differences(h, x).length; }).length;
+      if (same > count) { usual = h; count = same; }
+    });
+    if (count < heads.length / 2) return; // every task has its own look: a decision
+    heads.forEach(function (h) {
+      var diff = differences(usual, h);
+      if (diff.length) add('warning', 'task_look', 'The task header in element ' + h.index + ' does not look like the others (such as element ' +
+        usual.index + '): ' + diff.join(', ') + ' – make it look the same.', h.index);
+    });
+  }
+
+  function elementNames(list) {
+    var unique = list.filter(function (x, i) { return list.indexOf(x) === i; });
+    var shown = unique.slice(0, 6);
+    return (unique.length === 1 ? 'element ' : 'elements ') + (shown.length > 1 && shown.length === unique.length ?
+      shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1] : shown.join(', ') + (shown.length < unique.length ? ' …' : ''));
+  }
+
+  /** Paragraphs in another font or size than the text of the sheet (left over from copying). */
+  function checkText(paragraphs, add) {
+    var text = paragraphs.filter(function (p) { return !p.level && !p.task && !taskLook(p); });
+    [
+      { key: 'font', code: 'font_mix', severity: 'warning', words: 3, name: function (v) { return 'the font "' + v + '"'; },
+        special: function (v) { return SPECIAL_FONT_RE.test(v); } },
+      { key: 'size', code: 'size_mix', severity: 'hint', words: 8, name: function (v) { return 'the size ' + v + ' pt'; },
+        special: function (v, usual) { return Math.abs(v - usual) < 1 || v < 10; } }
+    ].forEach(function (kind) {
+      var weights = [];
+      text.forEach(function (p) { runsIn(p).forEach(function (r) { weights.push({ value: r[kind.key], weight: letters(r.text) }); }); });
+      var usual = prevailing(weights);
+      if (!usual) return;
+      // headings may have a font of their own, and boxes repeat it in their titles
+      var ofHeadings = {};
+      paragraphs.forEach(function (p) { if (text.indexOf(p) < 0) runsIn(p).forEach(function (r) { ofHeadings[r[kind.key]] = true; }); });
+      var found = {};
+      text.forEach(function (p) {
+        var own = prevailing(runsIn(p).map(function (r) { return { value: r[kind.key], weight: letters(r.text) }; }));
+        if (!own || own.value === usual.value || kind.special(own.value, usual.value) || usual.shareOf(own.value) > 0.3) return;
+        var bold = runsIn(p).every(function (r) { return r.b || !/\S/.test(r.text); });
+        var words = wordCount(paragraphText(p));
+        if (words < kind.words || (words <= 8 && (bold || ofHeadings[own.value]))) return;
+        (found[own.value] = found[own.value] || { value: own.value, at: [] }).at.push(p.index);
+      });
+      Object.keys(found).forEach(function (k) {
+        var f = found[k];
+        add(kind.severity, kind.code, 'The text in ' + elementNames(f.at) + ' has ' + kind.name(f.value) + ', the rest of the sheet has ' +
+          kind.name(usual.value).replace('the ' + kind.key + ' ', '') + ' – use the same ' + kind.key + ' if this is not intended.', f.at[0]);
+      });
+    });
+  }
+
+  function checkWidth(sample, paragraphs, add) {
+    var width = Math.max(sample.widestMm || 0, sample.textWidthMm || 0);
+    if (!width) return;
+    function tooWide(what, x) {
+      // Word lets the margins of the cells stick out on both sides
+      if (!(x.widthMm > width + 5)) return;
+      add('warning', 'too_wide', 'The ' + what + ' in element ' + x.index + ' is ' + Math.round(x.widthMm) + ' mm wide, but the text area only ' +
+        Math.round(width) + ' mm – make it narrower, it is cut off or sticks out into the margin.', x.index);
+    }
+    listOf(sample.tables).forEach(function (t) { tooWide('table', t); });
+    paragraphs.forEach(function (p) { if (p.media && !p.floating && !p.inTable) tooWide('picture', p); });
+  }
+
+  function listOf(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }
+
+  function checkFormatting(els, sol, sample, add) {
+    if (!sample || typeof sample !== 'object') return;
+    var paragraphs = listOf(sample.paragraphs);
+    checkWidth(sample, paragraphs, add);
+    if (sol >= 0) paragraphs = paragraphs.filter(function (p) { return p.index < els[sol].index; });
+    checkTaskLook(paragraphs, add);
+    checkText(paragraphs, add);
+  }
+
+  // ---------------------------------------------------------------------------
   // Main entry point
   // ---------------------------------------------------------------------------
 
@@ -764,6 +906,7 @@
     checkSolutions(tasks, els, sol, add);
     checkReadability(els, tasks, sol, opts, add, stats);
     checkLayout(els, tasks, layout, opts, add, stats);
+    checkFormatting(els, sol, doc && doc.sample, add);
 
     issues = issues.map(function (x, n) { x.n = n; return x; }).sort(function (x, y) {
       return SEVERITY_ORDER[x.severity] - SEVERITY_ORDER[y.severity] || x.n - y.n;

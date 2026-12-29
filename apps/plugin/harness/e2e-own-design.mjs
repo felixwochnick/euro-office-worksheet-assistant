@@ -133,6 +133,9 @@ await withHarness(async ({ origin, browser, startServer, open }) => {
     assert.equal(now.props.WorksheetTheme, undefined, `${name}: no design of the assistant is stored`);
     assert.ok(!JSON.stringify(now.paragraphs).includes('Open Sans'));
     assert.deepEqual([now.header, now.footer], [before.header, before.footer]);
+    /** Formatting mistakes that the check reports. */
+    const mistakes = async () => (await ok('check_worksheet')).issues.filter((x) => /^(task_look|font_mix|size_mix|too_wide)$/.test(x.code));
+    assert.deepEqual(await mistakes(), [], `${name}: old and new content fit together`);
 
     // --- page setup leaves it alone, unless the user asked for it ---
     for (const args of [{ header: { left: 'Andere Schule' } }, { page_numbers: true }, { margins_cm: 1 }, { theme: 'modern' }]) {
@@ -162,6 +165,9 @@ await withHarness(async ({ origin, browser, startServer, open }) => {
     assert.doesNotMatch(now.header, /Musterschule/);
     assert.ok(now.paragraphs.some((x) => x.badge));
     assert.equal(now.props.WorksheetTheme, 'modern');
+    const [odd] = await mistakes();
+    assert.equal(odd?.code, 'task_look', `${name}: two written headers and a badge`);
+    assert.match(odd.message, /badge/);
     console.log(`ok - ${name}: a teacher's sheet keeps its header, border and look of tasks`);
 
     // --- a template without content ---
