@@ -14,6 +14,8 @@ import { NextcloudClient } from '../src/nextcloud.js';
 import { OAuthServer, redirectUriMatches, validRedirectUri } from '../src/oauth.js';
 import { fetchSmallDocument, isBlockedAddress } from '../src/safe-fetch.js';
 import { AuthStore } from '../src/store.js';
+import { buildSystemPrompt } from '../src/prompt.js';
+import { toolDefinitions } from '../src/tools.js';
 
 const TOKEN = 'test-token-0123456789';
 const ORIGIN = 'https://cloud.example.org';
@@ -56,6 +58,8 @@ async function fakeEditor(base: string, token: string | undefined, opts: { origi
         calls.push({ name: msg.name, arguments: msg.arguments });
         let result: unknown = { ok: true, inserted: true, count: 3, first_index: 2, last_index: 4 };
         if (msg.name === 'get_document_outline') result = { ok: true, outline: OUTLINE };
+        if (msg.name === 'view_pages') result = msg.arguments.pages?.includes(9) ? { ok: false, error: 'The document has 2 pages, there is no page 9.' }
+          : { ok: true, pages: 2, shown: [1, 2], images: [{ page: 1, mime: 'image/jpeg', data: 'AAAA' }, { page: 2, mime: 'image/jpeg', data: 'BBBB' }] };
         if (msg.name === 'delete_elements') return ws.send(JSON.stringify({ type: 'result', id: msg.id, ok: false, error: 'boom' }));
         ws.send(JSON.stringify({ type: 'result', id: msg.id, ok: true, result }));
       }
@@ -169,6 +173,40 @@ test('mcp: the metadata a client reads first sends geometric bodies to scene_3d 
   } finally {
     await app.close();
   }
+});
+
+test('mcp: pictures of the pages arrive as pictures, and only AI programs get the tool', async () => {
+  const app = await buildServer(cfg());
+  const base = await listen(app);
+  const editor = await fakeEditor(base, TOKEN);
+  const client = await mcpClient(base, { authorization: `Bearer ${TOKEN}` });
+  const tool = (await client.listTools()).tools.find((t) => t.name === 'view_pages');
+  assert.equal(tool?.annotations?.readOnlyHint, true);
+  assert.ok(tool?.inputSchema.properties?.document_id);
+  const call = (args: Record<string, unknown>) => client.callTool({ name: 'view_pages', arguments: args });
+
+  const seen = (await call({})) as { isError?: boolean; content: Array<Record<string, unknown>> };
+  assert.ok(!seen.isError);
+  assert.deepEqual(seen.content.slice(1), [{ type: 'image', data: 'AAAA', mimeType: 'image/jpeg' }, { type: 'image', data: 'BBBB', mimeType: 'image/jpeg' }]);
+  const info = JSON.parse(String(seen.content[0].text));
+  assert.deepEqual([info.ok, info.pages, info.shown, info.images], [true, 2, [1, 2], undefined]);
+  assert.ok(info.document_id);
+
+  await call({ pages: [3, 1, 3] });
+  assert.deepEqual(editor.calls.at(-1)?.arguments, { pages: [1, 3] });
+  const missing = await call({ pages: [9] });
+  assert.equal(missing.isError, true);
+  assert.match(textOf(missing), /no page 9/);
+  const before = editor.calls.length;
+  for (const pages of [[0], [1, 2, 3, 4], [], [1.5], 'all']) assert.match(textOf(await call({ pages })), /page numbers/, JSON.stringify(pages));
+  assert.equal(editor.calls.length, before, 'wrong numbers do not reach the editor');
+
+  assert.match(client.getInstructions() ?? '', /LOOKING AT THE PAGES/);
+  assert.ok(!toolDefinitions({ images: null }).some((d) => d.name === 'view_pages'), 'the chat hands on text only');
+  assert.doesNotMatch(buildSystemPrompt(undefined), /view_pages/);
+  await client.close();
+  editor.close();
+  await app.close();
 });
 
 test('bridge: wrong token and foreign origins are refused', async () => {

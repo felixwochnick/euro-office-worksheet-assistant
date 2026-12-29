@@ -600,6 +600,33 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   },
 ];
 
+/** Most pages in one answer: the pictures have to stay small enough for the AI programs (about 1 MB per answer). */
+const MAX_VIEW_PAGES = 3;
+
+/**
+ * Tools that only AI programs get (mcp.ts). The answer contains pictures: the chat in the panel hands on tool results as
+ * text, and its model often cannot see.
+ */
+export const MCP_ONLY_TOOLS: ToolDefinition[] = [
+  {
+    name: 'view_pages',
+    description:
+      `Pictures of the pages as they are printed (up to ${MAX_VIEW_PAGES} per call), to judge layout and formatting with your own eyes: gaps, ` +
+      'content that is cut off, overlaps or sticks out, fonts, sizes and colours that do not fit, space to write. Changes nothing. ' +
+      'Call it once after creating or changing a worksheet (after check_worksheet) and when the user wants your opinion on a sheet.',
+    parameters: {
+      type: 'object',
+      properties: {
+        pages: {
+          type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: MAX_VIEW_PAGES,
+          description: `page numbers, e.g. [2, 3]. Default: the first ${MAX_VIEW_PAGES} pages`,
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+];
+
 export const CLIENT_TOOLS = new Set([
   'insert_blocks',
   'setup_page',
@@ -1072,6 +1099,15 @@ export function checkClientToolCall(call: ToolCall): ToolCheck {
       if (!Object.keys(out).length) return { ok: false, args: a, error: 'Nothing to change – pass at least one setting.' };
       if (a.overwrite_own === true) out.overwrite_own = true;
       return { ok: true, args: out };
+    }
+
+    case 'view_pages': {
+      if (a.pages == null) return { ok: true, args: {} };
+      const pages = (Array.isArray(a.pages) ? a.pages : [a.pages]).map(Number);
+      if (!pages.length || pages.length > MAX_VIEW_PAGES || !pages.every((n) => Number.isInteger(n) && n >= 1)) {
+        return { ok: false, args: a, error: `"pages" must be a list of 1–${MAX_VIEW_PAGES} page numbers, counted from 1. Call view_pages again for more pages.` };
+      }
+      return { ok: true, args: { pages: [...new Set(pages)].sort((x, y) => x - y) } };
     }
 
     case 'check_worksheet': {

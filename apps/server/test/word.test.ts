@@ -30,6 +30,7 @@ const FILES = new Map([
   ['config.json', Buffer.from(JSON.stringify({ version: '9.9.9' }))],
   ['word.html', Buffer.from('<!doctype html><title>Panel</title>')],
   ['js/app.js', Buffer.from('// app')],
+  ['vendor/pdf.min.mjs', Buffer.from('export {}')],
   ['css/panel.css', Buffer.from('body{}')],
   ['resources/img/word-32.png', Buffer.from([0x89, 0x50, 0x4e, 0x47])],
   ['local-config.js', Buffer.from('window.WORKSHEET_LOCAL = null;')],
@@ -849,6 +850,7 @@ test('https: the panel, on every address of localhost, and only the panel', asyn
   }
   const type = async (file: string) => (await get(s, `/word/${file}`)).headers['content-type'];
   assert.equal(await type('js/app.js'), 'text/javascript; charset=utf-8');
+  assert.equal(await type('vendor/pdf.min.mjs'), 'text/javascript; charset=utf-8'); // browsers refuse modules of another type
   assert.equal(await type('css/panel.css'), 'text/css; charset=utf-8');
   assert.equal(await type('config.json'), 'application/json; charset=utf-8');
   assert.equal(await type('resources/img/word-32.png'), 'image/png');

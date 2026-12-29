@@ -23,6 +23,8 @@
     header: [],            // header paragraphs (element objects)
     footer: [],
     page: { w: 11906, h: 16838, portrait: true, margins: null, columns: 1 }, // border: { color: [r, g, b], size (mm) }
+    sheets: 1,             // number of printed pages
+    noise: false,          // the pages are full of photos: large pictures
     selection: null,       // { el, text } for Search(...).Select()
     log: []
   };
@@ -299,7 +301,7 @@
   ApiDocument.prototype.RemoveSelection = function () { state.selection = null; return true; };
   ApiDocument.prototype.GetFinalSection = function () { return new ApiSection(); };
   ApiDocument.prototype.GetSections = function () { return [new ApiSection()]; };
-  ApiDocument.prototype.GetPageCount = function () { return 1; };
+  ApiDocument.prototype.GetPageCount = function () { return state.sheets; };
   ApiDocument.prototype.GetElementsCount = function () { return state.elements.length; };
   ApiDocument.prototype.GetElement = function (i) { var el = state.elements[i]; return el ? wrap(el) : null; };
   ApiDocument.prototype.RemoveElement = function (i) { state.elements.splice(i, 1); return true; };
@@ -324,6 +326,35 @@
     return state.selectedDrawing ? [new ApiDrawing(state.selectedDrawing.d)] : [];
   };
 
+  // The internal functions of the print preview (see cmdPages in apps/plugin/src/js/pages.js).
+  window.AscCommon = { CPrintPreview: function () {} };
+  window.AscCommon.CPrintPreview.prototype.checkGraphics = function (w, h) {
+    this.pageImage = document.createElement('canvas');
+    this.pageImage.width = w;
+    this.pageImage.height = h;
+    return this.pageImage.getContext('2d');
+  };
+  function printing(logicDoc) {
+    var page = { width_mm: state.page.w / 1440 * 25.4, height_mm: state.page.h / 1440 * 25.4 };
+    logicDoc.GetDrawingDocument = function () { return { m_arrPages: Array.apply(null, Array(state.sheets)).map(function () { return page; }) }; };
+    logicDoc.SetupBeforeNativePrint = function () { state.printing = true; };
+    logicDoc.RestoreAfterNativePrint = function () { state.printing = false; };
+    logicDoc.DrawPage = function (n, g) {
+      var c = g.canvas;
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, c.width, c.height);
+      if (state.noise) {
+        var data = g.createImageData(c.width, c.height);
+        for (var i = 0; i < data.data.length; i++) data.data[i] = i % 4 === 3 ? 255 : Math.random() * 256;
+        g.putImageData(data, 0, 0);
+      }
+      g.fillStyle = '#000000';
+      g.font = '24px sans-serif';
+      g.fillText('Seite ' + (n + 1), 100, 60);
+      state.elements.forEach(function (e, k) { g.fillText(e.text || '', 100, 120 + k * 40); });
+    };
+  }
+
   function makeApi() {
     var legacy = state.options.legacyApi;
     var api = {
@@ -332,6 +363,7 @@
         if (legacy) doc.GetCurrentParagraph = undefined; // < 9.0
         // Legacy builds have no CurPos-independent API; emulate the internal fallback.
         doc.Document = { CurPos: { ContentPos: state.cursor }, IsSelectionUse: function () { return false; } };
+        if (!legacy) printing(doc.Document);
         LOGIC_DOC = doc.Document;
         return doc;
       },

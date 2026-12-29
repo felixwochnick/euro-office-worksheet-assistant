@@ -64,10 +64,10 @@ jobs:
           CHROMIUM_PATH: /usr/bin/google-chrome
         run: pnpm e2e:word
 
-      - name: End-to-end test (own design of the document, simulated Euro-Office and Microsoft Word)
+      - name: End-to-end test (own design of the document and pictures of the pages, simulated Euro-Office and Microsoft Word)
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
-        run: pnpm e2e:own-design
+        run: pnpm e2e:look
 
       - name: Server Docker image builds
         run: docker build -f apps/server/Dockerfile -t worksheet-assistant-server:ci .

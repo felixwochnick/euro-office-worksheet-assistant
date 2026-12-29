@@ -29,6 +29,7 @@
   var MAX_PAGES = 30;
   var PROPERTIES = { theme: 'WorksheetTheme', lang: 'WorksheetLanguage', mark: 'WorksheetPage' };
   var MAX_SECTIONS = 5;
+  var MAX_PDF_BYTES = 100000000;
 
   // One action after another: they count paragraphs.
   var queue = Promise.resolve();
@@ -263,6 +264,43 @@
           return Read.elements(doc.model, req, layout);
         });
       }, until);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pictures of the pages
+  // ---------------------------------------------------------------------------
+  /** The document as PDF, as Word itself would save it. */
+  function exportPdf() {
+    function ask(fn) {
+      return new Promise(function (resolve, reject) {
+        fn(function (r) { if (r.status === 'succeeded') resolve(r.value); else reject(new Error(errorText(r.error))); });
+      });
+    }
+    var slice = window.Office.context.platform === 'iOS' ? 65536 : 4194304; // the most that Word hands out at once
+    return ask(function (done) { window.Office.context.document.getFileAsync('pdf', { sliceSize: slice }, done); }).then(function (file) {
+      function close() { file.closeAsync(function () {}); } // Word only keeps two files open
+      if (file.size > MAX_PDF_BYTES) { close(); throw new Error('the PDF is too large'); }
+      var bytes = new Uint8Array(file.size);
+      var at = 0;
+      function read(n) {
+        if (n >= file.sliceCount) return bytes;
+        return ask(function (done) { file.getSliceAsync(n, done); }).then(function (part) {
+          bytes.set(part.data, at);
+          at += part.data.length;
+          return read(n + 1);
+        });
+      }
+      return Promise.resolve(read(0)).then(function (r) { close(); return r; }, function (e) { close(); throw e; });
+    });
+  }
+
+  function pages(req) {
+    if (window.Office.context.platform === 'OfficeOnline') {
+      return Promise.resolve({ ok: false, error: 'Word in the browser cannot make pictures of the pages, only the Word app can. Go on without them.' });
+    }
+    return word(exportPdf).then(function (bytes) { return window.WorksheetPdf.draw(bytes, req); }).catch(function (e) {
+      return { ok: false, error: e.timeout ? e.message : 'Word could not make pictures of the pages (' + e.message + '). Go on without them.' };
     });
   }
 
@@ -524,6 +562,7 @@
     if (name === 'docInfo') return docInfo();
     if (name === 'getElements') return getElements(req);
     if (name === 'sample') return sample();
+    if (name === 'pages') return pages(req);
     if (name === 'build') return build(req).catch(function (e) { return { ok: false, fatal: !!e.timeout, error: e.message, warnings: [] }; });
     return Promise.reject(new Error('unknown command ' + name));
   }

@@ -12,7 +12,8 @@
  *   - nothing is answered while a dialog is open (WordMock.dialog)
  *
  * Options, set before the page loads: window.WORD_MOCK = { host, version, desktop, surplus: 'none' | 'one' | 'two' |
- * 'before', exportTail, tracking, language, theme, url }. The tests use window.WordMock.
+ * 'before', exportTail, tracking, language, theme, url, platform, pdf: the exported PDF (base64) }. The tests use
+ * window.WordMock.
  */
 (function (window) {
   'use strict';
@@ -512,11 +513,27 @@
     };
   }
 
+  /** The document as PDF in slices. Only two files can be open at the same time. */
+  var openFiles = 0;
+  function getFile(type, opts, done) {
+    function answer(callback, value, error) { setTimeout(function () { callback(error ? { status: 'failed', error: error } : { status: 'succeeded', value: value }); }, 0); }
+    if (type !== 'pdf' || !options.pdf) { answer(done, null, { code: 5001, message: 'The file type is not supported.' }); return; }
+    if (openFiles >= 2) { answer(done, null, { code: 5012, message: 'Too many files are open.' }); return; }
+    openFiles++;
+    var bytes = Array.prototype.map.call(atob(options.pdf), function (c) { return c.charCodeAt(0); });
+    var size = Math.min(opts.sliceSize, 65536);
+    answer(done, {
+      size: bytes.length, sliceCount: Math.ceil(bytes.length / size),
+      getSliceAsync: function (n, cb) { var data = bytes.slice(n * size, (n + 1) * size); answer(cb, { index: n, size: data.length, data: data }); },
+      closeAsync: function (cb) { openFiles--; answer(cb, null); }
+    });
+  }
+
   window.Word = { run: function (task) { var ctx = new Context(); return Promise.resolve().then(function () { return task(ctx); }).then(function (r) { return ctx.sync().then(function () { return r; }); }); } };
   window.Office = {
-    onReady: function (done) { setTimeout(function () { done({ host: options.host, platform: 'PC' }); }, 20); },
+    onReady: function (done) { setTimeout(function () { done({ host: options.host, platform: options.platform || 'PC' }); }, 20); },
     context: {
-      displayLanguage: options.language, officeTheme: options.theme, document: { url: options.url },
+      displayLanguage: options.language, officeTheme: options.theme, document: { url: options.url, getFileAsync: getFile }, platform: options.platform || 'PC',
       requirements: { isSetSupported: function (name, version) { return name === 'WordApi' ? Number(version) <= options.version : name === 'WordApiDesktop' ? options.desktop : false; } }
     }
   };
@@ -537,7 +554,7 @@
     selectPicture: function (i) { var n = elements()[i]; cursor = { p: n, picture: drawings(n)[0] }; },
     type: function (i, value) { var r = make('r'); var x = make('t'); x.textContent = value; r.appendChild(x); elements()[i].appendChild(r); },
     addParagraph: function (i, value) { var p = make('p'); elements()[i].before(p); WordMock.type(elements().indexOf(p), value); },
-    beforeSync: function (fn) { beforeSync = fn; }, syncs: function () { return syncs; },
+    beforeSync: function (fn) { beforeSync = fn; }, syncs: function () { return syncs; }, openFiles: function () { return openFiles; },
     xml: function (part) { return serialize(doc[part || 'body']); }, props: function () { return doc.props; }
   };
   var WordMock = window.WordMock;

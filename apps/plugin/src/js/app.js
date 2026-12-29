@@ -28,7 +28,7 @@
   };
 
   // Tool calls that do not change the document
-  var READ_ONLY = ['get_document_outline', 'get_elements', 'check_worksheet'];
+  var READ_ONLY = ['get_document_outline', 'get_elements', 'check_worksheet', 'view_pages'];
   // The server did not answer: ask again after this time.
   var RETRY_MS = 15000;
   // Longest time to wait for the answer what the server offers.
@@ -378,6 +378,7 @@
     else if (call.name === 'setup_page') status = result.changed === false ? t('tool.rejected') : t('tool.pageDone');
     else if (call.name === 'check_worksheet') status = t(result.passed ? 'tool.checkOk' : 'tool.checkIssues', { count: (result.issues || []).length });
     else if (call.name === 'get_elements') status = t('tool.read');
+    else if (call.name === 'view_pages') status = t('tool.viewed', { pages: result.shown.join(', ') });
     else if (result.replaced) status = t('tool.replacedAt', { index: result.index });
     else if (result.index != null) status = t('tool.insertedAt', { index: result.index });
     else status = t('tool.inserted');

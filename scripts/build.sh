@@ -4,8 +4,8 @@
 #   scripts/build.sh                  build dist/worksheet-assistant/ and dist/worksheet-assistant.plugin
 #   scripts/build.sh --server URL     the same, and preset the worksheet server's address in the plugin folder: teachers
 #                                     only click "Mit Nextcloud anmelden" (the archives stay without an address)
-#   scripts/build.sh --update-vendor  re-download abcjs, qrcode-generator, dagre and the ONLYOFFICE v1 SDK files
-#                                     into vendor/ (versions below), then build
+#   scripts/build.sh --update-vendor  re-download abcjs, qrcode-generator, dagre, pdf.js and the ONLYOFFICE v1 SDK
+#                                     files into vendor/ (versions below), then build
 #
 # Output:
 #   dist/worksheet-assistant/          plugin folder – copy into .../documentserver/sdkjs-plugins/
@@ -27,6 +27,7 @@ ABCJS_VERSION="${ABCJS_VERSION:-6.7.2}"
 QRCODE_VERSION="${QRCODE_VERSION:-2.0.4}"
 # Keep in sync with "@dagrejs/dagre" in packages/shared/package.json (Node uses the npm package; a unit test compares them).
 DAGRE_VERSION="${DAGRE_VERSION:-3.1.2}"
+PDFJS_VERSION="${PDFJS_VERSION:-6.5.438}"
 # Pinned commit of https://github.com/ONLYOFFICE/onlyoffice.github.io (sdkjs-plugins/v1)
 ONLYOFFICE_REF="${ONLYOFFICE_REF:-94927418d89373a647b99100a40cc57d08da44e2}"
 
@@ -35,7 +36,7 @@ update_vendor() {
   local tmp
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' RETURN
-  mkdir -p "$VENDOR/onlyoffice" "$VENDOR/abcjs" "$VENDOR/qrcode-generator" "$VENDOR/dagre"
+  mkdir -p "$VENDOR/onlyoffice" "$VENDOR/abcjs" "$VENDOR/qrcode-generator" "$VENDOR/dagre" "$VENDOR/pdfjs"
   local base="https://raw.githubusercontent.com/ONLYOFFICE/onlyoffice.github.io/$ONLYOFFICE_REF"
   curl -fsSL -o "$VENDOR/onlyoffice/plugins.js" "$base/sdkjs-plugins/v1/plugins.js"
   curl -fsSL -o "$VENDOR/onlyoffice/plugins-ui.js" "$base/sdkjs-plugins/v1/plugins-ui.js"
@@ -55,8 +56,13 @@ update_vendor() {
   mkdir -p "$tmp/dagre"
   curl -fsSL "$(pnpm view "@dagrejs/dagre@$DAGRE_VERSION" dist.tarball)" | tar xz -C "$tmp/dagre"
   cp "$tmp/dagre/package/dist/dagre.min.js" "$tmp/dagre/package/LICENSE" "$VENDOR/dagre/"
+  # pdf.js: the build for older browsers (Word shows the panel with the engine of the operating system)
+  mkdir -p "$tmp/pdfjs"
+  curl -fsSL "$(pnpm view "pdfjs-dist@$PDFJS_VERSION" dist.tarball)" | tar xz -C "$tmp/pdfjs"
+  cp "$tmp/pdfjs/package/legacy/build/pdf.min.mjs" "$tmp/pdfjs/package/legacy/build/pdf.worker.min.mjs" \
+    "$tmp/pdfjs/package/LICENSE" "$VENDOR/pdfjs/"
   (cd "$VENDOR" && sha256sum onlyoffice/plugins.js onlyoffice/plugins-ui.js abcjs/abcjs-basic-min.js \
-    qrcode-generator/qrcode.js dagre/dagre.min.js > SHA256SUMS)
+    qrcode-generator/qrcode.js dagre/dagre.min.js pdfjs/pdf.min.mjs pdfjs/pdf.worker.min.mjs > SHA256SUMS)
   echo "    Updated vendor/SHA256SUMS – also update the table in vendor/SOURCES.md:"
   cat "$VENDOR/SHA256SUMS"
 }
@@ -109,10 +115,13 @@ cp "$VENDOR/onlyoffice/plugins.js" "$VENDOR/onlyoffice/plugins-ui.js" "$OUT/vend
 cp "$VENDOR/abcjs/abcjs-basic-min.js" "$OUT/vendor/"
 cp "$VENDOR/qrcode-generator/qrcode.js" "$OUT/vendor/qrcode.js"
 cp "$VENDOR/dagre/dagre.min.js" "$OUT/vendor/dagre.min.js"
+# only loaded in Word, for pictures of the pages (js/pdf-pages.js)
+cp "$VENDOR/pdfjs/pdf.min.mjs" "$VENDOR/pdfjs/pdf.worker.min.mjs" "$OUT/vendor/"
 cp "$ROOT/LICENSE" "$OUT/licenses/LICENSE-worksheet-assistant.txt"
 cp "$VENDOR/abcjs/LICENSE.md" "$OUT/licenses/LICENSE-abcjs.txt"
 cp "$VENDOR/qrcode-generator/LICENSE" "$OUT/licenses/LICENSE-qrcode-generator.txt"
 cp "$VENDOR/dagre/LICENSE" "$OUT/licenses/LICENSE-dagre.txt"
+cp "$VENDOR/pdfjs/LICENSE" "$OUT/licenses/LICENSE-pdfjs.txt"
 cp "$VENDOR/onlyoffice/LICENSE" "$OUT/licenses/LICENSE-onlyoffice-plugin-sdk-AGPL-3.0.txt"
 cp "$VENDOR/SOURCES.md" "$OUT/licenses/THIRD-PARTY.md"
 
@@ -129,7 +138,7 @@ node -e '
   swap("  " + /<!-- Plugin SDK [^]*?-->/.exec(html)[0] + "\n", "");
   swap("  " + script("vendor/plugins.js") + "\n", "");
   swap("  " + script("vendor/plugins-ui.js") + "\n", "");
-  swap(script("js/editor.js"), ["latex-omml", "worksheet-docx", "worksheet-docx-read", "word-editor"].map((f) => script(`js/${f}.js`)).join("\n  "));
+  swap(script("js/editor.js"), ["latex-omml", "worksheet-docx", "worksheet-docx-read", "pdf-pages", "word-editor"].map((f) => script(`js/${f}.js`)).join("\n  "));
   // Office.js: Microsoft only supports loading it from its own server. Last, so that word-editor.js can tell the user when
   // that server does not answer.
   swap("\n</body>", "\n  " + script("https://officeapis.public.onecdn.static.microsoft/1/office.js") + "\n</body>");

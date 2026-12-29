@@ -244,6 +244,7 @@
         return { ok: true, passed: r.ok, summary: r.summary, stats: r.stats, tasks: r.tasks, issues: r.issues.slice(0, 40) };
       });
     }
+    if (call.name === 'view_pages') return window.WorksheetPages.view(args); // only for AI programs, see MCP_ONLY_TOOLS on the server
     if (call.name === 'insert_blocks' || call.name === 'replace_elements') return this.editBlocks(call, signal);
     if (call.name === 'delete_elements') return this.deleteElements(call, signal);
     if (call.name === 'get_elements') {
