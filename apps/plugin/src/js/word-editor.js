@@ -27,7 +27,8 @@
   var EMU_PER_MM = 36000;
   var MM_PER_POINT = 25.4 / 72;
   var MAX_PAGES = 30;
-  var PROPERTIES = { theme: 'WorksheetTheme', lang: 'WorksheetLanguage' };
+  var PROPERTIES = { theme: 'WorksheetTheme', lang: 'WorksheetLanguage', mark: 'WorksheetPage' };
+  var MAX_SECTIONS = 5;
 
   // One action after another: they count paragraphs.
   var queue = Promise.resolve();
@@ -163,6 +164,51 @@
     return word(function (ctx) {
       return readDocument(ctx).then(function (doc) {
         return readProperties(ctx).then(function (props) { return Read.docInfo(doc.model, props); });
+      });
+    });
+  }
+
+  /** Header or footer texts of all sections: { text, media }. A run of its own, as they are not needed to go on. */
+  function readMargin(name, titlePage, until) {
+    return word(function (ctx) {
+      var sections = ctx.document.sections;
+      sections.load('items');
+      return ctx.sync().then(function () {
+        var found = [];
+        sections.items.slice(0, MAX_SECTIONS).forEach(function (s) {
+          ['Primary'].concat(titlePage ? ['FirstPage'] : []).forEach(function (kind) {
+            found.push((name === 'header' ? s.getHeader(kind) : s.getFooter(kind)).getOoxml());
+          });
+        });
+        return ctx.sync().then(function () {
+          var texts = [];
+          var media = false;
+          found.forEach(function (xml) {
+            var part = Read.part(Read.read(xml.value));
+            if (part.text.trim() && texts.indexOf(part.text) === -1) texts.push(part.text);
+            media = media || part.media;
+          });
+          return { text: texts.join('\n') || null, media: media };
+        });
+      });
+    }, until).catch(otherwise({ text: null, media: false }));
+  }
+
+  /** What WorksheetOwnDesign needs to see the look of the document. */
+  function sample() {
+    var until = deadline();
+    return word(function (ctx) {
+      return readDocument(ctx).then(function (doc) {
+        return readProperties(ctx).then(function (props) { return { model: doc.model, props: props }; });
+      });
+    }, until).then(function (d) {
+      var titlePage = d.model.section.titlePage;
+      return readMargin('header', titlePage, until).then(function (header) {
+        return readMargin('footer', titlePage, until).then(function (footer) {
+          var s = Read.sample(d.model, { header: header.text, headerMedia: header.media, footer: footer.text, footerMedia: footer.media, mine: d.props.mark });
+          s.theme = d.props.theme;
+          return s;
+        });
       });
     });
   }
@@ -477,6 +523,7 @@
     var req = (scope && scope.req) || {};
     if (name === 'docInfo') return docInfo();
     if (name === 'getElements') return getElements(req);
+    if (name === 'sample') return sample();
     if (name === 'build') return build(req).catch(function (e) { return { ok: false, fatal: !!e.timeout, error: e.message, warnings: [] }; });
     return Promise.reject(new Error('unknown command ' + name));
   }

@@ -323,7 +323,8 @@ const themeSchema = {
   enum: worksheet.themes.THEME_IDS,
   description:
     'Design of the worksheet: classic (black and white, toner-saving), modern (blue accent, secondary school), primary (primary school: large type, colourful), ' +
-    'document (follow the existing document styles). Omit to keep the document\'s design (or the user\'s default for a new worksheet).',
+    'document (follow the existing document styles). Omit to keep the document\'s design (or the user\'s default for a new worksheet). ' +
+    'Ignored in a document with an OWN DESIGN (see the outline).',
 };
 const langSchema = {
   type: 'string',
@@ -552,7 +553,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     description:
       'Page setup of the document: paper size, orientation, margins, columns, a header (school name and logo from the user\'s settings, ' +
       'subject, class …) and a footer with page numbers, and the design (theme) for all later content. Placeholders {page} and {pages} ' +
-      'in header/footer texts become page numbers.',
+      'in header/footer texts become page numbers. In a document with an OWN DESIGN (see the outline), header, footer, margins and theme ' +
+      'only change with overwrite_own: true, and only when the user asked for exactly that.',
     parameters: {
       type: 'object',
       properties: {
@@ -573,6 +575,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         },
         page_numbers: { type: 'boolean', description: 'Add "Seite {page} von {pages}" to the footer.' },
         logo: { type: 'boolean', description: 'Put the school logo from the settings into the header.' },
+        overwrite_own: { type: 'boolean', description: 'Replace the teacher\'s own header, footer, margins or design. Only when the user asked for it.' },
         theme: themeSchema,
         lang: langSchema,
       },
@@ -1066,6 +1069,7 @@ export function checkClientToolCall(call: ToolCall): ToolCheck {
       if (typeof a.page_numbers === 'boolean') out.page_numbers = a.page_numbers;
       if (typeof a.logo === 'boolean') out.logo = a.logo;
       if (!Object.keys(out).length) return { ok: false, args: a, error: 'Nothing to change – pass at least one setting.' };
+      if (a.overwrite_own === true) out.overwrite_own = true;
       return { ok: true, args: out };
     }
 

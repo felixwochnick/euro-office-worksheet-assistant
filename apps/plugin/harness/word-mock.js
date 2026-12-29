@@ -59,14 +59,16 @@
   function rootOf(p) { return [doc.body, doc.header, doc.footer].filter(function (r) { return r.contains(p); })[0]; }
   function alive(p) { if (!p || !rootOf(p)) throw fail('ItemNotFound', 'The object no longer exists.'); return p; }
 
-  function open(paragraphsXml) {
+  /** parts: { header, footer (content), sect (in the section properties), styles }, all optional. */
+  function open(paragraphsXml, parts) {
+    parts = parts || {};
     var names = ' xmlns:w="' + W + '" xmlns:r="' + R + '"';
-    var sect = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/><w:cols w:space="708"/></w:sectPr>';
+    var sect = '<w:sectPr>' + (parts.sect || '') + '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/><w:cols w:space="708"/></w:sectPr>';
     doc = {
       body: child(parse('<w:document' + names + '><w:body>' + paragraphsXml + sect + '</w:body></w:document>'), 'body'),
-      header: parse('<w:hdr' + names + '><w:p/></w:hdr>'), footer: parse('<w:ftr' + names + '><w:p/></w:ftr>'),
+      header: parse('<w:hdr' + names + '>' + (parts.header || '<w:p/>') + '</w:hdr>'), footer: parse('<w:ftr' + names + '>' + (parts.footer || '<w:p/>') + '</w:ftr>'),
       styles: parse('<w:styles xmlns:w="' + W + '"><w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:name w:val="Normal"/></w:style>' +
-        '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Standard"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr></w:style></w:styles>'),
+        '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Standard"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr></w:style>' + (parts.styles || '') + '</w:styles>'),
       numbering: parse('<w:numbering xmlns:w="' + W + '"/>'), rels: [], media: {}, props: {}
     };
     cursor = { p: paragraphs(doc.body)[0], picture: null };
@@ -106,12 +108,16 @@
     return doc.rels.concat(['styles', 'numbering', 'header', 'footer'].map(function (k) { return { id: 'rId_' + k, type: k, target: k + (k === 'header' || k === 'footer' ? '1' : '') + '.xml' }; }));
   }
 
-  function getOoxml() {
+  /** margin: the header or footer, whose content Word delivers as the body of a document. */
+  function getOoxml(margin) {
+    function content() {
+      return margin ? '<w:document xmlns:w="' + W + '"><w:body>' + kids(margin).map(serialize).join('') + '</w:body></w:document>' : documentXml(options.exportTail);
+    }
     function part(name, type, xml) { return '<pkg:part pkg:name="' + name + '" pkg:contentType="' + type + '"><pkg:xmlData>' + xml + '</pkg:xmlData></pkg:part>'; }
     var rel = 'application/vnd.openxmlformats-package.relationships+xml';
     return '<?xml version="1.0" standalone="yes"?><?mso-application progid="Word.Document"?><pkg:package xmlns:pkg="' + PKG + '">' +
       part('/_rels/.rels', rel, relsXml([{ id: 'rId1', type: 'officeDocument', target: 'word/document.xml' }])) +
-      part('/word/_rels/document.xml.rels', rel, relsXml(documentRels())) + part('/word/document.xml', TYPE + 'document.main+xml', documentXml(options.exportTail)) +
+      part('/word/_rels/document.xml.rels', rel, relsXml(documentRels())) + part('/word/document.xml', TYPE + 'document.main+xml', content()) +
       Object.keys(doc.media).map(function (n) { return '<pkg:part pkg:name="/word/' + n + '" pkg:contentType="image/png" pkg:compression="store"><pkg:binaryData>' + doc.media[n] + '</pkg:binaryData></pkg:part>'; }).join('') +
       part('/word/styles.xml', TYPE + 'styles+xml', serialize(doc.styles)) + part('/word/numbering.xml', TYPE + 'numbering+xml', serialize(doc.numbering)) + '</pkg:package>';
   }
@@ -425,7 +431,7 @@
     props: {},
     links: { paragraphs: { type: t('paragraph'), list: true, get: paragraphs } },
     methods: {
-      getOoxml: { type: t('range'), result: true, run: function (b) { if (b !== doc.body) throw fail('NotImplemented'); return getOoxml(); } },
+      getOoxml: { type: t('range'), result: true, run: function (b) { return getOoxml(b === doc.body ? null : b); } },
       getRange: { type: t('range'), run: function (b, where) { var l = paragraphs(b); return range(where === 'Start' ? [l[0]] : where === 'End' ? l.slice(-1) : l); } },
       insertParagraph: { type: t('paragraph'), run: function (b, s, where) { var p = make('p'); added.add(p); if (where === 'Start') b.insertBefore(p, b.firstChild); else b.insertBefore(p, child(b, 'sectPr')); return p; } },
       clear: { run: function (b) { kids(b).forEach(function (n) { if (n.localName !== 'sectPr') n.remove(); }); b.insertBefore(make('p'), b.firstChild); } },
@@ -520,7 +526,7 @@
   function first(n) { return n.localName === 'p' ? n : paragraphs(n)[0]; }
   function elements() { return kids(doc.body).filter(function (n) { return n.localName !== 'sectPr'; }); }
   window.WordMock = {
-    options: options, open: function (xml) { open(xml); tidy(); }, files: files,
+    options: options, open: function (xml, parts) { open(xml, parts); tidy(); }, files: files,
     /** The elements as short texts: "p:Text", "tbl:first cell". */
     list: function () { return elements().map(function (n) { return n.localName + ':' + textOf(first(n)); }); },
     setCursor: function (i) { cursor = { p: first(elements()[i]), picture: null }; },

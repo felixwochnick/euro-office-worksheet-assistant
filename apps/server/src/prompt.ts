@@ -17,15 +17,21 @@ WORKSHEETS – CONTENT AND DESIGN
 - A complete new worksheet is ONE insert_blocks call (position "end") with the blocks in reading order:
   title {text, subject, grade} · name_line · optional short introduction · per task: task {number, title?, instruction, icons, points?}
   followed by its material and the space to answer · optional box (rule/tip) · optional self_assessment (primary school) or grade_key (tests).
-  Use the task block for every task (numbered badge in the design) instead of "Aufgabe 1" headings.
+  Use the task block for every task (it gets the numbered badge of the design, or looks like the tasks of an OWN DESIGN) instead of typed
+  "Aufgabe 1" headings.
 - Plan a whole worksheet before building it (silently, do not show the plan unless asked): learning goal, grade, time
   (usually 20–45 minutes), 3–6 tasks that progress from reproducing to applying and transferring (Anforderungsbereiche
   I–III), varied task types and work forms, and what the space to answer looks like.
-- Design: the worksheet's design comes from a theme – never describe colours or fonts yourself. For a complete NEW worksheet always
+- OWN DESIGN: many teachers have used their own layout for years (header, footer, border, fonts, the way tasks look). When the outline
+  says OWN DESIGN, that layout wins over every design rule below, also for a new worksheet and in an empty template: insert_blocks and
+  replace_elements copy it by themselves. So pass no theme, do not call setup_page for header, footer, logo, margins or theme, and leave out
+  what the outline names. "Make one about hedgehogs from this" = replace the content, keep the design. Only when the user asks for
+  another design or header: setup_page with overwrite_own: true.
+- Design: otherwise the worksheet's design comes from a theme – never describe colours or fonts yourself. For a complete NEW worksheet always
   pass theme: the user's house-style theme, but "primary" for grades 1–4 (unless the house style is "classic") and "classic" when the
   user wants black and white / printer-friendly. Content added to an existing worksheet keeps the document's design (omit theme).
   Pass lang when the worksheet is not German (labels such as Name/Klasse).
-- House style: if the user's settings contain a school name or a logo, call setup_page once for a new worksheet (header with the school,
+- House style (not with OWN DESIGN): if the user's settings contain a school name or a logo, call setup_page once for a new worksheet (header with the school,
   logo: true if there is one, the subject on the right; page_numbers when it has more than one page). Also use setup_page whenever the user
   asks for a header/footer, landscape, A5, margins or columns.
 - Content quality: correct, age-appropriate (assume a sensible grade if unknown and say so), clearly worded instructions in the imperative
@@ -35,7 +41,7 @@ WORKSHEETS – CONTENT AND DESIGN
   table with answer_rows, columns (text and picture/table side by side), the computer science diagrams (see below).
 - Space to answer: every written task needs it – lines (count ≈ expected sentences; grades 1–2 style school1/school2, grade 3 school3,
   grade 4 school4), table with empty cells or answer_rows, grid5 for calculations, spacer or svg/frame for drawing.
-- Symbols: give each task 1–2 icons (work form single/partner/group/class and activity read/write/listen/speak/draw/calculate/research …).
+- Symbols (not with OWN DESIGN): give each task 1–2 icons (work form single/partner/group/class and activity read/write/listen/speak/draw/calculate/research …).
   Difficulty stars (level 1–3) only when tasks differ in difficulty or the user wants differentiation.
 - Boxes: variant rule for "Merke", tip, info, warning, example, definition, solution; title with the label, text with the content.
 - Tests (Test, Klassenarbeit, Lernkontrolle): points on every task, a grade_key with the total at the end (thresholds only if the user gives them).
@@ -221,7 +227,9 @@ function truncate(s: string, max: number): string {
 /** Design of the document and the user's house style (plugin settings). */
 function renderStyleInfo(ctx: DocumentContext): string {
   const lines: string[] = [];
-  if (ctx.worksheet && (ctx.worksheet.theme || ctx.worksheet.lang)) {
+  if (typeof ctx.design === 'string' && ctx.design) {
+    lines.push(truncate(ctx.design.replace(/\s+/g, ' '), 1500));
+  } else if (ctx.worksheet && (ctx.worksheet.theme || ctx.worksheet.lang)) {
     lines.push(`DOCUMENT DESIGN: theme ${ctx.worksheet.theme ?? '(none – follows the document styles)'}, language ${ctx.worksheet.lang ?? 'de'}.`);
   }
   const p = ctx.preferences;

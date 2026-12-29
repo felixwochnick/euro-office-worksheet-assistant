@@ -96,6 +96,8 @@ export interface DocumentContext {
   truncated?: boolean;
   /** Design stored in the document (custom properties). */
   worksheet?: { theme?: string | null; lang?: string | null };
+  /** The document has the design of the teacher's own sheets: what it consists of (packages/shared/worksheet-own-design.js). */
+  design?: string;
   /** The user's house style from the plugin settings. */
   preferences?: { theme?: string; school?: string; has_logo?: boolean };
 }

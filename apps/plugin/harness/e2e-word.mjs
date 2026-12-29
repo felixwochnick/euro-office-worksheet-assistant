@@ -100,8 +100,10 @@ await withHarness(async ({ origin, browser, startServer }) => {
     const name = `${surplus}${desktop ? '' : ', older Word'}`;
     const { context, page, errors, ok, call, list, outline, start, mock } = await connected({ surplus, desktop, exportTail });
     const blocks = ALL_BLOCKS.filter((b) => b.type !== 'picture'); // needs the internet
+    // no tasks in it, so not a sheet with a design of its own (e2e-own-design.mjs)
+    await start('<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Einstieg ins Thema</w:t></w:r></w:p>' + p('Rechne aus.') + EMPTY);
     const old = await list();
-    const first = await ok('insert_blocks', { blocks, position: { after_heading: 'Aufgabe 1' }, theme: 'modern' });
+    const first = await ok('insert_blocks', { blocks, position: { after_heading: 'Einstieg ins Thema' }, theme: 'modern' });
     assert.equal(first.first_index, 1, JSON.stringify(first));
     let now = await list();
     assert.equal(now.length, old.length + first.count, `${name}: exactly the new elements were added`);

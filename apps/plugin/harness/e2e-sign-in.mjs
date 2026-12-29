@@ -348,7 +348,8 @@ try {
       await until(async () => (await a.saved()).school === 'Musterschule', 'saved');
       const saved = await a.saved();
       assert.deepEqual([saved.token, saved.autoInsert, saved.userName], [first, true, 'Kim Lehrkraft']);
-      assert.equal(await a.frame.locator('#s-school').inputValue(), 'Musterschule');
+      // The browser tells the other document a moment later.
+      await until(async () => (await a.frame.locator('#s-school').inputValue()) === 'Musterschule', 'the other document takes it over');
 
       // a new sign-in in A that B has not heard of: B goes on with it instead of deleting it
       const revoke = (token) => fetch(`${address(chatPort)}/v1/auth/logout`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });

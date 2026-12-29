@@ -5,12 +5,13 @@
  *   theme(design)    -> theme       for WorksheetLayout: the theme "document" with the colours and fonts of the sheet;
  *                                   theme.own = design (how tasks, title, headings and the name line look)
  *   describe(design) -> text for the AI ('' without an own design)
- *   fingerprint(header, footer)     recognises the header and footer that the assistant wrote itself (numbers do not count)
+ *   fingerprint(text, media)        recognises a header or footer that the assistant wrote itself (numbers do not count)
+ *   merge(design, earlier)          what the document no longer shows: its old content was deleted to make room for new
  *   taskPattern(text)               "Aufgabe 1: Lies …" -> { before, number, after, gap, rest, word } or null
  *
  * sample (made by cmdSample in apps/plugin/src/js/blocks.js for Euro-Office and by worksheet-docx-read.js for Word):
- *   { header, footer: text or null, headerMedia: pictures or shapes in them, border: { color, size } or null (page border),
- *     textWidthMm, mine: stored fingerprint or null, defaults: { font, size, line?, after? } of the document's normal text,
+ *   { header, footer: text or null, headerMedia, footerMedia: pictures or shapes in them, border: { color, size } or null (page
+ *     border), textWidthMm, mine: stored fingerprints "header footer" or null, defaults: { font, size, line?, after? } of the document's normal text,
  *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor: true or its
  *         pattern, "Aufgabe %1:"), task? (header with our badge), media?, widthMm?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
  *         mark? (format of an empty paragraph), runs: [{ text, b, i, u, color, size, font }] }],
@@ -93,11 +94,12 @@
     return m ? { before: '', number: m[1], after: m[2], gap: m[3], rest: m[4].replace(/\s+$/, ''), word: false } : null;
   }
 
-  function fingerprint(header, footer) {
-    var text = [header, footer].map(function (s) { return str(s).replace(/\d+/g, '#').replace(/\s+/g, ' ').trim(); }).join(' | ');
+  /** Without numbers (pages, dates) and spaces (tabs, lines): both editors deliver them differently. */
+  function fingerprint(text, media) {
+    var t = str(text).replace(/[\d\s]+/g, '');
     var h = 5381;
-    for (var i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
-    return h.toString(36) + '-' + text.length;
+    for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    return (t || media ? h.toString(36) + '-' + t.length : '-') + (media ? '+' : '');
   }
 
   // ---------------------------------------------------------------------------
@@ -165,7 +167,9 @@
     var defaults = s.defaults || {};
     var header = str(s.header).trim();
     var footer = str(s.footer).trim();
-    var hasLetterhead = !!(header || footer || s.headerMedia);
+    var mine = str(s.mine).split(' ');
+    function foreignPart(text, media, i) { return !!(text || media) && fingerprint(text, media) !== mine[i]; }
+    var letterhead = foreignPart(header, s.headerMedia, 0) || foreignPart(footer, s.footerMedia, 1);
 
     var letters = [];
     paragraphs.forEach(function (p) {
@@ -216,13 +220,12 @@
     var line = spacing('line');
 
     var foreign = (s.tables || []).filter(function (t) { return !t.block && t.border; });
-    var letterhead = hasLetterhead && !(s.mine && s.mine === fingerprint(header, footer));
     var task = taskLook(tasks);
 
     return {
       own: !!(letterhead || s.border || task),
       letterhead: letterhead,
-      header: header, footer: footer, headerMedia: !!s.headerMedia, border: s.border || null,
+      header: header, footer: footer, headerMedia: !!s.headerMedia, footerMedia: !!s.footerMedia, border: s.border || null,
       nameIn: NAME_FIELD.test(header) || NAME_FIELD.test(footer) ? 'header' : nameParagraph ? 'body' : null,
       nameLine: nameParagraph && /_{3,}|\.{4,}|…/.test(nameParagraph.text)
         ? { text: nameParagraph.text, run: formatAt(nameParagraph, 0), props: look(nameParagraph).props } : null,
@@ -230,13 +233,24 @@
       size: body.size && body.size !== defaults.size ? body.size : null,
       line: line && line.rule === 'auto' ? line.value : null,
       after: spacing('after'),
-      body: body,
+      body: body, written: !!written,
       accent: accent || null,
       title: title ? look(title.p, title.f) : null,
       heading: heading ? look(heading.p, heading.f) : null,
       task: task,
       table: foreign.length ? { border: foreign[0].border, head: foreign[0].head || null } : null
     };
+  }
+
+  /** The assistant often deletes the old content before it inserts the new one: the look of it is still wanted. */
+  function merge(design, earlier) {
+    if (!earlier || !earlier.own) return design;
+    var out = {};
+    Object.keys(design).forEach(function (k) { out[k] = design[k]; });
+    ['task', 'title', 'heading', 'nameLine', 'table', 'accent'].forEach(function (k) { if (!out[k]) out[k] = earlier[k]; });
+    if (!design.written) ['font', 'size', 'line', 'after', 'body', 'written'].forEach(function (k) { out[k] = earlier[k]; });
+    out.own = true;
+    return out;
   }
 
   // ---------------------------------------------------------------------------
@@ -281,7 +295,8 @@
     if (!design || !design.own) return '';
     var there = [];
     if (design.letterhead) {
-      there.push('header ' + (design.header ? quote(design.header) : design.headerMedia ? '(picture only)' : '(empty)') + ', footer ' + (design.footer ? quote(design.footer) : '(empty)'));
+      there.push('header ' + (design.header ? quote(design.header) : design.headerMedia ? '(picture only)' : '(empty)') +
+        ', footer ' + (design.footer ? quote(design.footer) : design.footerMedia ? '(picture only)' : '(empty)'));
     }
     if (design.border) there.push('a page border' + (design.border.color ? ' (' + design.border.color + ')' : ''));
     if (design.body && design.body.font) there.push('text in ' + design.body.font + (design.body.size ? ' ' + design.body.size + ' pt' : ''));
@@ -291,12 +306,12 @@
       there.push('tasks as ' + quote(t.before + '1' + t.after + (t.sameLine ? t.gap + '…' : '')) + (f ? ' (' + f + ')' : '') + (t.sameLine ? '' : ' with the instruction on the next line'));
     }
     var omit = ['no theme', 'no icons or level (unless the user asks for them)'];
-    if (design.nameIn === 'header') omit.push('no name_line (the header has the field)');
+    if (design.nameIn) omit.push('no name_line (' + (design.nameIn === 'header' ? 'the header has the field' : 'there is one; only when you replace it') + ')');
     if (design.letterhead) omit.push('no setup_page header, footer, logo or page_numbers');
     if (t && !t.sameLine) omit.push('no task title');
     return 'OWN DESIGN: this document has the look of the teacher\'s own sheets: ' + there.join('; ') + '. Blocks you insert follow it by themselves. ' +
       'Leave out: ' + omit.join('; ') + '. Do not change header, footer, border, margins or design unless the user asks for exactly that.';
   }
 
-  return { derive: derive, theme: theme, describe: describe, fingerprint: fingerprint, taskPattern: taskPattern };
+  return { derive: derive, merge: merge, theme: theme, describe: describe, fingerprint: fingerprint, taskPattern: taskPattern };
 });

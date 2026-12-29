@@ -104,7 +104,7 @@
       });
       // Drop elements farthest from the cursor until it fits.
       var cursor = o.cursor_index == null ? 0 : o.cursor_index;
-      var small = { ok: true, outline: { total_elements: o.total_elements, cursor_index: o.cursor_index, truncated: true, elements: els } };
+      var small = { ok: true, outline: { total_elements: o.total_elements, cursor_index: o.cursor_index, truncated: true, elements: els, design: o.design } };
       json = JSON.stringify(small);
       while (json.length > MAX_TOOL_RESULT_CHARS && els.length > 1) {
         var first = Math.abs(els[0].index - cursor);
@@ -120,6 +120,17 @@
   /** The user's house style (settings) as the AI sees it. */
   function preferences(settings) {
     return { theme: settings.theme || 'modern', school: settings.school || '', has_logo: !!settings.logo };
+  }
+
+  /** The document as the AI sees it: elements, house style and – when it has one – the design of its own. */
+  function outline(settings) {
+    return window.MusicEditor.getOutline().then(function (o) {
+      return window.WorksheetDoc.describeDesign().then(function (design) {
+        o.preferences = preferences(settings);
+        if (design) o.design = design;
+        return o;
+      });
+    });
   }
 
   /**
@@ -177,8 +188,7 @@
     function step() {
       if (signal.aborted) throw new ProxyError('aborted', '');
       if (++rounds > MAX_CLIENT_ROUNDS) throw new ProxyError('maxRounds', '');
-      return window.MusicEditor.getOutline().catch(function () { return null; }).then(function (ctx) {
-        if (ctx) ctx.preferences = preferences(self.hooks.getSettings());
+      return outline(self.hooks.getSettings()).catch(function () { return null; }).then(function (ctx) {
         return request(self.hooks.getSettings(), '/v1/chat', { messages: compactHistory(msgs), document_context: ctx || undefined }, signal);
       }).then(function (resp) {
         if (!current()) throw new ProxyError('aborted', '');
@@ -223,7 +233,7 @@
     var settings = this.hooks.getSettings();
 
     if (call.name === 'get_document_outline') {
-      return window.MusicEditor.getOutline().then(function (o) { o.preferences = preferences(settings); return { ok: true, outline: o }; });
+      return outline(settings).then(function (o) { return { ok: true, outline: o }; });
     }
 
     if (call.name === 'replace_staff') return this.replaceStaff(call, signal);
@@ -371,7 +381,8 @@
     var settings = this.hooks.getSettings();
     var from = Number(args.from);
     var to = args.to == null ? from : Number(args.to);
-    return window.WorksheetDoc.getElements(from, to).then(function (info) {
+    // design(): new content that follows is to look like what is deleted here.
+    return window.WorksheetDoc.design().then(function () { return window.WorksheetDoc.getElements(from, to); }).then(function (info) {
       var list = document.createElement('ul');
       list.className = 'delete-list';
       (info.elements || []).forEach(function (e) {

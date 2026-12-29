@@ -90,10 +90,13 @@ test('letterhead: header or footer with content, but not the ones the assistant 
   assert.equal(d.letterhead, true);
   assert.equal(d.own, true);
   assert.equal(own.derive(sample([p('')], { header: '', headerMedia: true })).letterhead, true, 'a logo is a header');
-  const mine = own.fingerprint('Musterschule', 'Seite 1 von 2');
+  const mine = `${own.fingerprint('Musterschule')} ${own.fingerprint('Seite 1 von 2')}`;
   assert.equal(own.derive(sample([p('')], { header: 'Musterschule', footer: 'Seite 1 von 3', mine })).own, false, 'the number of pages does not count');
   assert.equal(own.derive(sample([p('')], { header: 'Musterschule 5b, Frau Beispiel', footer: 'Seite 1 von 3', mine })).own, true, 'edited by the teacher');
-  assert.ok(mine.length < 40);
+  assert.equal(own.derive(sample([p('')], { header: 'Musterschule', footer: 'Seite 1', headerMedia: true, mine })).own, true, 'a logo was added');
+  assert.equal(own.derive(sample([p('')], { footer: 'Seite 1', mine: `${own.fingerprint('Musterschule')} -` })).own, true, 'the footer is not the one of the assistant');
+  assert.equal(own.fingerprint('Musterschule\tKlasse 3'), own.fingerprint(' Musterschule Klasse 12\n'), 'the editors deliver tabs and lines differently');
+  assert.ok(mine.length < 60);
 });
 
 test('a page border is an own design, two typed lines are not', () => {
@@ -260,4 +263,14 @@ test('Word content: copied formats say what they are not, and keep their font', 
   const runs = xml.split('<w:r>').slice(1);
   assert.match(runs[0], /<w:b\/><w:bCs\/><w:i w:val="0"\/>.*<w:color w:val="auto"\/>.*<w:u w:val="single"\/>/);
   assert.match(runs[2], /w:ascii="Liberation Serif".*<w:b w:val="0"\/>.*<w:u w:val="none"\/>/);
+});
+
+test('the look stays known after the old content was deleted', () => {
+  const before = own.derive(sample([p([run('Der Igel lebt im Garten.', { ...BODY, font: 'Comic Sans MS' })]), task(1)]));
+  const after = own.merge(own.derive(sample([p('')])), before);
+  assert.deepEqual([after.own, after.task, after.font], [true, before.task, 'Comic Sans MS']);
+  const other = own.merge(own.derive(sample([p([run('Übung 1)', { ...BODY, b: true }), run(' Lies.')])])), before);
+  assert.equal(other.task.before, 'Übung ', 'what the document shows counts');
+  const none = own.derive(sample([p('')]));
+  assert.equal(own.merge(none, null), none);
 });

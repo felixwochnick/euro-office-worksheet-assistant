@@ -5,7 +5,7 @@
  *   outline(model, opts), elements(model, req), docInfo(model, props)
  *       -> the same answers as the commands for Euro-Office (cmdOutline in editor.js, cmdGetElements and cmdDocInfo in
  *          blocks.js), so that the agent, the MCP tools and the worksheet check do not know which editor is open.
- *   sample(model, { header, footer, headerMedia, mine }) -> what worksheet-own-design.js needs to see the look of the document
+ *   sample(model, { header, footer, headerMedia, footerMedia, mine }) -> what worksheet-own-design.js needs to see the look of the document
  *   place(model, position, cursor) -> { at, drop } or { error }     where new content goes (the rules of cmdBuild)
  *   locate(model, levels) -> [[first, last], …] or null             the elements in Word's list of paragraphs
  *
@@ -193,7 +193,7 @@
   }
   function section(body) {
     var s = child(body, 'sectPr');
-    var res = { pageWidthMm: 210, pageHeightMm: 297, textWidthMm: 170, topMm: 20, bottomMm: 20, leftMm: 20, rightMm: 20, columns: 1, known: false };
+    var res = { pageWidthMm: 210, pageHeightMm: 297, textWidthMm: 170, topMm: 20, bottomMm: 20, leftMm: 20, rightMm: 20, columns: 1, titlePage: !!on(s, 'titlePg'), known: false };
     var size = child(s, 'pgSz');
     var mar = child(s, 'pgMar');
     if (!size || !mar) return res;
@@ -382,11 +382,11 @@
   }
 
   var MAX_LOOK = 400;
-  /** The document for worksheet-own-design.js. extra: { header, footer (texts), headerMedia, mine } */
+  /** The document for worksheet-own-design.js. extra: { header, footer (texts), headerMedia, footerMedia, mine } */
   function sample(model, extra) {
     var look = lookReader(model);
     var res = {
-      header: null, footer: null, headerMedia: false, mine: null, border: null, textWidthMm: model.section.textWidthMm,
+      header: null, footer: null, headerMedia: false, footerMedia: false, mine: null, border: null, textWidthMm: model.section.textWidthMm,
       defaults: look.defaults(), paragraphs: [], tables: []
     };
     Object.keys(extra || {}).forEach(function (k) { res[k] = extra[k]; });
@@ -415,6 +415,10 @@
     if (e.type === 'paragraph') return e.text;
     if (e.type === 'table') return e.rows.map(function (r) { return r.map(cellText).join(' | '); }).join(' | ');
     return e.content.map(plain).join('\n');
+  }
+  /** A header or footer (read like a document): its text and whether it has pictures. */
+  function part(model) {
+    return { text: model.elements.map(plain).join('\n'), media: model.elements.some(function (e) { return drawingsOf(e).length > 0; }) };
   }
   function cellText(cell) { return cell.map(plain).join('\n'); }
   function drawingsOf(e) {
@@ -596,7 +600,7 @@
   }
 
   return {
-    read: read, sample: sample, outline: outline, elements: elements, docInfo: docInfo, place: place, locate: locate,
+    read: read, sample: sample, part: part, outline: outline, elements: elements, docInfo: docInfo, place: place, locate: locate,
     isEmpty: isEmpty, isBlank: isBlank, staffIn: staffIn, isStaff: isStaff, plain: plain
   };
 });
