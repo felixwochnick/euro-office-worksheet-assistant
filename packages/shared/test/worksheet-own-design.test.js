@@ -239,6 +239,21 @@ test('without tasks to copy: our layout in the colours of the sheet', () => {
   assert.equal(elements[0].runs[2].font, undefined);
 });
 
+test('templates: headings in the font and colour of the sheet, unless it has heading styles of its own', () => {
+  const heading = (color) => ({ b: false, i: false, u: false, color, size: 16, font: 'Arial' });
+  const template = (headings, extra) => own.derive(sample([p('', { mark: BODY })], { header: 'Schule', headings, ...extra }));
+  const run = (d) => compose([{ type: 'heading', text: 'Merke', level: 2 }], d).elements[0].runs[0];
+  // the blue that every program brings along, or no such style at all
+  for (const d of [template([1, 2, 3].map(() => heading('#376092')), { border: { color: '#2e7d32', size: 12 } }), template([null, null, null], { border: { color: '#2e7d32', size: 12 } })]) {
+    const r = run(d);
+    assert.deepEqual([r.exact, r.b, r.font, r.color, r.size], [true, true, 'Liberation Serif', '#2e7d32', 14]);
+  }
+  const school = template([heading('#c62828'), heading('#c62828'), heading('#0f4761')]);
+  assert.equal(run(school).exact, undefined, 'the style of the school');
+  assert.equal(school.accent, '#c62828');
+  assert.equal(run(template([null, heading(null), null])).exact, undefined, 'black was chosen, too');
+});
+
 test('spacing that was set by hand is copied, the one of the document style is not', () => {
   const line = { value: 1.5, rule: 'auto' };
   const defaults = { font: 'Liberation Serif', size: 12, line: { value: 1, rule: 'auto' }, after: 0 };

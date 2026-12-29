@@ -855,6 +855,10 @@
       var f = textFormat(normal.TextPr);
       res.defaults = spacing(normal.ParaPr, { font: f.font, size: f.size });
     });
+    attempt(function () {
+      var styles = ld.GetStyles();
+      res.headings = [0, 1, 2].map(function (level) { return textFormat(styles.Get_Pr(styles.Get_Default_Heading(level), 1).TextPr); });
+    });
     walk(doc, null, false);
     return res;
   }

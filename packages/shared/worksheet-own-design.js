@@ -12,6 +12,7 @@
  * sample (made by cmdSample in apps/plugin/src/js/blocks.js for Euro-Office and by worksheet-docx-read.js for Word):
  *   { header, footer: text or null, headerMedia, footerMedia: pictures or shapes in them, border: { color, size } or null (page
  *     border), textWidthMm, widestMm? (several sections: the widest one), mine: stored fingerprints "header footer" or null, defaults: { font, size, line?, after? } of the document's normal text,
+ *     headings: [format of "Heading 1", 2, 3 or null when the document has no such style],
  *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor: true or its
  *         pattern, "Aufgabe %1:"), task? (header with our badge), media?, widthMm?, floating?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
  *         mark? (format of an empty paragraph), runs: [{ text, b, i, u, color, size, font, math? }] }],
@@ -100,6 +101,17 @@
     var h = 5381;
     for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
     return (t || media ? h.toString(36) + '-' + t.length : '-') + (media ? '+' : '');
+  }
+
+  /**
+   * Colours of the headings that Word and Euro-Office bring along (2007–today): nobody chose them for this sheet. The
+   * programs round the shades of the theme colour differently (#365f91, #376092).
+   */
+  var STOCK_BLUES = ['#0f4761', '#2f5496', '#1f3763', '#2e74b5', '#1f4d78', '#1f4e79', '#365f91', '#4f81bd', '#243f60', '#345a8a'];
+  function isStyled(heading) {
+    if (!heading) return false;
+    var c = heading.color && rgb(heading.color);
+    return !c || !STOCK_BLUES.some(function (blue) { return rgb(blue).every(function (v, i) { return Math.abs(v - c[i]) <= 3; }); });
   }
 
   // ---------------------------------------------------------------------------
@@ -209,6 +221,9 @@
     tasks.forEach(function (t) { colours.push({ value: t.label.color, weight: 1 }); });
     var accent = mostCommon(colours.filter(function (c) { return isColourful(c.value); }));
     if (!accent && s.border && isColourful(s.border.color)) accent = s.border.color;
+    // a template with heading styles of its own
+    var styled = [0, 1, 2].map(function (i) { return !s.headings || isStyled(s.headings[i]); });
+    if (!accent && s.headings) accent = s.headings.filter(function (h) { return isStyled(h) && isColourful(h.color); }).map(function (h) { return h.color; })[0] || null;
 
     var nameParagraph = paragraphs.filter(function (p, i) { return !p.inTable && (firstTask < 0 || i < firstTask) && NAME_FIELD.test(str(p.text)); })[0];
     // Spacing of the text, when it was set on the paragraphs themselves (teachers rarely change styles).
@@ -237,6 +252,7 @@
       accent: accent || null,
       title: title ? look(title.p, title.f) : null,
       heading: heading ? look(heading.p, heading.f) : null,
+      styled: styled,
       task: task,
       table: foreign.length ? { border: foreign[0].border, head: foreign[0].head || null } : null
     };

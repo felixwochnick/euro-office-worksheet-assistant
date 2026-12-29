@@ -37,7 +37,7 @@
       return { ok: false, error: 'This version of the editor cannot make pictures of the pages. Go on without them.' };
     }
     // Like on paper: without the dotted lines of tables and without paragraph marks.
-    var api = Asc.editor || {};
+    var api = (ld.GetApi && ld.GetApi()) || {};
     var view = api.isViewMode;
     var marks = api.ShowParaMarks;
     var images = [];

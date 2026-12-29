@@ -468,6 +468,12 @@ test('formatting: wider than the page', () => {
   assert.deepEqual(look(looks([['', { media: true, widthMm: 200 }]], { widestMm: 247 })), [], 'a page in landscape');
 });
 
+test('the field for the name can be in the header', () => {
+  const doc = looks([SENTENCE]);
+  assert.ok(codes(wc.check(doc)).includes('missing_name_line'));
+  assert.ok(!codes(wc.check({ ...doc, sample: { ...doc.sample, header: 'Musterschule\nName: ______' } })).includes('missing_name_line'));
+});
+
 test('robust against an incomplete sample', () => {
   for (const sample of [null, {}, { paragraphs: [{}], tables: [{}] }, { paragraphs: 'x' }]) assert.equal(wc.check({ elements: [], sample }).ok, true);
 });

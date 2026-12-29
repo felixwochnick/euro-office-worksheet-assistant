@@ -197,8 +197,8 @@
     c.muted = { font: theme.font, size: theme.size, color: theme.colors.muted };
     c.headingBase = function (level) {
       if (own && own.heading) return exact(own.heading.run);
-      if (own && (own.font || own.size)) {
-        // Formatted by hand, so the heading styles of the document are not those of the sheet.
+      if (own && (own.font || own.size || !own.styled[level - 1])) {
+        // Formatted by hand, or only the blue that the program brings along: the heading styles are not those of the sheet.
         return exact({ b: true, font: own.body.font, size: own.body.size ? own.body.size + [4, 2, 1][level - 1] : null, color: own.accent ? theme.colors.accent : null });
       }
       var size = level === 1 ? theme.sizes.h1 : level === 2 ? theme.sizes.h2 : theme.sizes.h3;
@@ -564,8 +564,8 @@
     return out;
   };
 
-  /** Average width of a character in mm. */
-  function textMm(size) { return (size || 11) * 0.3528 * 0.56; }
+  /** Average width of a character in mm (on the safe side: about 0.45 of the size in serif, 0.5 in sans serif fonts). */
+  function textMm(size) { return (size || 11) * 0.3528 * 0.54; }
 
   /** What stands at the right end of a task: symbols, stars, time and points. { runs, mm (about) } */
   function taskSymbols(b, c, points, level) {

@@ -860,7 +860,8 @@
         ') – add a heading with the topic.', first.index);
     }
     var hasName = els.some(function (el) { return el.block === 'name_line'; }) ||
-      els.slice(0, 5).some(function (el) { return NAME_RE.test(textOf(el)); });
+      els.slice(0, 5).some(function (el) { return NAME_RE.test(textOf(el)); }) ||
+      !!(doc && doc.sample && NAME_RE.test(String(doc.sample.header || '') + ' ' + String(doc.sample.footer || '')));
     if (els.length && !hasName) {
       add('hint', 'missing_name_line', 'There is no name field at the top – add a line like ' +
         '"Name: ____________  Datum: ________".', null);

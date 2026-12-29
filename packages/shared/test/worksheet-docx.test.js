@@ -253,6 +253,7 @@ test('sample: formats as they are shown (defaults, styles, theme fonts, the run 
     wp([['Der Igel', '<w:i/>']], '<w:pStyle w:val="berschrift1"/><w:jc w:val="center"/>') +
     wp([['Aufgabe 1:', '<w:rStyle w:val="Fett"/><w:u w:val="single"/>'], [' Lies.']], '<w:spacing w:after="0"/>')), { header: 'Schule', footer: '', headerMedia: false, mine: null });
   assert.deepEqual(s.defaults, { font: 'Aptos', size: 12, line: { value: 1.1583, rule: 'auto' }, after: 160 });
+  assert.deepEqual(s.headings.map((h) => h && h.color), ['#2e7d32', null, null]);
   const [title, task] = s.paragraphs;
   assert.deepEqual(title.runs, [{ text: 'Der Igel', b: false, i: true, u: false, color: '#2e7d32', size: 20, font: 'Aptos Display' }]);
   assert.deepEqual([title.level, title.jc, title.before, title.after], [1, 'center', 360, 160]);

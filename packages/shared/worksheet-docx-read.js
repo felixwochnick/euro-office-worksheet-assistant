@@ -341,7 +341,14 @@
       });
       return out;
     }
+    /** Format of the style "heading 1", … or null. */
+    function heading(n) {
+      var id = Object.keys(styleNodes).filter(function (k) { return new RegExp('^(heading|überschrift) ' + n + '$', 'i').test(val(styleNodes[k], 'name') || ''); })[0];
+      if (!id) return null;
+      return chain(id).reduce(function (f, s) { return applyRun(f, child(s, 'rPr')); }, paragraphLook(null).r);
+    }
     return {
+      headings: function () { return [1, 2, 3].map(heading); },
       defaults: function () { var d = paragraphLook(null); return { font: d.r.font, size: d.r.size, line: d.p.line, after: d.p.after }; },
       paragraph: function (e, index, inTable) {
         var pPr = child(e.node, 'pPr');
@@ -389,7 +396,7 @@
     var look = lookReader(model);
     var res = {
       header: null, footer: null, headerMedia: false, footerMedia: false, mine: null, border: null, textWidthMm: model.section.textWidthMm,
-      defaults: look.defaults(), paragraphs: [], tables: []
+      defaults: look.defaults(), headings: look.headings(), paragraphs: [], tables: []
     };
     Object.keys(extra || {}).forEach(function (k) { res[k] = extra[k]; });
     var sections = Array.prototype.filter.call(model.body.getElementsByTagName('*'), function (n) { return n.localName === 'sectPr'; });

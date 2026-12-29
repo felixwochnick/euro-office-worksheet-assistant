@@ -13,7 +13,8 @@
  *   node dev/eurooffice/e2e-real-editor.mjs [screenshot-dir]
  *
  * Env: EDITOR_URL (http://localhost:8099/), PROXY_URL (http://localhost:8787),
- *      PROXY_TOKEN (dev-token-change-me-0123), CHROMIUM_PATH (/usr/bin/chromium)
+ *      PROXY_TOKEN (dev-token-change-me-0123), CHROMIUM_PATH (/usr/bin/chromium),
+ *      OUT_DIR (where the test storage saves, dev/eurooffice/out)
  */
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
@@ -171,6 +172,26 @@ try {
   step('delete_elements removed the worksheet again');
   await shot(page, '3b-worksheet');
 
+  // Own design: this document writes "Aufgabe 1" as a heading. A new task looks the same, whatever theme is asked for.
+  const own = await plugin.evaluate(async () => {
+    const prep = await window.WorksheetDoc.prepare([{ type: 'task', number: '4', instruction: 'Singe das Lied.' }], window.MusicSettings.load(), { theme: 'primary' });
+    const r = await window.WorksheetDoc.editBlocks({ op: 'insert', position: 'end', elements: prep.elements });
+    const look = async (i) => (await window.WorksheetDoc.checkData()).sample.paragraphs.find((p) => p.index === i);
+    const outlined = (await window.MusicEditor.getOutline()).elements;
+    const first = outlined.findIndex((e) => e.text === 'Aufgabe 1');
+    const result = { design: await window.WorksheetDoc.describeDesign(), warnings: prep.warnings, first: await look(first), added: await look(r.first_index), element: outlined[r.first_index] };
+    await window.WorksheetDoc.editBlocks({ op: 'delete', from: r.first_index, to: r.last_index });
+    return result;
+  });
+  assert.match(own.design, /OWN DESIGN: .*tasks as "Aufgabe 1"/);
+  assert.match(own.warnings.join(), /theme "primary" ignored/);
+  assert.equal(own.added.text, 'Aufgabe 4');
+  assert.equal(own.element.is_heading, true);
+  for (const k of ['b', 'i', 'u', 'color', 'size', 'font']) assert.equal(own.added.runs[0][k], own.first.runs[0][k], `task header: ${k}`);
+  step('own design: a new task looks like the ones of the document');
+  // From here on a document in one of our designs, which can be changed.
+  await plugin.evaluate(() => window.MusicEditor.callCommand(function () { Api.GetDocument().GetCustomProperties().Add('WorksheetTheme', 'classic'); }, {}, false));
+
   // Designed worksheet (mock model): theme, task headers with badges, cloze + word bank, true/false, matching,
   // crossword, lineature, box, self-assessment; then check_worksheet with page information.
   const countBeforeDesign = (await plugin.evaluate(() => window.MusicEditor.getOutline())).total_elements;
@@ -263,6 +284,35 @@ try {
     await plugin.locator('.tab[data-tab=chat]').click();
     assert.ok((await plugin.locator('.msg.mcp').count()) >= 2, 'MCP calls are logged in the chat');
     await shot(page, '3c-mcp');
+    // pictures of the pages: drawn by the editor, which is as before afterwards
+    const editorState = () => plugin.evaluate(() => window.MusicEditor.callCommand(function () {
+      var ld = Api.GetDocument().Document;
+      return { undo: AscCommon.History.Points.length, view: ld.GetApi().isViewMode, marks: ld.GetApi().ShowParaMarks, cursor: JSON.stringify(ld.CurPos.ContentPos) };
+    }, {}, false));
+    const stateBefore = await editorState();
+    const seen = await mcp.callTool({ name: 'view_pages', arguments: {} });
+    assert.ok(!seen.isError, seen.content[0].text);
+    const seenPages = JSON.parse(seen.content[0].text);
+    const pictures = seen.content.filter((c) => c.type === 'image');
+    assert.equal(pictures.length, Math.min(3, seenPages.pages));
+    for (const [i, im] of pictures.entries()) {
+      const look = await page.evaluate(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+        c.drawImage(img, 0, 0);
+        const px = c.getImageData(0, 0, img.width, img.height).data;
+        let dark = 0;
+        for (let k = 0; k < px.length; k += 4) if (px[k] + px[k + 1] + px[k + 2] < 300) dark++;
+        return { long: Math.max(img.width, img.height), dark };
+      }, `data:${im.mimeType};base64,${im.data}`);
+      assert.equal(look.long, 1414);
+      assert.ok(look.dark > 500, `page ${i + 1} is not empty: ${look.dark}`);
+      if (shots) fs.writeFileSync(path.join(shots, `real-page-${i + 1}.jpg`), Buffer.from(im.data, 'base64'));
+    }
+    assert.deepEqual(await editorState(), stateBefore);
+    step(`view_pages: pictures of ${pictures.length} of ${seenPages.pages} pages`);
     const bad = await mcp.callTool({ name: 'insert_staff', arguments: { abc: 'not abc' } });
     assert.equal(bad.isError, true);
     const del = await mcp.callTool({ name: 'delete_elements', arguments: { from: insResult.first_index, to: insResult.last_index } });
@@ -330,7 +380,7 @@ try {
     saved = await (await fetch(new URL('/saved', EDITOR_URL))).json();
   }
   assert.ok(saved.length > savedBefore.length, 'document was saved via callback');
-  const file = path.join(here, 'out', path.basename(saved.at(-1).file));
+  const file = path.join(process.env.OUT_DIR || path.join(here, 'out'), path.basename(saved.at(-1).file));
   const listing = execFileSync('unzip', ['-l', file]).toString();
   const xml = execFileSync('unzip', ['-p', file, 'word/document.xml']).toString();
   const media = listing.split('\n').filter((l) => /word\/media\//.test(l)).map((l) => l.trim().split(/\s+/).slice(-1)[0] + ' ' + l.trim().split(/\s+/)[0] + 'B');
