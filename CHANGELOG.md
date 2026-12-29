@@ -5,7 +5,7 @@
 - **Website, downloads:** one row each for Windows, Mac and Linux with buttons of the same size and the advice that
   belongs to them. The buttons always lead to the installers of the latest published release.
 - **Website, languages:** visitors come straight to the page in the language of their browser, and a choice in the menu
-  stays. The German request reads "für die 3. Klasse".
+  stays. German requests read "für die 3. Klasse", also in the panel.
 - **Website, smaller corrections:** the viewer for the worksheets scrolls with the keyboard, the page for schools names
   every setting the server needs, and the note sheet has the four bars its task asks for. English example files are no
   longer marked as German text for the spelling check.
