@@ -86,7 +86,10 @@ await withHarness(async ({ origin, browser, startServer }) => {
       const box = page.locator(`#word-problem[data-reason="${reason}"]`);
       await box.waitFor();
       const offline = reason === 'offline';
-      if (!offline && !options.ie) assert.match(await box.textContent(), text); // else: the language of the browser
+      if (!offline && !options.ie) { // else: the language of the browser
+        assert.match(await box.textContent(), text);
+        assert.equal(await page.evaluate(() => document.documentElement.lang), options.language ? 'en' : 'de');
+      }
       assert.equal(await page.locator('.tabs').isVisible(), false);
       assert.equal(await box.locator('button').count(), offline ? 1 : 0);
       if (!options.ie) assert.deepEqual(errors, []);
