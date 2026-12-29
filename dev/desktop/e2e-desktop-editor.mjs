@@ -257,7 +257,10 @@ try {
   const count = async () => (await call('get_elements', { from: 0, to: 0 })).total_elements;
   const total = await count();
   assert.ok(total > ALL_BLOCKS.length, `${total} elements`);
-  await call('setup_page', { header: { left: 'Testschule', right: 'Musik' }, page_numbers: true });
+  // the document has tasks of its own ("Aufgabe 1"), so its look is only changed when the user asked for it
+  const page = { header: { left: 'Testschule', right: 'Musik' }, page_numbers: true };
+  await assert.rejects(call('setup_page', page), /has its own design/);
+  await call('setup_page', { ...page, overwrite_own: true });
   await call('insert_staff', { abc: 'X:1\nM:4/4\nL:1/4\nK:C clef=treble\nC D E F | G4 |]', position: { after_paragraph_index: total - 1 } });
   await call('insert_empty_staves', { clef: 'treble', count: 1, position: { after_paragraph_index: total } });
   assert.equal(await count(), total + 2);
@@ -277,8 +280,17 @@ try {
   assert.equal(undone, 1, 'one change of the AI is one undo step');
   await call('check_worksheet', { grade: 5 });
   await assert.rejects(call('delete_elements', { from: 9000, to: 9001 }), /out of range/);
+  const seen = await client.callTool({ name: 'view_pages', arguments: { pages: [1, 2] } });
+  assert.ok(!seen.isError, seen.content[0].text);
+  const pageShots = seen.content.filter((c) => c.type === 'image').map((c) => Buffer.from(c.data, 'base64'));
+  assert.equal(pageShots.length, 2);
+  for (const [i, jpeg] of pageShots.entries()) {
+    assert.equal(jpeg.readUInt16BE(0), 0xffd8, 'a JPEG');
+    assert.ok(jpeg.length > 20000, `page ${i + 1} is not empty: ${jpeg.length} bytes`);
+    if (out) fs.writeFileSync(path.join(out, `page-${i + 1}.jpg`), jpeg);
+  }
   assert.ok(await cdp.evaluate(panel, `document.querySelectorAll('#ai-list li').length`) > 40, 'the changes are listed');
-  step('page set up, staves, replace, delete, read, check');
+  step('page set up, staves, replace, delete, read, check, pictures of the pages');
   await cdp.shot('2-document.png');
 
   // ---- the app is quit and started again ---------------------------------------------------------------------------

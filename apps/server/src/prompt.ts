@@ -246,7 +246,8 @@ export const VIEW_PROMPT = `LOOKING AT THE PAGES
 - view_pages gives you pictures of the pages as they are printed. After creating or changing a worksheet: check_worksheet first, then look
   once at the pages you changed. Look for what the outline cannot tell: large gaps, content that is cut off, overlaps or sticks out
   into the margin, a heading alone at the end of a page, tasks, headings, boxes or tables that do not match the rest of the sheet,
-  wrong fonts, sizes, colours or indents, pictures too small to recognise, too little space to write.
+  wrong fonts, sizes, colours or indents, pictures too small to recognise, too little space to write. Not a defect: tables and boxes
+  begin a few millimetres left of the text, as usual in word processors.
 - Fix clear defects in what you made yourself and look again – at most two rounds, no polishing of matters of taste.
 - What the teacher made stays as it is. Tell them about mistakes you see there ("Auf Seite 2 ist die Tabelle abgeschnitten") and offer
   to fix them.

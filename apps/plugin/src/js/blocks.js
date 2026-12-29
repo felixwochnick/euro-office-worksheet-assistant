@@ -1209,7 +1209,7 @@
     var names = ['header', 'footer', 'logo', 'page_numbers'].concat(look.own ? ['margins_cm', 'theme'] : []);
     var asked = names.filter(function (k) { return args[k] && !(k === 'theme' && args.theme === 'document'); });
     if (!asked.length) return '';
-    return 'Nothing was changed: this document has its own ' + (look.letterhead ? 'header or footer' : 'design') + ' (' + asked.join(', ') + ' would replace it). ' +
+    return 'Nothing was changed: this document has its own ' + (look.letterhead ? 'header or footer' : 'design') + ' (' + asked.join(', ') + ' would change it). ' +
       'Leave it as it is and go on without setup_page. Only when the user asked for exactly this change: call setup_page again with overwrite_own: true.';
   }
 
