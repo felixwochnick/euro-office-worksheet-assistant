@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { EDITOR_URL, browser, call, findPicture, openSession } from './editor-session.mjs';
+import { EDITOR_URL, browser, call, findPicture, openSession, setLanguage } from './editor-session.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const site = path.join(here, '../../apps/website');
@@ -132,6 +132,7 @@ async function make(sheet, language, title) {
   const s = await openSession({ title: `${title}.docx` });
   try {
     const lang = sheet.lang || language;
+    await setLanguage(s, lang);
     const blocks = await withPictures(s, [...sheet.blocks, ...solutionPage(sheet)]);
     await call(s, 'setup_page', { theme: sheet.theme, lang, ...sheet.page });
     const r = await call(s, 'insert_blocks', { position: 'end', theme: sheet.theme, lang, blocks });

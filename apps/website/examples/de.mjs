@@ -287,7 +287,7 @@ export default [
         ],
       },
       { type: 'task', number: '4', title: 'Komponieren', instruction: 'Erfinde vier Takte, die zur Melodie passen. Benutze nur die Töne d, e, fis, g und a.', icons: ['single', 'write', 'music'], level: 3 },
-      { type: 'empty_staves', clef: 'treble', count: 2, measures: 4 },
+      { type: 'empty_staves', clef: 'treble', count: 2, measures: 2 },
     ],
   },
 ];
