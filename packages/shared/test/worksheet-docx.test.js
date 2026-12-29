@@ -228,3 +228,68 @@ test('formulas', () => {
   assert.ok(shown.includes('foo') && shown.includes('x') && warnings === 1, shown);
   for (const broken of ['x^', '}', '\\frac', '\\left(', '\\begin{matrix}', '{'.repeat(200), '\\', '&&&', 'a_b_c^d^e', '<&>']) text(broken);
 });
+
+// --- the look of a document (for worksheet-own-design.js) ---
+const own = require('../worksheet-own-design.js');
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+/** A document as Word delivers it: theme fonts, styles based on each other, numbering. */
+function wordDocument(body, { sect = '', styles = '' } = {}) {
+  const part = (name, xml) => `<pkg:part pkg:name="${name}"><pkg:xmlData>${xml}</pkg:xmlData></pkg:part>`;
+  return reader.read(`<pkg:package xmlns:pkg="http://schemas.microsoft.com/office/2006/xmlPackage">${
+    part('/word/document.xml', `<w:document ${W}><w:body>${body}<w:sectPr>${sect}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`)
+  }${part('/word/theme/theme1.xml', '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fontScheme><a:majorFont><a:latin typeface="Aptos Display"/></a:majorFont><a:minorFont><a:latin typeface="Aptos"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>')
+  }${part('/word/numbering.xml', `<w:numbering ${W}><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="Aufgabe %1:"/><w:pPr><w:ind w:left="1418" w:hanging="1418"/></w:pPr></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="2"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num></w:numbering>`)
+  }${part('/word/styles.xml', `<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme="minorHAnsi"/><w:sz w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="278" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+    <w:style w:type="paragraph" w:default="1" w:styleId="Standard"><w:name w:val="Normal"/></w:style>
+    <w:style w:type="paragraph" w:styleId="berschrift1"><w:name w:val="heading 1"/><w:basedOn w:val="Standard"/><w:pPr><w:spacing w:before="360"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:rFonts w:asciiTheme="majorHAnsi"/><w:color w:val="2E7D32"/><w:sz w:val="40"/></w:rPr></w:style>
+    <w:style w:type="character" w:styleId="Fett"><w:name w:val="Strong"/><w:rPr><w:b/></w:rPr></w:style>
+    <w:style w:type="table" w:styleId="Tabellenraster"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="6" w:color="888888"/><w:insideH w:val="single" w:sz="6" w:color="888888"/></w:tblBorders></w:tblPr></w:style>${styles}</w:styles>`)
+  }</pkg:package>`, DOMParser);
+}
+const wp = (runs, pPr = '') => `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${runs.map(([text, rPr = '']) => `<w:r><w:rPr>${rPr}</w:rPr><w:t xml:space="preserve">${text}</w:t></w:r>`).join('')}</w:p>`;
+
+test('sample: formats as they are shown (defaults, styles, theme fonts, the run itself)', () => {
+  const s = reader.sample(wordDocument(
+    wp([['Der Igel', '<w:i/>']], '<w:pStyle w:val="berschrift1"/><w:jc w:val="center"/>') +
+    wp([['Aufgabe 1:', '<w:rStyle w:val="Fett"/><w:u w:val="single"/>'], [' Lies.']], '<w:spacing w:after="0"/>')), { header: 'Schule', footer: '', headerMedia: false, mine: null });
+  assert.deepEqual(s.defaults, { font: 'Aptos', size: 12, line: { value: 1.1583, rule: 'auto' }, after: 160 });
+  const [title, task] = s.paragraphs;
+  assert.deepEqual(title.runs, [{ text: 'Der Igel', b: false, i: true, u: false, color: '#2e7d32', size: 20, font: 'Aptos Display' }]);
+  assert.deepEqual([title.level, title.jc, title.before, title.after], [1, 'center', 360, 160]);
+  assert.deepEqual(task.runs.map((r) => [r.text, r.b, r.u, r.color]), [['Aufgabe 1:', true, true, null], [' Lies.', false, false, null]]);
+  assert.equal(task.after, 0);
+  assert.equal(s.header, 'Schule');
+  assert.equal(own.derive(s).accent, '#2e7d32');
+});
+
+test('sample: page border, tables, tasks in cells, numbered paragraphs', () => {
+  const cell = (xml, shd) => `<w:tc><w:tcPr>${shd ? `<w:shd w:val="clear" w:fill="${shd}"/>` : ''}</w:tcPr>${xml}</w:tc>`;
+  const s = reader.sample(wordDocument(
+    `<w:tbl><w:tblPr><w:tblStyle w:val="Tabellenraster"/></w:tblPr><w:tblGrid><w:gridCol w:w="5670"/><w:gridCol w:w="5670"/></w:tblGrid><w:tr>${cell(wp([['Tier', '<w:b/>']]), 'DDDDDD')}${cell(wp([['Futter']]))}</w:tr><w:tr>${cell(wp([['Aufgabe 1: Lies.', '<w:b/>']]))}${cell('<w:p/>')}</w:tr></w:tbl>` +
+    wp([['Lies den Text.']], '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>') +
+    wp([['Punkt']], '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>') +
+    wp([], '<w:rPr><w:rFonts w:ascii="Comic Sans MS"/></w:rPr>'),
+    { sect: '<w:pgBorders><w:top w:val="double" w:sz="12" w:space="24" w:color="2E7D32"/></w:pgBorders>' }));
+  assert.deepEqual(s.border, { color: '#2e7d32', size: 12 });
+  assert.deepEqual(s.tables, [{ index: 0, block: null, widthMm: 200, border: { color: '#888888', size: 6 }, head: { shd: '#dddddd', b: true, color: null } }]);
+  assert.deepEqual(s.paragraphs.filter((p) => p.inTable).map((p) => [p.index, p.text]), [[0, 'Tier'], [0, 'Futter'], [0, 'Aufgabe 1: Lies.'], [0, '']]);
+  const [numbered, bullet, empty] = s.paragraphs.filter((p) => !p.inTable);
+  assert.deepEqual([numbered.auto, numbered.indLeft, numbered.indFirst, bullet.auto], ['Aufgabe %1:', 1418, -1418, undefined]);
+  assert.equal(empty.mark.font, 'Comic Sans MS');
+});
+
+test('automatic numbering "Aufgabe 1:" becomes text that looks the same', () => {
+  const numbered = (t) => wp([[t]], '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');
+  const d = own.derive(reader.sample(wordDocument(numbered('Lies den Text.') + wp([['Der Igel lebt im Garten.']]) + numbered('Male den Igel.'))));
+  const { elements } = layout.compose([{ type: 'task', number: 3, instruction: 'Rechne.' }], { theme: own.theme(d) });
+  assert.equal(plain(elements[0]), 'Aufgabe 3:\tRechne.');
+  assert.deepEqual([elements[0].indLeft, elements[0].indFirst], [1418, -1418]);
+});
+
+test('tasks written in an own design are read back with the same look', () => {
+  const doc = wordDocument(wp([['Aufgabe 1:', '<w:b/><w:u w:val="single"/>'], [' Lies.']], '<w:spacing w:before="120" w:after="60"/>') + wp([['Der Igel lebt im Garten.']]));
+  const design = own.derive(reader.sample(doc));
+  const { elements } = layout.compose([{ type: 'task', number: 2, instruction: 'Schreibe.' }, { type: 'paragraph', text: 'Text' }], { theme: own.theme(design) });
+  const again = own.derive(reader.sample(read(docx.build(elements, { token: 't' }))));
+  assert.deepEqual(again.task, design.task);
+});

@@ -11,8 +11,8 @@
  * sample (made by cmdSample in apps/plugin/src/js/blocks.js for Euro-Office and by worksheet-docx-read.js for Word):
  *   { header, footer: text or null, headerMedia: pictures or shapes in them, border: { color, size } or null (page border),
  *     textWidthMm, mine: stored fingerprint or null, defaults: { font, size, line?, after? } of the document's normal text,
- *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor), task? (header
- *         with our badge), media?, widthMm?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
+ *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor: true or its
+ *         pattern, "Aufgabe %1:"), task? (header with our badge), media?, widthMm?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
  *         mark? (format of an empty paragraph), runs: [{ text, b, i, u, color, size, font }] }],
  *     tables: [{ index, block, widthMm, border: { color, size } or null, head: { shd, b, color } or null }] }
  * Lengths and spacing as in the layout elements (worksheet-layout.js), formats as they are shown (styles included).
@@ -117,7 +117,10 @@
     paragraphs.forEach(function (p) {
       if (p.task) return;
       var m = taskPattern(p.text);
-      if (!m && p.auto && str(p.text).trim()) m = { before: '', number: null, after: '.', gap: ' ', rest: str(p.text).trim(), word: false };
+      if (!m && p.auto && str(p.text).trim()) {
+        var a = /^([^%]*)%1([^%]*)$/.exec(p.auto) || [null, '', '.'];
+        m = { before: a[1], number: null, after: a[2], gap: p.indFirst < 0 ? '\t' : ' ', rest: str(p.text).trim(), word: WORD_TASK.test(a[1] + '1') };
+      }
       if (!m) return;
       var start = str(p.text).length - str(p.text).replace(/^\s+/, '').length;
       var restAt = m.rest ? str(p.text).indexOf(m.rest, m.number === null ? 0 : start + m.before.length + m.number.length) : -1;

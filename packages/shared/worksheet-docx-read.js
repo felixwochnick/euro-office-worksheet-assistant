@@ -5,6 +5,7 @@
  *   outline(model, opts), elements(model, req), docInfo(model, props)
  *       -> the same answers as the commands for Euro-Office (cmdOutline in editor.js, cmdGetElements and cmdDocInfo in
  *          blocks.js), so that the agent, the MCP tools and the worksheet check do not know which editor is open.
+ *   sample(model, { header, footer, headerMedia, mine }) -> what worksheet-own-design.js needs to see the look of the document
  *   place(model, position, cursor) -> { at, drop } or { error }     where new content goes (the rules of cmdBuild)
  *   locate(model, levels) -> [[first, last], …] or null             the elements in Word's list of paragraphs
  *
@@ -140,7 +141,7 @@
     var direct = info.first ? runFormat(child(info.first, 'rPr')) : {};
     ctx.paragraphs++;
     return {
-      type: 'paragraph', text: info.text, style: style.name, headingLevel: lvl,
+      type: 'paragraph', node: p, text: info.text, style: style.name, headingLevel: lvl,
       list: numPr ? val(numPr, 'numId') !== '0' : !!inherit(ctx.styles, styleId, function (s) { return s.list; }),
       drawings: info.drawings, math: !!info.math, pageBreak: !!info.pageBreak, sectionBreak: !!(pPr && child(pPr, 'sectPr')),
       deleted: !!(pPr && child(child(pPr, 'rPr'), 'del')),
@@ -172,7 +173,7 @@
       });
     }
     rowsOf(t);
-    return { type: 'table', rows: rows, description: pr ? val(pr, 'tblDescription') : null, deleted: rows.length > 0 && !kept };
+    return { type: 'table', node: t, rows: rows, description: pr ? val(pr, 'tblDescription') : null, deleted: rows.length > 0 && !kept };
   }
   function blocks(node, ctx) {
     var out = [];
@@ -221,7 +222,192 @@
     if (!body) throw new Error('the document has no body');
     var ctx = { styles: readStyles(parts['/word/styles.xml']), paragraphs: 0 };
     var elements = blocks(body, ctx);
-    return { elements: elements, paragraphs: ctx.paragraphs, section: section(body) };
+    return { elements: elements, paragraphs: ctx.paragraphs, section: section(body), body: body, parts: parts };
+  }
+
+  // --- the look -----------------------------------------------------------------
+  // Formats as they are shown: defaults of the document < style (with the ones it is based on) < numbering < the paragraph or
+  // run itself. Read only when it is asked for: the outline does not need it.
+  var LINES = ['top', 'left', 'bottom', 'right', 'between'];
+  function colour(v) { return /^[0-9a-f]{6}$/i.test(v || '') ? '#' + v.toLowerCase() : null; }
+  function lineOf(node) {
+    var kind = attr(node, 'val');
+    return !node || !kind || /^(nil|none)$/.test(kind) ? null : { size: Number(attr(node, 'sz')) || 4, color: colour(attr(node, 'color')) || '#000000', space: Number(attr(node, 'space')) || 0 };
+  }
+  function lookReader(model) {
+    var styleNodes = {};
+    var normal = null;
+    kids(model.parts['/word/styles.xml']).forEach(function (s) {
+      if (s.localName !== 'style') return;
+      styleNodes[attr(s, 'styleId')] = s;
+      if (attr(s, 'type') === 'paragraph' && attr(s, 'default') === '1') normal = attr(s, 'styleId');
+    });
+    var defaults = child(model.parts['/word/styles.xml'], 'docDefaults');
+    var fonts = {};
+    var scheme = child(child(model.parts['/word/theme/theme1.xml'], 'themeElements'), 'fontScheme');
+    ['major', 'minor'].forEach(function (k) { fonts[k] = attr(child(child(scheme, k + 'Font'), 'latin'), 'typeface'); });
+    var lists = {};
+    var numbers = {};
+    kids(model.parts['/word/numbering.xml']).forEach(function (n) {
+      if (n.localName === 'abstractNum') lists[attr(n, 'abstractNumId')] = n;
+      if (n.localName === 'num') numbers[attr(n, 'numId')] = val(n, 'abstractNumId');
+    });
+
+    /** The style and those it is based on, the most general first. */
+    function chain(id) {
+      var out = [];
+      for (var s = styleNodes[id]; s && out.length < 20; s = styleNodes[val(s, 'basedOn')]) out.unshift(s);
+      return out;
+    }
+    function applyRun(f, rPr) {
+      if (!rPr) return f;
+      var font = child(rPr, 'rFonts');
+      var themed = /^(major|minor)/.exec(attr(font, 'asciiTheme') || '');
+      var name = themed ? fonts[themed[1]] : attr(font, 'ascii');
+      if (name) f.font = name;
+      if (Number(val(rPr, 'sz'))) f.size = Number(val(rPr, 'sz')) / 2;
+      ['b', 'i', 'u'].forEach(function (k) { var v = on(rPr, k); if (v !== null) f[k] = v; });
+      if (child(rPr, 'color')) f.color = colour(val(rPr, 'color'));
+      return f;
+    }
+    function applyParagraph(f, pPr) {
+      if (!pPr) return f;
+      var sp = child(pPr, 'spacing');
+      if (attr(sp, 'before') !== null) f.before = Number(attr(sp, 'before'));
+      if (attr(sp, 'after') !== null) f.after = Number(attr(sp, 'after'));
+      if (Number(attr(sp, 'line'))) {
+        var rule = attr(sp, 'lineRule') || 'auto';
+        f.line = { value: rule === 'auto' ? Math.round(Number(attr(sp, 'line')) / 240 * 10000) / 10000 : Number(attr(sp, 'line')), rule: rule };
+      }
+      var ind = child(pPr, 'ind');
+      var left = attr(ind, 'left') !== null ? attr(ind, 'left') : attr(ind, 'start');
+      if (left !== null) f.indLeft = Number(left);
+      if (attr(ind, 'hanging') !== null) f.indFirst = -Number(attr(ind, 'hanging'));
+      else if (attr(ind, 'firstLine') !== null) f.indFirst = Number(attr(ind, 'firstLine'));
+      var jc = val(pPr, 'jc');
+      if (jc) f.jc = { start: 'left', end: 'right', distribute: 'both' }[jc] || jc;
+      var shd = child(pPr, 'shd');
+      if (shd) f.shd = colour(attr(shd, 'fill')) || undefined;
+      var brd = child(pPr, 'pBdr');
+      if (brd) {
+        f.borders = undefined;
+        LINES.forEach(function (side) { var b = lineOf(child(brd, side)); if (b) { f.borders = f.borders || {}; f.borders[side] = b; } });
+      }
+      var tabs = child(pPr, 'tabs');
+      if (tabs) {
+        f.tabs = kids(tabs).filter(function (t) { return attr(t, 'val') !== 'clear'; }).map(function (t) {
+          return { pos: Number(attr(t, 'pos')), type: /^(center|right)$/.test(attr(t, 'val')) ? attr(t, 'val') : 'left' };
+        });
+        if (!f.tabs.length) f.tabs = undefined;
+      }
+      return f;
+    }
+    function level(numPr) {
+      var list = numPr && lists[numbers[val(numPr, 'numId')]];
+      var n = val(numPr, 'ilvl') || '0';
+      return kids(list).filter(function (l) { return l.localName === 'lvl' && attr(l, 'ilvl') === n; })[0] || null;
+    }
+    /** { p: paragraph format, r: format of its text without formats of its own, auto: "Aufgabe %1:" of a numbered paragraph } */
+    function paragraphLook(pPr) {
+      var styles = chain((pPr && val(pPr, 'pStyle')) || normal);
+      var p = applyParagraph({ before: 0, after: 0, line: { value: 1, rule: 'auto' } }, child(child(defaults, 'pPrDefault'), 'pPr'));
+      var r = applyRun({ b: false, i: false, u: false, color: null, size: 10, font: 'Times New Roman' }, child(child(defaults, 'rPrDefault'), 'rPr'));
+      var numPr = pPr ? child(pPr, 'numPr') : null;
+      styles.forEach(function (s) { numPr = numPr || child(child(s, 'pPr'), 'numPr'); });
+      var lvl = level(numPr);
+      styles.forEach(function (s) { applyParagraph(p, child(s, 'pPr')); applyRun(r, child(s, 'rPr')); });
+      if (lvl) applyParagraph(p, child(lvl, 'pPr'));
+      applyParagraph(p, pPr);
+      return { p: p, r: r, auto: lvl && !/^(bullet|none)$/.test(val(lvl, 'numFmt') || 'decimal') ? val(lvl, 'lvlText') || '%1.' : null };
+    }
+    function copy(o) { var c = {}; Object.keys(o).forEach(function (k) { c[k] = o[k]; }); return c; }
+    function runLook(base, rPr) {
+      var f = copy(base);
+      chain(val(rPr, 'rStyle')).forEach(function (s) { applyRun(f, child(s, 'rPr')); });
+      return applyRun(f, rPr);
+    }
+    function runs(node, base, out) {
+      kids(node).forEach(function (c) {
+        if (SKIP[c.localName] || c.localName === 'drawing') return;
+        if (c.localName !== 'r' && c.localName !== 'oMath') { runs(c, base, out); return; }
+        var text = c.localName === 'r' ? collect(c, { text: '', drawings: [], first: null }).text : mathText(c);
+        if (!text) return;
+        var f = c.localName === 'r' ? runLook(base, child(c, 'rPr')) : copy(base);
+        var last = out[out.length - 1];
+        f.text = '';
+        if (last && JSON.stringify(f) === JSON.stringify(Object.assign({}, last, { text: '' }))) last.text += text;
+        else { f.text = text; out.push(f); }
+      });
+      return out;
+    }
+    return {
+      defaults: function () { var d = paragraphLook(null); return { font: d.r.font, size: d.r.size, line: d.p.line, after: d.p.after }; },
+      paragraph: function (e, index, inTable) {
+        var pPr = child(e.node, 'pPr');
+        var l = paragraphLook(pPr);
+        var item = l.p;
+        item.index = index;
+        if (inTable) item.inTable = true;
+        item.runs = runs(e.node, l.r, []);
+        item.text = item.runs.map(function (r) { return r.text; }).join('');
+        item.style = e.style;
+        item.level = e.headingLevel;
+        if (l.auto && e.list) item.auto = l.auto;
+        if (e.drawings.length) {
+          item.media = true;
+          item.widthMm = round1(Math.max.apply(null, e.drawings.map(function (d) { return d.wEmu / 36000; })));
+          if (info(e, 'WSTASK ')) item.task = true;
+        }
+        if (!item.text) item.mark = runLook(l.r, child(pPr, 'rPr'));
+        return item;
+      },
+      table: function (e, index) {
+        var pr = child(e.node, 'tblPr');
+        var borders = null;
+        chain(val(pr, 'tblStyle')).map(function (s) { return child(child(s, 'tblPr'), 'tblBorders'); }).concat([child(pr, 'tblBorders')])
+          .forEach(function (b) { if (b) borders = lineOf(child(b, 'insideH')) || lineOf(child(b, 'top')) || lineOf(child(b, 'left')); });
+        var row = kids(e.node).filter(function (r) { return r.localName === 'tr'; })[0];
+        var cell = kids(row).filter(function (c) { return c.localName === 'tc'; })[0];
+        var first = e.rows[0] && e.rows[0][0] && e.rows[0][0][0];
+        var text = first && first.type === 'paragraph' ? runs(first.node, paragraphLook(child(first.node, 'pPr')).r, [])[0] : null;
+        if (!borders) borders = lineOf(child(child(child(cell, 'tcPr'), 'tcBorders'), 'top'));
+        var bl = marker(e.description, 'WSBLOCK ');
+        var width = kids(child(e.node, 'tblGrid')).reduce(function (sum, g) { return sum + (Number(attr(g, 'w')) || 0); }, 0);
+        return {
+          index: index, block: bl ? bl.type : null, widthMm: round1(mm(width)), border: borders ? { color: borders.color, size: borders.size } : null,
+          head: e.rows.length > 1 && cell ? { shd: colour(attr(child(child(cell, 'tcPr'), 'shd'), 'fill')), b: !!(text && text.b), color: text ? text.color : null } : null
+        };
+      }
+    };
+  }
+
+  var MAX_LOOK = 400;
+  /** The document for worksheet-own-design.js. extra: { header, footer (texts), headerMedia, mine } */
+  function sample(model, extra) {
+    var look = lookReader(model);
+    var res = {
+      header: null, footer: null, headerMedia: false, mine: null, border: null, textWidthMm: model.section.textWidthMm,
+      defaults: look.defaults(), paragraphs: [], tables: []
+    };
+    Object.keys(extra || {}).forEach(function (k) { res[k] = extra[k]; });
+    var sections = model.body.getElementsByTagName('*');
+    for (var i = 0; i < sections.length && !res.border; i++) {
+      if (sections[i].localName !== 'pgBorders') continue;
+      kids(sections[i]).forEach(function (side) { var b = lineOf(side); if (b && !res.border) res.border = { color: b.color, size: b.size }; });
+    }
+    function walk(list, index, inTable) {
+      list.forEach(function (e, n) {
+        var at = index === null ? n : index;
+        if (res.paragraphs.length >= MAX_LOOK || e.deleted) return;
+        if (e.type === 'paragraph') { res.paragraphs.push(look.paragraph(e, at, inTable)); return; }
+        if (e.type !== 'table') { walk(e.content, at, inTable); return; }
+        var t = look.table(e, at);
+        if (!inTable) res.tables.push(t);
+        if (!t.block) e.rows.forEach(function (r) { r.forEach(function (c) { walk(c, at, true); }); });
+      });
+    }
+    walk(model.elements, null, false);
+    return res;
   }
 
   // --- answers ------------------------------------------------------------------
@@ -410,7 +596,7 @@
   }
 
   return {
-    read: read, outline: outline, elements: elements, docInfo: docInfo, place: place, locate: locate,
+    read: read, sample: sample, outline: outline, elements: elements, docInfo: docInfo, place: place, locate: locate,
     isEmpty: isEmpty, isBlank: isBlank, staffIn: staffIn, isStaff: isStaff, plain: plain
   };
 });
