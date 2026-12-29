@@ -1,0 +1,286 @@
+/*
+ * worksheet-own-design.js – the look of the sheets teachers have made themselves (MIT License).
+ *
+ *   derive(sample)   -> design      what makes up the look of this document, and whether it has one of its own
+ *   theme(design)    -> theme       for WorksheetLayout: the theme "document" with the colours and fonts of the sheet;
+ *                                   theme.own = design (how tasks, title, headings and the name line look)
+ *   describe(design) -> text for the AI ('' without an own design)
+ *   fingerprint(header, footer)     recognises the header and footer that the assistant wrote itself (numbers do not count)
+ *   taskPattern(text)               "Aufgabe 1: Lies …" -> { before, number, after, gap, rest, word } or null
+ *
+ * sample (made by cmdSample in apps/plugin/src/js/blocks.js for Euro-Office and by worksheet-docx-read.js for Word):
+ *   { header, footer: text or null, headerMedia: pictures or shapes in them, border: { color, size } or null (page border),
+ *     textWidthMm, mine: stored fingerprint or null, defaults: { font, size } of the document's normal text,
+ *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor), task? (header
+ *         with our badge), media?, widthMm?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
+ *         mark? (format of an empty paragraph), runs: [{ text, b, i, u, color, size, font }] }],
+ *     tables: [{ index, block, widthMm, border: { color, size } or null, head: { shd, b, color } or null }] }
+ * Lengths and spacing as in the layout elements (worksheet-layout.js), formats as they are shown (styles included).
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./worksheet-themes.js'));
+  else root.WorksheetOwnDesign = factory(root.WorksheetThemes);
+})(typeof self !== 'undefined' ? self : this, function (Themes) {
+  'use strict';
+
+  var TASK_WORDS = 'Aufgabe|Aufg\\.|Übung|Nr\\.|Nummer|Station|Task|Exercise|Exercice|Ejercicio|Esercizio|Opdracht|Zadanie';
+  var WORD_TASK = new RegExp('^\\s*((?:' + TASK_WORDS + ')\\s*)(\\d{1,2}[a-z]?)(?![0-9A-Za-zÄÖÜäöüß])(\\s?[:.)\\-–|]*)(\\s*)([\\s\\S]*)$', 'i');
+  var NUMBER_TASK = /^\s*(\d{1,2}[a-z]?)([.):]|\.\))(\s+)(\S[\s\S]*)$/;
+  var NAME_FIELD = /(?:^|[^A-Za-zÄÖÜäöüß])(?:Name|Vorname|Nachname|Nom|Nombre|Nome|Naam|Imię(?: i nazwisko)?)\s*(?::|_{2,}|\.{3,}|…|\t|\||$)/im;
+  var FORMAT = ['b', 'i', 'u', 'color', 'size', 'font'];
+  var PROPS = ['jc', 'before', 'after', 'line', 'indLeft', 'indFirst', 'shd', 'borders', 'tabs'];
+  var MAX_SENTENCE = 80;
+
+  // ---------------------------------------------------------------------------
+  // Colours
+  // ---------------------------------------------------------------------------
+  function rgb(hex) { return Themes.hexToRgb(hex); }
+  function toHex(c) { return '#' + c.map(function (v) { return ('0' + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2); }).join(''); }
+  function isColourful(hex) {
+    var c = hex && rgb(hex);
+    return !!c && Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) >= 24;
+  }
+  /** The colour itself, darkened until text in it can be read on white. */
+  function ink(hex) {
+    var c = rgb(hex);
+    function luminance() { return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; }
+    for (var i = 0; i < 12 && luminance() > 0.55; i++) c = c.map(function (v) { return v * 0.88; });
+    return toHex(c);
+  }
+  function tint(hex) { return toHex(rgb(hex).map(function (v) { return 255 - (255 - v) * 0.1; })); }
+
+  // ---------------------------------------------------------------------------
+  // Text and formats
+  // ---------------------------------------------------------------------------
+  function str(v) { return v == null ? '' : String(v); }
+  function hasLetters(s) { return /[A-Za-zÄÖÜäöüßÀ-ž]/.test(s); }
+  function format(r) { var f = {}; FORMAT.forEach(function (k) { f[k] = r && r[k] !== undefined ? r[k] : null; }); return f; }
+  function key(o) { return JSON.stringify(o); }
+
+  /** Format of the character at `at`. */
+  function formatAt(p, at) {
+    var pos = 0;
+    for (var i = 0; i < (p.runs || []).length; i++) {
+      pos += str(p.runs[i].text).length;
+      if (at < pos) return format(p.runs[i]);
+    }
+    return null;
+  }
+
+  /** The value with the most weight: list of { value, weight }. The first one wins a tie. */
+  function mostCommon(list) {
+    var sums = {};
+    var best = null;
+    list.forEach(function (x) {
+      var k = key(x.value);
+      if (!sums[k]) sums[k] = { value: x.value, weight: 0 };
+      sums[k].weight += x.weight;
+    });
+    Object.keys(sums).forEach(function (k) { if (!best || sums[k].weight > best.weight) best = sums[k]; });
+    return best ? best.value : null;
+  }
+
+  function look(p, runFormat) {
+    var props = {};
+    PROPS.forEach(function (k) { if (p[k] !== undefined && p[k] !== null) props[k] = p[k]; });
+    return { style: p.level ? 'Heading ' + Math.min(p.level, 3) : null, run: runFormat, props: props };
+  }
+
+  function taskPattern(text) {
+    var m = WORD_TASK.exec(str(text));
+    if (m) return { before: m[1], number: m[2], after: m[3], gap: m[4], rest: m[5].replace(/\s+$/, ''), word: true };
+    m = NUMBER_TASK.exec(str(text));
+    return m ? { before: '', number: m[1], after: m[2], gap: m[3], rest: m[4].replace(/\s+$/, ''), word: false } : null;
+  }
+
+  function fingerprint(header, footer) {
+    var text = [header, footer].map(function (s) { return str(s).replace(/\d+/g, '#').replace(/\s+/g, ' ').trim(); }).join(' | ');
+    var h = 5381;
+    for (var i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return h.toString(36) + '-' + text.length;
+  }
+
+  // ---------------------------------------------------------------------------
+  // What makes up the look
+  // ---------------------------------------------------------------------------
+  /** Does this format stand out from the text? */
+  function standsOut(f, body, level) {
+    if (!f) return false;
+    if (level) return true;
+    return (!!f.b && !body.b) || (!!f.u && !body.u) || (!!f.i && !body.i) || (isColourful(f.color) && f.color !== body.color) ||
+      (f.size && body.size ? f.size >= body.size + 1 : false);
+  }
+
+  function findTasks(paragraphs, body) {
+    var words = [];
+    var numbers = [];
+    paragraphs.forEach(function (p) {
+      if (p.task) return;
+      var m = taskPattern(p.text);
+      if (!m && p.auto && str(p.text).trim()) m = { before: '', number: null, after: '.', gap: ' ', rest: str(p.text).trim(), word: false };
+      if (!m) return;
+      var start = str(p.text).length - str(p.text).replace(/^\s+/, '').length;
+      var restAt = m.rest ? str(p.text).indexOf(m.rest, m.number === null ? 0 : start + m.before.length + m.number.length) : -1;
+      var label = formatAt(p, start);
+      if (!label) return;
+      var header = { p: p, m: m, label: label, text: restAt >= 0 ? formatAt(p, restAt) : null };
+      var distinct = standsOut(label, body, p.level);
+      if (m.word) {
+        // "Aufgabe 3 fand ich schwer …" is a sentence.
+        if (m.after.trim() || !m.rest || distinct || str(p.text).length <= MAX_SENTENCE) words.push(header);
+      } else if (distinct) numbers.push(header);
+    });
+    if (words.length) return words;
+    // Numbers alone are a list, unless they look like headers and count up from 1.
+    var expected = 1;
+    var counted = numbers.filter(function (h) {
+      if (h.m.number === null || parseInt(h.m.number, 10) === expected) { expected++; return true; }
+      return false;
+    });
+    return counted.length >= 2 ? counted : [];
+  }
+
+  function taskLook(headers) {
+    if (!headers.length) return null;
+    function id(h) { return key([h.m.before.trim().toLowerCase(), h.m.after.trim(), !!h.m.rest, h.label]); }
+    var common = mostCommon(headers.map(function (h) { return { value: id(h), weight: 1 }; }));
+    var h = headers.filter(function (x) { return id(x) === common; })[0];
+    var l = look(h.p, h.label);
+    return { before: h.m.before, after: h.m.after, gap: h.m.gap || ' ', sameLine: !!h.m.rest, style: l.style, label: h.label, text: h.text, props: l.props };
+  }
+
+  function wholeFormat(p) {
+    var runs = (p.runs || []).filter(function (r) { return hasLetters(str(r.text)); });
+    if (!runs.length) return null;
+    var first = key(format(runs[0]));
+    return runs.every(function (r) { return key(format(r)) === first; }) ? format(runs[0]) : null;
+  }
+
+  function derive(sample) {
+    var s = sample || {};
+    var paragraphs = (s.paragraphs || []).filter(Boolean);
+    var defaults = s.defaults || {};
+    var header = str(s.header).trim();
+    var footer = str(s.footer).trim();
+    var hasLetterhead = !!(header || footer || s.headerMedia);
+
+    var letters = [];
+    paragraphs.forEach(function (p) {
+      if (p.level) return;
+      var weight = p.auto || taskPattern(p.text) ? 0.5 : 1; // may be a header: a short sheet must not take its bold for the text
+      (p.runs || []).forEach(function (r) { if (hasLetters(str(r.text))) letters.push({ value: format(r), weight: r.text.length * weight }); });
+    });
+    var blank = paragraphs.filter(function (p) { return p.mark && !str(p.text).trim() && !p.media; })[0];
+    var written = mostCommon(letters);
+    var body = written || format(blank ? blank.mark : null);
+    if (body.size === null) body.size = defaults.size || null;
+
+    var tasks = findTasks(paragraphs, body);
+    var headers = tasks.map(function (t) { return t.p; });
+    var firstTask = headers.length ? paragraphs.indexOf(headers[0]) : -1;
+
+    // Title: what stands out most at the beginning. Headings: the other short paragraphs that stand out as a whole.
+    var title = null;
+    var headings = [];
+    paragraphs.forEach(function (p, i) {
+      var text = str(p.text).trim();
+      if (p.inTable || p.task || !hasLetters(text) || text.length > 100 || headers.indexOf(p) >= 0 || NAME_FIELD.test(text)) return;
+      var f = wholeFormat(p);
+      if (!f || !standsOut(f, body, p.level)) return;
+      var h = { p: p, f: f };
+      if (i < 8 && (firstTask < 0 || i < firstTask) && (!title || (f.size || 0) > (title.f.size || 0))) {
+        if (title) headings.push(title);
+        title = h;
+      } else if (text.length <= MAX_SENTENCE) headings.push(h);
+    });
+    var headingFormat = mostCommon(headings.map(function (h) { return { value: h.f, weight: 1 }; }));
+    var heading = headingFormat && headings.filter(function (h) { return key(h.f) === key(headingFormat); })[0];
+
+    var colours = [];
+    if (title) colours.push({ value: title.f.color, weight: 2 });
+    headings.forEach(function (h) { colours.push({ value: h.f.color, weight: 1 }); });
+    tasks.forEach(function (t) { colours.push({ value: t.label.color, weight: 1 }); });
+    var accent = mostCommon(colours.filter(function (c) { return isColourful(c.value); }));
+    if (!accent && s.border && isColourful(s.border.color)) accent = s.border.color;
+
+    var nameParagraph = paragraphs.filter(function (p, i) { return !p.inTable && (firstTask < 0 || i < firstTask) && NAME_FIELD.test(str(p.text)); })[0];
+    var foreign = (s.tables || []).filter(function (t) { return !t.block && t.border; });
+    var letterhead = hasLetterhead && !(s.mine && s.mine === fingerprint(header, footer));
+    var task = taskLook(tasks);
+
+    return {
+      own: !!(letterhead || s.border || task),
+      letterhead: letterhead,
+      header: header, footer: footer, headerMedia: !!s.headerMedia, border: s.border || null,
+      nameIn: NAME_FIELD.test(header) || NAME_FIELD.test(footer) ? 'header' : nameParagraph ? 'body' : null,
+      nameLine: nameParagraph && /_{3,}|\.{4,}|…/.test(nameParagraph.text)
+        ? { text: nameParagraph.text, run: formatAt(nameParagraph, 0), props: look(nameParagraph).props } : null,
+      font: body.font && body.font !== defaults.font ? body.font : null,
+      size: body.size && body.size !== defaults.size ? body.size : null,
+      body: body,
+      accent: accent || null,
+      title: title ? look(title.p, title.f) : null,
+      heading: heading ? look(heading.p, heading.f) : null,
+      task: task,
+      table: foreign.length ? { border: foreign[0].border, head: foreign[0].head || null } : null
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // For the layout and for the AI
+  // ---------------------------------------------------------------------------
+  function theme(design) {
+    var base = Themes.getTheme('document');
+    var t = {};
+    Object.keys(base).forEach(function (k) { t[k] = base[k]; });
+    var dark = design.accent ? ink(design.accent) : '#000000';
+    var light = design.accent ? tint(design.accent) : null;
+    var table = design.table;
+    var head = table && table.head;
+    t.font = t.headingFont = design.font;
+    t.size = design.size;
+    t.sizes = { h1: null, h2: null, h3: null, small: design.size ? Math.max(8, design.size - 2) : null, title: null };
+    t.colors = {
+      text: design.body && design.body.color ? design.body.color : null, heading: null, accent: dark, accentLight: light || '#f2f2f2', muted: '#555555',
+      tableHeader: table ? (head && head.shd) || null : light || '#f2f2f2', tableHeaderText: (head && head.color) || null,
+      border: (table && table.border && table.border.color) || '#000000', line: '#000000', titleRule: dark,
+      badgeFill: dark, badgeText: '#ffffff', icon: dark, syllable1: base.colors.syllable1, syllable2: base.colors.syllable2
+    };
+    t.boxes = {};
+    Object.keys(base.boxes).forEach(function (k) {
+      t.boxes[k] = { border: design.accent || '#000000', fill: light, title: dark, icon: base.boxes[k].icon };
+    });
+    t.own = design;
+    return t;
+  }
+
+  function quote(text) { var t = str(text).replace(/\s*[\r\n]+\s*/g, ' / ').replace(/\t+/g, ' ').trim(); return '"' + (t.length > 160 ? t.slice(0, 160) + '…' : t) + '"'; }
+
+  function describeFormat(f) {
+    if (!f) return '';
+    return [f.b ? 'bold' : '', f.i ? 'italic' : '', f.u ? 'underlined' : '', isColourful(f.color) ? f.color : ''].filter(Boolean).join(', ');
+  }
+
+  function describe(design) {
+    if (!design || !design.own) return '';
+    var there = [];
+    if (design.letterhead) {
+      there.push('header ' + (design.header ? quote(design.header) : design.headerMedia ? '(picture only)' : '(empty)') + ', footer ' + (design.footer ? quote(design.footer) : '(empty)'));
+    }
+    if (design.border) there.push('a page border' + (design.border.color ? ' (' + design.border.color + ')' : ''));
+    if (design.body && design.body.font) there.push('text in ' + design.body.font + (design.body.size ? ' ' + design.body.size + ' pt' : ''));
+    var t = design.task;
+    if (t) {
+      var f = describeFormat(t.label);
+      there.push('tasks as ' + quote(t.before + '1' + t.after + (t.sameLine ? t.gap + '…' : '')) + (f ? ' (' + f + ')' : '') + (t.sameLine ? '' : ' with the instruction on the next line'));
+    }
+    var omit = ['no theme', 'no icons or level (unless the user asks for them)'];
+    if (design.nameIn === 'header') omit.push('no name_line (the header has the field)');
+    if (design.letterhead) omit.push('no setup_page header, footer, logo or page_numbers');
+    if (t && !t.sameLine) omit.push('no task title');
+    return 'OWN DESIGN: this document has the look of the teacher\'s own sheets: ' + there.join('; ') + '. Blocks you insert follow it by themselves. ' +
+      'Leave out: ' + omit.join('; ') + '. Do not change header, footer, border, margins or design unless the user asks for exactly that.';
+  }
+
+  return { derive: derive, theme: theme, describe: describe, fingerprint: fingerprint, taskPattern: taskPattern };
+});
