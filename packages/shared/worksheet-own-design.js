@@ -10,7 +10,7 @@
  *
  * sample (made by cmdSample in apps/plugin/src/js/blocks.js for Euro-Office and by worksheet-docx-read.js for Word):
  *   { header, footer: text or null, headerMedia: pictures or shapes in them, border: { color, size } or null (page border),
- *     textWidthMm, mine: stored fingerprint or null, defaults: { font, size } of the document's normal text,
+ *     textWidthMm, mine: stored fingerprint or null, defaults: { font, size, line?, after? } of the document's normal text,
  *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor), task? (header
  *         with our badge), media?, widthMm?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
  *         mark? (format of an empty paragraph), runs: [{ text, b, i, u, color, size, font }] }],
@@ -204,6 +204,14 @@
     if (!accent && s.border && isColourful(s.border.color)) accent = s.border.color;
 
     var nameParagraph = paragraphs.filter(function (p, i) { return !p.inTable && (firstTask < 0 || i < firstTask) && NAME_FIELD.test(str(p.text)); })[0];
+    // Spacing of the text, when it was set on the paragraphs themselves (teachers rarely change styles).
+    var plain = paragraphs.filter(function (p) { return !p.inTable && !p.level && !p.auto && !p.task && headers.indexOf(p) < 0 && hasLetters(str(p.text)); });
+    function spacing(k) {
+      var v = mostCommon(plain.map(function (p) { return { value: p[k] === undefined ? null : p[k], weight: 1 }; }));
+      return v === null || key(v) === key(defaults[k] === undefined ? null : defaults[k]) ? null : v;
+    }
+    var line = spacing('line');
+
     var foreign = (s.tables || []).filter(function (t) { return !t.block && t.border; });
     var letterhead = hasLetterhead && !(s.mine && s.mine === fingerprint(header, footer));
     var task = taskLook(tasks);
@@ -217,6 +225,8 @@
         ? { text: nameParagraph.text, run: formatAt(nameParagraph, 0), props: look(nameParagraph).props } : null,
       font: body.font && body.font !== defaults.font ? body.font : null,
       size: body.size && body.size !== defaults.size ? body.size : null,
+      line: line && line.rule === 'auto' ? line.value : null,
+      after: spacing('after'),
       body: body,
       accent: accent || null,
       title: title ? look(title.p, title.f) : null,
@@ -239,6 +249,9 @@
     var head = table && table.head;
     t.font = t.headingFont = design.font;
     t.size = design.size;
+    t.lineSpacing = design.line;
+    t.spaceAfter = design.after === null ? null : design.after / 20;
+    if (table && table.border) t.borderSize = table.border.size || null;
     t.sizes = { h1: null, h2: null, h3: null, small: design.size ? Math.max(8, design.size - 2) : null, title: null };
     t.colors = {
       text: design.body && design.body.color ? design.body.color : null, heading: null, accent: dark, accentLight: light || '#f2f2f2', muted: '#555555',

@@ -157,3 +157,107 @@ test('describe tells the AI what is there and what to leave out', () => {
   assert.match(text, /no name_line/);
   assert.equal(own.describe(own.derive(sample([p('Text')]))), '');
 });
+
+// ---------------------------------------------------------------------------
+// New content in this look (worksheet-layout.js, worksheet-docx.js)
+// ---------------------------------------------------------------------------
+const layout = require('../worksheet-layout.js');
+const docx = require('../worksheet-docx.js');
+const compose = (blocks, design, extra) => layout.compose(blocks, { theme: own.theme(design), lang: 'de', textWidthMm: 170, ...extra });
+const textOf = (el) => el.runs.map((r) => (r.tab ? '\t' : r.br ? '\n' : r.image ? '▣' : r.text)).join('');
+const SHEET = sample([p('Der Igel lebt im Garten.'), { ...task(1), before: 120, after: 60, jc: 'left' }, { ...task(2), before: 120, after: 60, jc: 'left' }]);
+
+test('a new task looks like the ones of the document, without badge and theme fonts', () => {
+  const { elements } = compose([{ type: 'task', number: 3, instruction: 'Schreibe **drei** Sätze.' }], own.derive(SHEET));
+  assert.equal(elements.length, 1);
+  assert.equal(textOf(elements[0]), 'Aufgabe 3: Schreibe drei Sätze.');
+  assert.deepEqual(elements[0].runs[0], { text: 'Aufgabe 3:', b: true, i: false, u: true, size: 12, font: 'Liberation Serif', exact: true });
+  assert.deepEqual([elements[0].runs[2].b, elements[0].runs[2].u, elements[0].runs[2].exact], [false, false, true]);
+  assert.equal(elements[0].runs[3].b, true, 'bold in the instruction stays bold');
+  assert.deepEqual([elements[0].before, elements[0].after, elements[0].style], [120, 60, undefined]);
+});
+
+test('tasks: the numbers go on, points at the right margin, a title', () => {
+  const { elements } = compose([{ type: 'task', instruction: 'Lies.', points: 4 }, { type: 'task', title: 'Schreiben', instruction: 'Schreibe.' }], own.derive(SHEET), { taskStart: 2 });
+  assert.equal(textOf(elements[0]), 'Aufgabe 3: Lies.\t___ / 4 P.');
+  assert.deepEqual(elements[0].tabs, [{ pos: layout.tw(170), type: 'right' }]);
+  assert.equal(textOf(elements[1]), 'Aufgabe 4: Schreiben');
+  assert.equal(textOf(elements[2]), 'Schreibe.');
+});
+
+test('tasks: a tab after the label keeps its place next to the points', () => {
+  const d = own.derive(sample([p([run('1.', { ...BODY, b: true }), run('\tLies den Text.')]), p('Der Igel lebt im Garten.'), p([run('2.', { ...BODY, b: true }), run('\tMale.')])]));
+  const { elements } = compose([{ type: 'task', number: 3, instruction: 'Rechne.', points: 2 }], d);
+  assert.equal(textOf(elements[0]), '3.\tRechne.\t___ / 2 P.');
+  assert.deepEqual(elements[0].tabs.map((t) => t.type), ['left', 'right']);
+});
+
+test('tasks: the instruction on the next line', () => {
+  const d = own.derive(sample([p([run('Aufgabe 1', LABEL)]), p('Lies den Text.'), p([run('Aufgabe 2', LABEL)]), p('Male ein Bild.')]));
+  const { elements } = compose([{ type: 'task', number: 3, instruction: 'Rechne.' }], d);
+  assert.deepEqual(elements.map(textOf), ['Aufgabe 3', 'Rechne.']);
+  assert.equal(elements[1].runs[0].u, undefined);
+});
+
+test('title and headings take the look of the document', () => {
+  const big = { ...BODY, b: true, size: 20, color: '#2e7d32' };
+  const d = own.derive(sample([p([run('Der Igel', big)], { jc: 'center', level: 1 }), task(1), p([run('Merke', { ...BODY, i: true, size: 14 })]), task(2)]));
+  const { elements } = compose([{ type: 'title', text: 'Der Fuchs' }, { type: 'heading', text: 'Zu Hause', level: 2 }], d);
+  assert.deepEqual([elements[0].runs[0].size, elements[0].runs[0].color, elements[0].jc, elements[0].style], [20, '#2e7d32', 'center', 'Heading 1']);
+  assert.deepEqual([elements[1].runs[0].i, elements[1].runs[0].b, elements[1].style], [true, false, undefined]);
+});
+
+test('headings nobody has written yet: the font of the text, not the one of the heading styles', () => {
+  const comic = { ...BODY, font: 'Comic Sans MS', size: 14 };
+  const d = own.derive(sample([p([run('Der Igel lebt im Garten.', comic)])], { header: 'Schule' }));
+  const { elements } = compose([{ type: 'heading', text: 'Merke', level: 2 }], d);
+  assert.deepEqual(elements[0].runs[0], { text: 'Merke', font: 'Comic Sans MS', size: 16, b: true, exact: true });
+});
+
+test('name line: left out when the header has the field, else as in the document', () => {
+  const inHeader = compose([{ type: 'name_line' }, { type: 'paragraph', text: 'Text' }], own.derive(sample([task(1)], { header: 'Name: ____' })));
+  assert.equal(inHeader.elements.length, 1);
+  assert.match(inHeader.warnings.join(), /name_line left out/);
+  const typed = compose([{ type: 'name_line' }], own.derive(sample([p('Name: ________ Datum: ____'), task(1)])));
+  assert.equal(textOf(typed.elements[0]), 'Name: ________ Datum: ____');
+  assert.equal(compose([{ type: 'name_line' }], own.derive(SHEET)).elements[0].t, 'table');
+});
+
+test('subject and grade are not repeated under a letterhead', () => {
+  const r = compose([{ type: 'title', text: 'Der Igel', subject: 'Sachkunde', grade: '3a' }], own.derive(sample([task(1)], { header: 'Sachkunde 3a' })));
+  assert.equal(r.elements.length, 1);
+  assert.match(r.warnings.join(), /subject and grade/);
+});
+
+test('without tasks to copy: our layout in the colours of the sheet', () => {
+  const d = own.derive(sample([p('')], { header: 'Schule', border: { color: '#2e7d32', size: 12 } }));
+  const { elements } = compose([{ type: 'task', number: 1, instruction: 'Lies.' }], d);
+  assert.match(elements[0].runs[0].image.svg, /#2e7d32/i);
+  assert.equal(elements[0].runs[2].font, undefined);
+});
+
+test('spacing that was set by hand is copied, the one of the document style is not', () => {
+  const line = { value: 1.5, rule: 'auto' };
+  const defaults = { font: 'Liberation Serif', size: 12, line: { value: 1, rule: 'auto' }, after: 0 };
+  const loose = own.derive(sample([p('Der Igel lebt.', { line, after: 0 }), { ...task(1), line, after: 0 }], { defaults }));
+  assert.deepEqual([loose.line, loose.after], [1.5, null]);
+  assert.deepEqual(compose([{ type: 'paragraph', text: 'Text' }], loose).elements[0].line, line);
+});
+
+test('every block can be built in an own design, without the violet of "document"', () => {
+  const blocks = require('./all-blocks.js');
+  for (const d of [own.derive(SHEET), own.derive(sample([p('')], { header: 'Schule', border: { color: '#2e7d32', size: 12 } }))]) {
+    for (const b of Array.isArray(blocks) ? blocks : blocks.ALL_BLOCKS || Object.values(blocks)[0]) {
+      const r = compose([b], d);
+      assert.ok(!/4f46e5|3730a3|eef2ff|ebedf5/i.test(JSON.stringify(r.elements).replace(/"abc":"[^"]*"/g, '')), b.type);
+    }
+  }
+});
+
+test('Word content: copied formats say what they are not, and keep their font', () => {
+  const { elements } = compose([{ type: 'task', number: 3, instruction: 'Lies.' }], own.derive(SHEET));
+  const xml = docx.build(elements, { token: 't' }).body;
+  const runs = xml.split('<w:r>').slice(1);
+  assert.match(runs[0], /<w:b\/><w:bCs\/><w:i w:val="0"\/>.*<w:color w:val="auto"\/>.*<w:u w:val="single"\/>/);
+  assert.match(runs[2], /w:ascii="Liberation Serif".*<w:b w:val="0"\/>.*<w:u w:val="none"\/>/);
+});

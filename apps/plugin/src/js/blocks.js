@@ -92,13 +92,15 @@
     // --- runs ----------------------------------------------------------------
     function format(run, r, bold) {
       if (!run) return; // editors before 7.x return nothing for page numbers
-      if (r.b || bold) run.SetBold(true);
-      if (r.i) run.SetItalic(true);
-      if (r.u) run.SetUnderline(true);
+      // exact: a copied format, also not bold where the style is bold.
+      if (r.b || bold || r.exact) run.SetBold(!!(r.b || bold));
+      if (r.i || r.exact) run.SetItalic(!!r.i);
+      if (r.u || r.exact) run.SetUnderline(!!r.u);
       if (r.font) run.SetFontFamily(r.font);
       if (r.size) run.SetFontSize(Math.round(r.size * 2));
       var c = r.color && rgb(r.color);
       if (c) run.SetColor(c[0], c[1], c[2]);
+      else if (r.exact) run.SetColor(0, 0, 0, true); // automatic
     }
     function buildRuns(p, runs, bold) {
       // Every run is created on its own: ApiParagraph.AddText() would copy the formatting of the run before it (the
