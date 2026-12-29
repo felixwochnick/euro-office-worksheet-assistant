@@ -468,6 +468,15 @@ test('formatting: wider than the page', () => {
   assert.deepEqual(look(looks([['', { media: true, widthMm: 200 }]], { widestMm: 247 })), [], 'a page in landscape');
 });
 
+test('a title that was formatted by hand', () => {
+  const titled = (format, more) => !codes(wc.check(looks([[[['Der Igel im Garten', { ...ARIAL, ...format }]], more], SENTENCE, SENTENCE]))).includes('missing_title');
+  assert.equal(titled({}), false);
+  assert.equal(titled({ size: 20 }), true);
+  assert.equal(titled({ b: true }, { jc: 'center' }), true);
+  assert.equal(titled({ b: true }), false);
+  assert.ok(codes(wc.check(looks([aufgabe(1, { ...LABEL, size: 20 }), SENTENCE]))).includes('missing_title'), 'a task is no title');
+});
+
 test('the field for the name can be in the header', () => {
   const doc = looks([SENTENCE]);
   assert.ok(codes(wc.check(doc)).includes('missing_name_line'));

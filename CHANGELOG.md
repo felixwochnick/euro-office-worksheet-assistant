@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.13.0 – your own design
+
+- **New worksheets look like yours.** When the open document has its own header, footer, page border or way of writing
+  tasks, new tasks, headings and tables follow it – "Aufgabe 3:" is as bold and underlined as "Aufgabe 2:". No setting needed;
+  works with old worksheets and with empty templates, in Euro-Office and in Word.
+- **Header, footer, border, margins and design are protected.** They are only changed when you ask for exactly that. Before, a
+  school name or logo in the settings could replace the header of the document. No second line for the name when the header
+  has one.
+- **AI programs see the pages** (Claude, ChatGPT and others over MCP): pictures of the pages as they are printed. The AI looks
+  once after creating a worksheet and fixes clear defects; on *"Schau dir das Blatt an"* it suggests improvements and
+  changes nothing before you agree. In Word the pictures come from the PDF that Word makes.
+- **The worksheet check finds faulty formatting:** a task that looks different from the others, mixed fonts and sizes, tables
+  and pictures wider than the text.
+- **Tests:** `pnpm e2e:look`.
+
 ## 0.12.0 – Microsoft Word
 
 - **The panel works in Microsoft Word** (2021 or later and Microsoft 365, Windows and macOS) with the same tools: whole

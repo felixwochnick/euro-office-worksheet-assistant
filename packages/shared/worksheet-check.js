@@ -808,6 +808,19 @@
 
   function listOf(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }
 
+  /** A line that is larger than the text, or bold and centred: the title of a sheet that was formatted by hand. */
+  function standsOut(sample, index) {
+    var paragraphs = listOf(sample && sample.paragraphs);
+    var p = paragraphs.filter(function (x) { return x.index === index && !x.inTable; })[0];
+    if (!p || !wordCount(paragraphText(p)) || taskLook(p)) return false;
+    var usual = prevailing([].concat.apply([], paragraphs.map(function (x) {
+      return runsIn(x).map(function (r) { return { value: r.size, weight: letters(r.text) }; });
+    })));
+    return runsIn(p).filter(function (r) { return /\S/.test(r.text); }).every(function (r) {
+      return (usual && r.size >= usual.value + 2) || (r.b && p.jc === 'center');
+    });
+  }
+
   function checkFormatting(els, sol, sample, add) {
     if (!sample || typeof sample !== 'object') return;
     var paragraphs = listOf(sample.paragraphs);
@@ -852,7 +865,7 @@
       if (isEmptyEl(els[i])) continue;
       if (!first) first = els[i];
       // a task header is not a title
-      if (els[i].block === 'title' || (isHeading(els[i]) && !els[i].task && !/^(aufgabe|übung|task|exercise)\s*\d/i.test(trimmed(els[i])))) titled = true;
+      if (els[i].block === 'title' || standsOut(doc.sample, els[i].index) || (isHeading(els[i]) && !els[i].task && !/^(aufgabe|übung|task|exercise)\s*\d/i.test(trimmed(els[i])))) titled = true;
       seen++;
     }
     if (first && !titled) {
