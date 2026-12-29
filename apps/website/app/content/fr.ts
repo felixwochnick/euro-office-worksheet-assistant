@@ -5,7 +5,7 @@ const fr: SiteContent = {
   meta: {
     title: 'Assistant fiches de travail : des fiches d’exercices avec l’IA, dans votre document',
     description:
-      'Dites à votre IA ce qu’il vous faut. L’Assistant fiches de travail place dans votre document des exercices, des textes à trous, des jeux, des images, des diagrammes et des partitions, prêts à imprimer, dans Euro-Office, Nextcloud et Microsoft Word. Avec des exemples à télécharger.'
+      'L’Assistant fiches de travail relie votre IA à Euro-Office, Nextcloud et Microsoft Word. Exercices, textes à trous, jeux, images, diagrammes et partitions apparaissent dans votre document, prêts à imprimer. Avec des exemples à télécharger.'
   },
   nav: { examples: 'Exemples', how: 'Mode d’emploi', programs: 'Logiciels', download: 'Télécharger', faq: 'Questions', server: 'Établissements', language: 'Langue' },
   hero: {
@@ -15,9 +15,17 @@ const fr: SiteContent = {
     after: '.',
     bank: 'Banque de mots',
     bankHint: 'Choisissez un thème pour voir la fiche correspondante.',
-    text: 'Une demande comme celle-ci suffit. Votre IA écrit la fiche dans Euro-Office, Nextcloud ou Word et soigne la mise en page. Vous changez ce que vous voulez, puis vous imprimez.',
+    text: 'Une demande comme celle-ci suffit. L’assistant relie votre IA à Euro-Office, Nextcloud ou Word, et la fiche apparaît dans votre document, déjà mise en page. Vous changez ce que vous voulez, puis vous imprimez.',
     download: 'Télécharger l’application',
     more: 'Voir tous les exemples'
+  },
+  connection: {
+    title: 'Le lien entre votre IA et votre logiciel de bureautique',
+    text: 'L’Assistant fiches de travail n’est ni une IA ni un logiciel de bureautique. Vous avez déjà les deux, il les relie.',
+    ai: { title: 'Votre IA', names: 'Claude, ChatGPT et d’autres', text: 'Vous lui écrivez ce qu’il vous faut. Elle imagine les exercices.' },
+    reply: 'C’est fait. La fiche est dans votre document.',
+    assistant: 'Permet à l’IA de lire votre document et y place ses exercices, déjà mis en page.',
+    office: { title: 'Votre logiciel de bureautique', names: 'Euro-Office, Nextcloud Office ou Microsoft Word', text: 'C’est là que se trouve la fiche. Vous la modifiez et l’imprimez comme n’importe quel document.' }
   },
   examples: {
     title: 'Neuf fiches à regarder et à télécharger',

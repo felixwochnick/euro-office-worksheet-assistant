@@ -5,7 +5,7 @@ const en: SiteContent = {
   meta: {
     title: 'Worksheet Assistant: worksheets with AI, right in your document',
     description:
-      'Tell your AI what you need. The Worksheet Assistant puts tasks, gap texts, puzzles, pictures, diagrams and music into your document, ready to print, in Euro-Office, Nextcloud and Microsoft Word. With examples to download.'
+      'The Worksheet Assistant connects your AI to Euro-Office, Nextcloud and Microsoft Word. Tasks, gap texts, puzzles, pictures, diagrams and music appear in your document, ready to print. With examples to download.'
   },
   nav: { examples: 'Examples', how: 'How it works', programs: 'Programs', download: 'Download', faq: 'Questions', server: 'For schools', language: 'Language' },
   hero: {
@@ -15,9 +15,17 @@ const en: SiteContent = {
     after: '.',
     bank: 'Word bank',
     bankHint: 'Choose a topic to see its worksheet.',
-    text: 'A request like this is enough. Your AI writes the worksheet in Euro-Office, Nextcloud or Word, fully laid out. You change what you like and print it.',
+    text: 'A request like this is enough. The assistant connects your AI to Euro-Office, Nextcloud or Word, and the worksheet appears in your document, fully laid out. You change what you like and print it.',
     download: 'Download the app',
     more: 'See all examples'
+  },
+  connection: {
+    title: 'The link between your AI and your office program',
+    text: 'The Worksheet Assistant is neither an AI nor an office program. You bring both, and it connects them.',
+    ai: { title: 'Your AI', names: 'Claude, ChatGPT and others', text: 'You tell it what you need. It comes up with the tasks.' },
+    reply: 'Done. The worksheet is in your document.',
+    assistant: 'Lets the AI read your document and puts its tasks in, fully laid out.',
+    office: { title: 'Your office program', names: 'Euro-Office, Nextcloud Office or Microsoft Word', text: 'This is where the worksheet is. You edit and print it like any other document.' }
   },
   examples: {
     title: 'Nine worksheets to look at and take away',

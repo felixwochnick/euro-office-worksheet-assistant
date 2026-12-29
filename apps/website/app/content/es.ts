@@ -5,7 +5,7 @@ const es: SiteContent = {
   meta: {
     title: 'Asistente de fichas: fichas con IA, directamente en tu documento',
     description:
-      'Dile a tu IA lo que necesitas. El Asistente de fichas pone ejercicios, textos con huecos, pasatiempos, imágenes, diagramas y música en tu documento, listos para imprimir, en Euro-Office, Nextcloud y Microsoft Word. Con ejemplos para descargar.'
+      'El Asistente de fichas conecta tu IA con Euro-Office, Nextcloud y Microsoft Word. Los ejercicios, textos con huecos, pasatiempos, imágenes, diagramas y partituras aparecen en tu documento, listos para imprimir. Con ejemplos para descargar.'
   },
   nav: { examples: 'Ejemplos', how: 'Cómo funciona', programs: 'Programas', download: 'Descargar', faq: 'Preguntas', server: 'Para centros', language: 'Idioma' },
   hero: {
@@ -15,9 +15,17 @@ const es: SiteContent = {
     after: '.',
     bank: 'Banco de palabras',
     bankHint: 'Elige un tema para ver su ficha.',
-    text: 'Con una petición así basta. Tu IA escribe la ficha en Euro-Office, Nextcloud o Word, ya maquetada. Tú cambias lo que quieras y la imprimes.',
+    text: 'Con una petición así basta. El asistente conecta tu IA con Euro-Office, Nextcloud o Word, y la ficha aparece en tu documento, ya maquetada. Tú cambias lo que quieras y la imprimes.',
     download: 'Descargar la aplicación',
     more: 'Ver todos los ejemplos'
+  },
+  connection: {
+    title: 'La conexión entre tu IA y tu programa de oficina',
+    text: 'El Asistente de fichas no es una IA ni un programa de oficina. Las dos cosas las pones tú, y él las conecta.',
+    ai: { title: 'Tu IA', names: 'Claude, ChatGPT y otras', text: 'Le escribes lo que necesitas. Ella piensa los ejercicios.' },
+    reply: 'Listo. La ficha está en tu documento.',
+    assistant: 'Permite que la IA lea tu documento y coloca en él los ejercicios, ya maquetados.',
+    office: { title: 'Tu programa de oficina', names: 'Euro-Office, Nextcloud Office o Microsoft Word', text: 'Aquí está la ficha. La cambias y la imprimes como cualquier otro documento.' }
   },
   examples: {
     title: 'Nueve fichas para ver y descargar',

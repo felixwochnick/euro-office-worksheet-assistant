@@ -5,7 +5,7 @@ const pl: SiteContent = {
   meta: {
     title: 'Asystent kart pracy: karty pracy z AI, prosto w twoim dokumencie',
     description:
-      'Napisz swojej AI, czego potrzebujesz. Asystent kart pracy wstawi do dokumentu zadania, teksty z lukami, łamigłówki, obrazki, diagramy i nuty, gotowe do druku, w Euro-Office, Nextcloud i Microsoft Word. Z przykładami do pobrania.'
+      'Asystent kart pracy łączy twoją AI z Euro-Office, Nextcloud i Microsoft Word. Zadania, teksty z lukami, łamigłówki, obrazki, diagramy i nuty pojawiają się w dokumencie, gotowe do druku. Z przykładami do pobrania.'
   },
   nav: { examples: 'Przykłady', how: 'Jak to działa', programs: 'Programy', download: 'Pobierz', faq: 'Pytania', server: 'Dla szkół', language: 'Język' },
   hero: {
@@ -15,9 +15,17 @@ const pl: SiteContent = {
     after: '.',
     bank: 'Bank słów',
     bankHint: 'Wybierz temat i zobacz kartę pracy, która do niego należy.',
-    text: 'Takie polecenie wystarczy. Twoja AI napisze kartę pracy w Euro-Office, Nextcloud lub Wordzie i od razu zadba o jej wygląd. Zmieniasz, co chcesz, i drukujesz.',
+    text: 'Takie polecenie wystarczy. Asystent łączy twoją AI z Euro-Office, Nextcloud lub Wordem, a karta pracy pojawia się w dokumencie, od razu sformatowana. Zmieniasz, co chcesz, i drukujesz.',
     download: 'Pobierz aplikację',
     more: 'Zobacz wszystkie przykłady'
+  },
+  connection: {
+    title: 'Połączenie między twoją AI a programem biurowym',
+    text: 'Asystent kart pracy sam nie jest ani AI, ani programem biurowym. Jedno i drugie masz u siebie, a on je łączy.',
+    ai: { title: 'Twoja AI', names: 'Claude, ChatGPT i inne', text: 'Piszesz jej, czego potrzebujesz. Ona wymyśla zadania.' },
+    reply: 'Gotowe. Karta pracy jest w twoim dokumencie.',
+    assistant: 'Pozwala AI czytać twój dokument i wstawia do niego zadania, od razu sformatowane.',
+    office: { title: 'Twój program biurowy', names: 'Euro-Office, Nextcloud Office lub Microsoft Word', text: 'Tu jest karta pracy. Zmieniasz ją i drukujesz jak każdy inny dokument.' }
   },
   examples: {
     title: 'Dziewięć kart pracy do obejrzenia i pobrania',

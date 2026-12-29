@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Website, what the assistant is:** a picture right below the top shows it as the cable between your AI and your office
+  program. It is neither of them itself; the first sentence and the text for search engines say so, too.
 - **Website, downloads:** one row each for Windows, Mac and Linux with buttons of the same size and the advice that
   belongs to them. The buttons always lead to the installers of the latest published release.
 - **Website, languages:** visitors come straight to the page in the language of their browser, and a choice in the menu

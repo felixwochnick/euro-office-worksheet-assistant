@@ -43,6 +43,17 @@ export interface SiteContent {
     download: string
     more: string
   }
+  /** The picture below the hero: the assistant connects the AI program and the office program (ConnectionFigure.vue). */
+  connection: {
+    title: string
+    text: string
+    ai: Item & { names: string }
+    /** What the AI answers in the picture, after the sentence of the hero with the first example. */
+    reply: string
+    /** What the assistant does between the two. */
+    assistant: string
+    office: Item & { names: string }
+  }
   examples: {
     title: string
     text: string

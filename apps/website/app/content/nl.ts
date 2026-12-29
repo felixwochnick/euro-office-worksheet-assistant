@@ -5,7 +5,7 @@ const nl: SiteContent = {
   meta: {
     title: 'Werkblad-assistent: werkbladen maken met AI, direct in je document',
     description:
-      'Vertel je AI wat je nodig hebt. De Werkblad-assistent zet opdrachten, invulteksten, puzzels, afbeeldingen, diagrammen en muzieknoten in je document, klaar om te printen, in Euro-Office, Nextcloud en Microsoft Word. Met voorbeelden om te downloaden.'
+      'De Werkblad-assistent verbindt je AI met Euro-Office, Nextcloud en Microsoft Word. Opdrachten, invulteksten, puzzels, afbeeldingen, diagrammen en muzieknoten verschijnen in je document, klaar om te printen. Met voorbeelden om te downloaden.'
   },
   nav: { examples: 'Voorbeelden', how: 'Zo werkt het', programs: 'Programma’s', download: 'Downloaden', faq: 'Vragen', server: 'Voor scholen', language: 'Taal' },
   hero: {
@@ -15,9 +15,17 @@ const nl: SiteContent = {
     after: '.',
     bank: 'Woordenbank',
     bankHint: 'Kies een onderwerp en bekijk het werkblad dat erbij hoort.',
-    text: 'Zo’n vraag is genoeg. Je AI schrijft het werkblad in Euro-Office, Nextcloud of Word en maakt het meteen netjes op. Jij past aan wat je wilt en print het.',
+    text: 'Zo’n vraag is genoeg. De assistent verbindt je AI met Euro-Office, Nextcloud of Word, en het werkblad verschijnt netjes opgemaakt in je document. Jij past aan wat je wilt en print het.',
     download: 'Download de app',
     more: 'Bekijk alle voorbeelden'
+  },
+  connection: {
+    title: 'De verbinding tussen je AI en je Office-programma',
+    text: 'De Werkblad-assistent is zelf geen AI en geen Office-programma. Die heb je zelf, de assistent verbindt ze.',
+    ai: { title: 'Je AI', names: 'Claude, ChatGPT en andere', text: 'Je schrijft wat je nodig hebt. De AI bedenkt de opdrachten.' },
+    reply: 'Klaar. Het werkblad staat in je document.',
+    assistant: 'Laat de AI je document lezen en zet de opdrachten er netjes opgemaakt in.',
+    office: { title: 'Je Office-programma', names: 'Euro-Office, Nextcloud Office of Microsoft Word', text: 'Hier staat het werkblad. Je past het aan en print het zoals elk ander document.' }
   },
   examples: {
     title: 'Negen werkbladen om te bekijken en te downloaden',

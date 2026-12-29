@@ -5,7 +5,7 @@ const it: SiteContent = {
   meta: {
     title: 'Assistente schede: schede didattiche con l’IA, direttamente nel tuo documento',
     description:
-      'Di’ alla tua IA che cosa ti serve. L’Assistente schede inserisce nel tuo documento esercizi, testi da completare, giochi enigmistici, immagini, diagrammi e musica, pronti per la stampa, in Euro-Office, Nextcloud e Microsoft Word. Con esempi da scaricare.'
+      'L’Assistente schede collega la tua IA a Euro-Office, Nextcloud e Microsoft Word. Esercizi, testi da completare, giochi enigmistici, immagini, diagrammi e musica compaiono nel tuo documento, pronti per la stampa. Con esempi da scaricare.'
   },
   nav: { examples: 'Esempi', how: 'Come funziona', programs: 'Programmi', download: 'Scarica', faq: 'Domande', server: 'Per le scuole', language: 'Lingua' },
   hero: {
@@ -15,9 +15,17 @@ const it: SiteContent = {
     after: '.',
     bank: 'Banca delle parole',
     bankHint: 'Scegli un argomento per vedere la scheda.',
-    text: 'Basta una richiesta così. La tua IA scrive la scheda in Euro-Office, Nextcloud o Word, già impaginata. Tu cambi quello che vuoi e la stampi.',
+    text: 'Basta una richiesta così. L’assistente collega la tua IA a Euro-Office, Nextcloud o Word, e la scheda compare nel tuo documento, già impaginata. Tu cambi quello che vuoi e la stampi.',
     download: 'Scarica l’app',
     more: 'Guarda tutti gli esempi'
+  },
+  connection: {
+    title: 'Il collegamento tra la tua IA e il tuo programma da ufficio',
+    text: 'L’Assistente schede non è un’IA e nemmeno un programma da ufficio. Quelli li metti tu, lui li collega.',
+    ai: { title: 'La tua IA', names: 'Claude, ChatGPT e altre', text: 'Le scrivi che cosa ti serve. Lei pensa agli esercizi.' },
+    reply: 'Fatto. La scheda è nel tuo documento.',
+    assistant: 'Permette all’IA di leggere il tuo documento e vi inserisce gli esercizi, già impaginati.',
+    office: { title: 'Il tuo programma da ufficio', names: 'Euro-Office, Nextcloud Office o Microsoft Word', text: 'La scheda è qui. La modifichi e la stampi come qualsiasi altro documento.' }
   },
   examples: {
     title: 'Nove schede da guardare e scaricare',

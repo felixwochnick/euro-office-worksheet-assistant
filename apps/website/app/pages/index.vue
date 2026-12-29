@@ -57,6 +57,10 @@ const systems = computed<{ name: string, icon: string, hint: string, files: Down
   <div>
     <HeroCover @view="view" />
 
+    <PageSection id="connection" :title="c.connection.title" :text="c.connection.text" class="bg-elevated/60">
+      <ConnectionFigure />
+    </PageSection>
+
     <PageSection id="examples" :title="c.examples.title" :text="c.examples.text">
       <ul class="grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
         <li v-for="id in EXAMPLE_IDS" :key="id" class="flex flex-col">

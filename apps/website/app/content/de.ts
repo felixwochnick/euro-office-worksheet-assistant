@@ -5,7 +5,7 @@ const de: SiteContent = {
   meta: {
     title: 'Arbeitsblatt-Assistent: Arbeitsblätter mit KI, direkt in deinem Dokument',
     description:
-      'Sag deiner KI, was du brauchst. Der Arbeitsblatt-Assistent setzt Aufgaben, Lückentexte, Rätsel, Bilder, Diagramme und Noten fertig gestaltet in dein Dokument, in Euro-Office, Nextcloud und Microsoft Word. Mit Beispielen zum Herunterladen.'
+      'Der Arbeitsblatt-Assistent verbindet deine KI mit Euro-Office, Nextcloud und Microsoft Word. Aufgaben, Lückentexte, Rätsel, Bilder, Diagramme und Noten stehen dann fertig gestaltet in deinem Dokument. Mit Beispielen zum Herunterladen.'
   },
   nav: { examples: 'Beispiele', how: 'So geht’s', programs: 'Programme', download: 'Herunterladen', faq: 'Fragen', server: 'Für Schulen', language: 'Sprache' },
   hero: {
@@ -15,9 +15,17 @@ const de: SiteContent = {
     after: '.',
     bank: 'Wortspeicher',
     bankHint: 'Wähle ein Thema und sieh dir das Arbeitsblatt dazu an.',
-    text: 'So eine Bitte genügt. Deine KI schreibt das Arbeitsblatt in Euro-Office, Nextcloud oder Word, fertig gestaltet. Du änderst, was du möchtest, und druckst es aus.',
+    text: 'So eine Bitte genügt. Der Assistent verbindet deine KI mit Euro-Office, Nextcloud oder Word, und das Arbeitsblatt steht fertig gestaltet in deinem Dokument. Du änderst, was du möchtest, und druckst es aus.',
     download: 'App herunterladen',
     more: 'Alle Beispiele ansehen'
+  },
+  connection: {
+    title: 'Die Verbindung zwischen KI und Office',
+    text: 'Der Arbeitsblatt-Assistent ist selbst keine KI und kein Office-Programm. Beides bringst du mit, er stellt die Verbindung her.',
+    ai: { title: 'Deine KI', names: 'Claude, ChatGPT und andere', text: 'Du schreibst ihr, was du brauchst. Sie denkt sich die Aufgaben aus.' },
+    reply: 'Fertig. Das Arbeitsblatt steht in deinem Dokument.',
+    assistant: 'Lässt die KI dein Dokument lesen und setzt ihre Aufgaben fertig gestaltet hinein.',
+    office: { title: 'Dein Office-Programm', names: 'Euro-Office, Nextcloud Office oder Microsoft Word', text: 'Hier steht das Arbeitsblatt. Du änderst und druckst es wie jedes andere Dokument.' }
   },
   examples: {
     title: 'Neun Arbeitsblätter zum Ansehen und Mitnehmen',
