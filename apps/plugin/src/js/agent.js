@@ -323,6 +323,8 @@
     var replacing = call.name === 'replace_elements';
     return window.WorksheetDoc.prepare(args.blocks, settings, { theme: args.theme, lang: args.lang }).then(function (prep) {
       if (signal && signal.aborted) return { ok: false, error: 'aborted by user' };
+      // Everything was left out (a name line below a header that has one): the old content must not go without a replacement.
+      if (!prep.elements.length) return { ok: false, error: 'Nothing was changed, there is nothing to insert: ' + (prep.warnings.join(' ') || 'the blocks are empty.') };
       var confirm = settings.autoInsert
         ? Promise.resolve(true)
         : self.hooks.confirmInsert(call, { element: window.WorksheetDoc.renderPreview(prep.elements, { textWidthMm: prep.textWidthMm }) }, null, signal);

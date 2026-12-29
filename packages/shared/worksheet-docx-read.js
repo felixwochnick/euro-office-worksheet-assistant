@@ -429,7 +429,10 @@
   }
   /** A header or footer (read like a document): its text and whether it has pictures. */
   function part(model) {
-    return { text: model.elements.map(plain).join('\n'), media: model.elements.some(function (e) { return drawingsOf(e).length > 0; }) };
+    var text = model.elements.map(plain).join('\n');
+    // a page number that Word has not worked out yet
+    if (!text.trim() && Array.prototype.some.call(model.body.getElementsByTagName('*'), function (n) { return /^(instrText|fldSimple|pgNum)$/.test(n.localName); })) text = '1';
+    return { text: text, media: model.elements.some(function (e) { return drawingsOf(e).length > 0; }) };
   }
   function cellText(cell) { return cell.map(plain).join('\n'); }
   function drawingsOf(e) {

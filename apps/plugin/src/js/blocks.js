@@ -792,15 +792,26 @@
       }
       return out.join('\n');
     }
-    function hasMedia(content) {
-      if (drawingsOf(content).length) return true;
+    /** Is there a paragraph in the header or footer (tables included) that passes the test? */
+    function some(content, test) {
       for (var i = 0; i < content.GetElementsCount(); i++) {
         var el = content.GetElement(i);
-        var found = el.GetClassType() === 'paragraph' && drawingsOf(el).length > 0;
-        if (el.GetClassType() === 'table') eachCell(el, function (cell) { found = found || hasMedia(cell.GetContent()); });
+        var found = el.GetClassType() === 'paragraph' && test(el);
+        if (el.GetClassType() === 'table') eachCell(el, function (cell) { found = found || some(cell.GetContent(), test); });
         if (found) return true;
       }
       return false;
+    }
+    /** Page numbers and other fields: the editor shows them, but they are often missing in its text. */
+    function hasField(el) {
+      var found = false;
+      attempt(function () {
+        el.Paragraph.CheckRunContent(function (run) {
+          // everything but text (1), space (2), end of the paragraph (4), new line (16), tab (21) and picture (22)
+          run.Content.forEach(function (item) { if ([1, 2, 4, 16, 21, 22].indexOf(item.Type) === -1) found = true; });
+        });
+      });
+      return found;
     }
     function walk(parent, index, inTable) {
       var n = parent.GetElementsCount();
@@ -825,11 +836,15 @@
       [['header', 'GetHeader'], ['footer', 'GetFooter']].forEach(function (hf) {
         ['default', 'title'].forEach(function (kind) {
           if (kind === 'title' && !attempt(function () { return sec.Section.Get_TitlePage(); }, false)) return;
-          var content = attempt(function () { return sec[hf[1]](kind, false); }, null); // false: do not create one
-          if (!content) return;
-          var text = attempt(function () { return textOf(content); }, '');
-          if (text.trim() && (res[hf[0]] || '').indexOf(text) === -1) res[hf[0]] = (res[hf[0]] ? res[hf[0]] + '\n' : '') + text;
-          if (attempt(function () { return hasMedia(content); }, false)) res[hf[0] + 'Media'] = true;
+          // What cannot be read may be the letterhead of the teacher: it is not the same as nothing.
+          try {
+            var content = sec[hf[1]](kind, false); // false: do not create one
+            if (!content) return;
+            var text = textOf(content);
+            if (!text.trim() && some(content, hasField)) text = '1';
+            if (text.trim() && (res[hf[0]] || '').indexOf(text) === -1) res[hf[0]] = (res[hf[0]] ? res[hf[0]] + '\n' : '') + text;
+            if (drawingsOf(content).length || some(content, function (el) { return drawingsOf(el).length > 0; })) res[hf[0] + 'Media'] = true;
+          } catch (e) { res.unread = true; }
         });
       });
       var borders = attempt(function () { return sec.Section.Borders; }, null) || {};
@@ -1205,11 +1220,14 @@
 
   /** Error text when args would change what belongs to the teacher, else ''. */
   function ownParts(args, look) {
-    if (!look || !(look.own || look.letterhead)) return '';
-    var names = ['header', 'footer', 'logo', 'page_numbers'].concat(look.own ? ['margins_cm', 'theme'] : []);
+    var unread = !look || look.unread; // then nobody knows whether there is a letterhead
+    if (!unread && !look.own && !look.letterhead) return '';
+    var names = ['header', 'footer', 'logo', 'page_numbers'].concat(look && look.own ? ['margins_cm', 'theme'] : []);
     var asked = names.filter(function (k) { return args[k] && !(k === 'theme' && args.theme === 'document'); });
     if (!asked.length) return '';
-    return 'Nothing was changed: this document has its own ' + (look.letterhead ? 'header or footer' : 'design') + ' (' + asked.join(', ') + ' would change it). ' +
+    var why = look && look.letterhead ? 'this document already has a header or footer that is not from this assistant'
+      : look && look.own ? 'this document has its own design' : 'the header and footer of this document could not be read, there may be some of the teacher\'s own';
+    return 'Nothing was changed: ' + why + ' (' + asked.join(', ') + ' would change it). ' +
       'Leave it as it is and go on without setup_page. Only when the user asked for exactly this change: call setup_page again with overwrite_own: true.';
   }
 
@@ -1288,7 +1306,7 @@
     ['header', 'footer'].forEach(function (k, i) {
       if (!req[k]) return;
       var runs = [].concat.apply([], req[k].map(function (p) { return p.runs; }));
-      parts[i] = window.WorksheetOwnDesign.fingerprint(runs.map(function (r) { return r.text || ''; }).join(''), runs.some(function (r) { return !!r.image; }));
+      parts[i] = window.WorksheetOwnDesign.fingerprint(runs.map(function (r) { return r.pageNum || r.pagesCount ? '1' : r.text || ''; }).join(''), runs.some(function (r) { return !!r.image; }));
     });
     return parts.join(' ');
   }

@@ -80,6 +80,54 @@ test('a sentence about a task is not a task header', () => {
   assert.equal(own.derive(sample([p('Aufgabe 3 fand ich gestern besonders schwer, weil der Text so lang war und ich nicht fertig wurde.')])).task, null);
 });
 
+test('a sentence, a timetable, chapters and a list of points are no tasks', () => {
+  const bold = { ...BODY, b: true };
+  const heading = (text, level = 2) => p([run(text, bold)], { style: `Heading ${level}`, level });
+  const cell = (text, index = 1) => p([run(text, bold)], { inTable: true, index });
+  for (const [what, list] of Object.entries({
+    sentences: [p('Aufgabe 3 fand ich schwer.'), p('Station 4 ist heute geschlossen.')],
+    'bold sentence': [p([run('Station 4 ist heute geschlossen.', bold)])],
+    timetable: [cell('1. Stunde'), cell('Mathematik'), cell('2. Stunde'), cell('Deutsch')],
+    'lessons as headings': [p([run('1. Stunde', bold)]), p('Wir lesen.'), p([run('2. Stunde', bold)])],
+    history: [heading('1. Weltkrieg'), p('Er begann 1914.'), heading('2. Weltkrieg')],
+    chapters: [p([run('Einleitung', bold)], { level: 1, auto: '%1' }), p([run('Ziele', bold)], { level: 2, auto: '%1.%2' }), p([run('Methoden', bold)], { level: 1, auto: '%1' })],
+  })) {
+    const d = own.derive(sample([p('Ein ganz normaler Text steht hier und ist lang genug.'), ...list]));
+    assert.deepEqual([d.task, d.own], [null, false], what);
+  }
+  for (const list of [
+    [p('Aufgabe 1 Lies den Text.'), p('Aufgabe 2 (4 P.)')],
+    [heading('1. Lies den Text'), p('Der Igel lebt im Garten.'), heading('2. Rechne aus')],
+    [p([run('Hörverstehen (5 Punkte)', bold)], { auto: '%1.' }), p('Der Igel lebt im Garten.'), p([run('Leseverstehen (5 Punkte)', bold)], { auto: '%1.' })],
+  ]) assert.ok(own.derive(sample([p('Ein ganz normaler Text steht hier und ist lang genug.'), ...list])).task, list[0].text);
+});
+
+test('a table of points does not decide how tasks look', () => {
+  const points = ['Aufgabe 1', 'Aufgabe 2', 'Aufgabe 3', 'Summe'].map((text) => p(text, { inTable: true, index: 0 }));
+  const d = own.derive(sample([...points, p([run('Aufgabe 1:', LABEL), run(' Lies den Text.')], { index: 2 }), p('Der Igel lebt im Garten.', { index: 3 })]));
+  assert.deepEqual([d.task.after, d.task.label.u, d.task.sameLine], [':', true, true]);
+  assert.equal(own.derive(sample([...points, p('Der Igel lebt im Garten.', { index: 3 })])).task, null);
+});
+
+test('outline: the tasks and headings of the sheet', () => {
+  const s = sample([p([run('Der Igel', { ...BODY, b: true, size: 16 })]), p([run('Station 1:', LABEL), run(' Lies.')]), p('Der Igel lebt im Garten.'), p([run('Station 2:', LABEL), run(' Male.')])]);
+  const { tasks, headings } = own.outline(s);
+  assert.deepEqual(tasks.map((t) => [t.index, t.number, t.after, t.rest]), [[s.paragraphs[1].index, '1', ':', 'Lies.'], [s.paragraphs[3].index, '2', ':', 'Male.']]);
+  assert.deepEqual(headings, [s.paragraphs[0]]);
+  assert.deepEqual(own.outline(null), { tasks: [], headings: [] });
+});
+
+test('heading levels keep their styles', () => {
+  const h = (text, level, size) => p([run(text, { ...BODY, b: true, size })], { style: `Heading ${level}`, level });
+  const styled = own.derive(sample([h('Der Igel', 1, 18), h('Nahrung', 2, 14), p('Der Igel frisst Käfer.'), h('Feinde', 2, 14)]));
+  const styles = (d) => [1, 2, 3].map((level) => layout.compose([{ type: 'heading', level, text: 'Neu' }], { theme: own.theme(d) }).elements[0].style);
+  assert.deepEqual(styles(styled), ['Heading 1', 'Heading 2', 'Heading 3']);
+  const typed = own.derive(sample([p([run('Der Igel', { ...BODY, b: true, size: 18 })]), p([run('Nahrung', { ...BODY, b: true })]), p('Der Igel frisst Käfer.')]));
+  assert.deepEqual(styles(typed), [undefined, undefined, undefined]);
+  const later = own.merge(own.derive(sample([], { border: { color: '#000000', size: 4 } })), { ...styled, own: true });
+  assert.deepEqual(styles(later), ['Heading 1', 'Heading 2', 'Heading 3']);
+});
+
 test('our own task headers (with a badge) are not copied', () => {
   assert.equal(own.derive(sample([{ ...task(1), task: true }])).task, null);
 });
@@ -97,6 +145,13 @@ test('letterhead: header or footer with content, but not the ones the assistant 
   assert.equal(own.derive(sample([p('')], { footer: 'Seite 1', mine: `${own.fingerprint('Musterschule')} -` })).own, true, 'the footer is not the one of the assistant');
   assert.equal(own.fingerprint('Musterschule\tKlasse 3'), own.fingerprint(' Musterschule Klasse 12\n'), 'the editors deliver tabs and lines differently');
   assert.ok(mine.length < 60);
+});
+
+test('a footer with nothing but a page number belongs to the teacher', () => {
+  const footer = (mine) => own.derive(sample([], { footer: '3', mine })).letterhead;
+  assert.equal(footer(null), true);
+  assert.equal(footer('abc-3 -'), true);
+  assert.equal(footer(`abc-3 ${own.fingerprint('1')}`), false);
 });
 
 test('a page border is an own design, two typed lines are not', () => {
@@ -288,4 +343,6 @@ test('the look stays known after the old content was deleted', () => {
   assert.equal(other.task.before, 'Übung ', 'what the document shows counts');
   const none = own.derive(sample([p('')]));
   assert.equal(own.merge(none, null), none);
+  const letterhead = own.derive(sample([p('')], { header: 'Musterschule' }));
+  assert.equal(own.merge(none, letterhead).own, false, 'the user wanted another header');
 });

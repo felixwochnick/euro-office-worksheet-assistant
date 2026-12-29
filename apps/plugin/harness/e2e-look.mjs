@@ -40,6 +40,7 @@ await withHarness(async ({ origin, browser, startServer, open }) => {
         if (k === 'sheet') M.openDocument({ elements: [M.formatted([['Der Igel', { b: true, size: 20 }]], { SetJc: 'center' }), M.para('Der Igel lebt im Garten und frisst Käfer.', 'Normal'), task(1, 'Lies den Text.'), task(2, 'Male einen Igel.'), M.para('', 'Normal')], ...letterhead });
         else M.openDocument({ elements: [M.para('', 'Normal')], ...(k === 'template' ? letterhead : {}) });
       }, kind),
+      unreadable: (on) => app.page.evaluate((v) => { window.HarnessMock.state.unreadable = v; }, on),
       /** [{ text, runs: [[text, bold, underlined, font]], badge }] of the paragraphs, and what is around them */
       look: () => app.page.evaluate(() => {
         const s = window.HarnessMock.state;
@@ -86,6 +87,7 @@ await withHarness(async ({ origin, browser, startServer, open }) => {
     return {
       page, panel: page, errors, context, call: tools(port),
       start: (kind) => page.evaluate(([xml, parts]) => window.WordMock.open(xml, parts), documents[kind]),
+      unreadable: (on) => page.evaluate((v) => { window.WordMock.options.unreadable = v; }, on),
       look: () => page.evaluate(() => {
         const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
         const root = (part) => new DOMParser().parseFromString(window.WordMock.xml(part), 'text/xml').documentElement;
@@ -105,7 +107,7 @@ await withHarness(async ({ origin, browser, startServer, open }) => {
   }
 
   const scenario = (name, connect) => async () => {
-    const { page, panel, errors, context, call, start, look } = await connect();
+    const { page, panel, errors, context, call, start, look, unreadable } = await connect();
     const ok = async (tool, args) => { const r = await call(tool, args); assert.ok(!r.failed, `${name}, ${tool}: ${r.text}`); return r; };
     /** Another document: with a new panel, which knows nothing about the one before. */
     const another = async (kind) => { await page.reload(); await panel.locator('#ai-state[data-state="connected"]').waitFor(); await start(kind); };
@@ -144,8 +146,13 @@ await withHarness(async ({ origin, browser, startServer, open }) => {
     for (const args of [{ header: { left: 'Andere Schule' } }, { page_numbers: true }, { margins_cm: 1 }, { theme: 'modern' }]) {
       const refused = await call('setup_page', args);
       assert.equal(refused.failed, true, JSON.stringify(args));
-      assert.match(refused.text, /Nothing was changed: this document has its own/);
+      assert.match(refused.text, /Nothing was changed: this document already has a header or footer/);
     }
+    // nothing would replace the old content: it stays
+    const nothing = await call('replace_elements', { from: 0, to: 0, blocks: [{ type: 'name_line' }] });
+    assert.equal(nothing.failed, true);
+    assert.match(nothing.text, /Nothing was changed.*name_line left out/);
+    assert.deepEqual((await look()).paragraphs, now.paragraphs);
     now = await look();
     assert.deepEqual([now.header, now.footer, now.margins, now.props], [before.header, before.footer, before.margins, before.props]);
 
@@ -194,6 +201,13 @@ await withHarness(async ({ origin, browser, startServer, open }) => {
     assert.match(now.header, /Schule B/);
     assert.equal(now.props.WorksheetTheme, 'classic');
     assert.ok(now.paragraphs.some((x) => x.badge));
+    // a header that cannot be read may be the one of a teacher
+    await unreadable(true);
+    const unread = await call('setup_page', { header: { left: 'Schule C' } });
+    await unreadable(false);
+    assert.equal(unread.failed, true);
+    assert.match(unread.text, /Nothing was changed: the header and footer of this document could not be read/);
+    assert.match((await look()).header, /Schule B/);
     console.log(`ok - ${name}: a new sheet of the assistant can be changed freely`);
 
     assert.deepEqual(errors, []);

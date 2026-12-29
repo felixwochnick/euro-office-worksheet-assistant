@@ -423,6 +423,7 @@ test('formatting: one task header looks different from the others', () => {
   assert.equal(look(looks([aufgabe(1), aufgabe(2, ARIAL)]))[0].element_index, 1);
   assert.match(look(looks([aufgabe(1), aufgabe(2), ['Lies den Text.', { task: true }]]))[0].message, /badge/);
   assert.match(look(looks([aufgabe(1), aufgabe(2), [[['Aufgabe 3)', LABEL], [' Male.', ARIAL]]]]))[0].message, /"\)" instead of ":"/);
+  assert.deepEqual(look(looks([aufgabe(1), aufgabe(2), aufgabe(3, ARIAL), aufgabe(4, ARIAL)])), [], 'half of them');
 });
 
 test('formatting: task headers that differ on purpose are left alone', () => {
@@ -466,6 +467,42 @@ test('formatting: wider than the page', () => {
   assert.match(picture()[0].message, /picture in element 0/);
   assert.deepEqual(picture({ floating: true }), [], 'a background');
   assert.deepEqual(look(looks([['', { media: true, widthMm: 200 }]], { widestMm: 247 })), [], 'a page in landscape');
+});
+
+test('solutions under a heading that was formatted by hand', () => {
+  const heading = (text, format) => [[[text, { ...ARIAL, b: true, size: 14, ...format }]]];
+  const sheet = (...rest) => wc.check(looks([heading('Merke'), SENTENCE, aufgabe(1), '__________', aufgabe(2), '__________', ...rest]));
+  const answers = [aufgabe(1, ARIAL), aufgabe(2, ARIAL)];
+  for (const title of ['Lösungen', 'Lösung']) {
+    const r = sheet(heading(title), ...answers);
+    assert.equal(r.stats.tasks, 2, title);
+    assert.deepEqual(r.issues.filter((x) => /task_numbering|task_look|solutions/.test(x.code)), [], title);
+  }
+  // the tasks go on, or it is the label above the space for an answer: no solutions section
+  assert.equal(sheet(heading('Lösungen'), aufgabe(3), '__________').stats.tasks, 3);
+  assert.equal(codes(sheet(heading('Lösung'), '__________')).includes('solutions_incomplete'), false);
+});
+
+test('tasks of the teacher in other words: numbered, with space for writing', () => {
+  const station = (n) => [[[`Station ${n}:`, LABEL], [' Schreibe drei Sätze.', ARIAL]]];
+  const number = (n) => [[[`${n}.`, LABEL], [' Schreibe drei Sätze.', ARIAL]]];
+  for (const task of [station, number]) {
+    const r = wc.check(looks([SENTENCE, task(1), '__________', '__________', task(2)]));
+    assert.deepEqual(r.tasks.map((t) => [t.number, t.title]), [['1', 'Schreibe drei Sätze.'], ['2', 'Schreibe drei Sätze.']]);
+    assert.deepEqual(r.issues.filter((x) => x.code === 'no_workspace').map((x) => x.element_index), [4]);
+  }
+  assert.ok(codes(wc.check(looks([SENTENCE, station(1), '____', station(3), '____']))).includes('task_numbering'));
+});
+
+test('formatting: a table of points does not decide how task headers look', () => {
+  const cell = (text) => [[[text, ARIAL]], { inTable: true, index: 9 }];
+  assert.deepEqual(look(looks([aufgabe(1), aufgabe(2), aufgabe(3), cell('Aufgabe 1'), cell('Aufgabe 2'), cell('Aufgabe 3'), cell('Summe')])), []);
+});
+
+test('formatting: small grey captions are no mistake', () => {
+  const caption = (format) => look(looks([SENTENCE, SENTENCE, SENTENCE, [[['Ein Igel auf der Wiese im Herbst kurz vor dem Winterschlaf', { ...ARIAL, size: 10, ...format }]]]])).map((x) => x.code);
+  assert.deepEqual(caption({ color: '#555555' }), []);
+  assert.deepEqual(caption(), ['size_mix']);
 });
 
 test('a title that was formatted by hand', () => {

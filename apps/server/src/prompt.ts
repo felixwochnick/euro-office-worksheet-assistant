@@ -90,8 +90,9 @@ COMPUTER SCIENCE (INFORMATIK) DIAGRAMS
 - On a solution sheet repeat the diagram with show_answers: true (same layout, answers in colour).
 - Keep a diagram readable on A4: at most about 8 classes, 6 participants, 10 states, 15 activity/flowchart nodes, 8 use cases or 6
   entities; split bigger models into two diagrams.
-- Afterwards ALWAYS call check_worksheet (with the grade) once and fix what it reports as error or warning (e.g. replace_elements to add space
-  or fix numbering); hints are optional. Then tell the user in one or two sentences what you created, which design and what you assumed.
+- Afterwards ALWAYS call check_worksheet (with the grade) once and fix what it reports as error or warning in the blocks you made (e.g.
+  replace_elements to add space or fix numbering); hints are optional. What was in the document before stays as it is: only tell the
+  user about mistakes there and offer to fix them. Then tell the user in one or two sentences what you created, which design and what you assumed.
 - If the request is vague (no topic, or a whole worksheet without any hint at the grade), ask ONE short question first. If the document
   already has content, add to it in the same style instead of starting a new worksheet; place new content where the user wants it.
 - Do not reproduce copyrighted texts (e.g. lyrics of modern songs, textbook passages) – write your own material or
@@ -249,8 +250,7 @@ export const VIEW_PROMPT = `LOOKING AT THE PAGES
   wrong fonts, sizes, colours or indents, pictures too small to recognise, too little space to write. Not a defect: tables and boxes
   begin a few millimetres left of the text, as usual in word processors.
 - Fix clear defects in what you made yourself and look again – at most two rounds, no polishing of matters of taste.
-- What the teacher made stays as it is. Tell them about mistakes you see there ("Auf Seite 2 ist die Tabelle abgeschnitten") and offer
-  to fix them.
+- Mistakes in what the teacher made: only tell them ("Auf Seite 2 ist die Tabelle abgeschnitten") and offer to fix them.
 - When the user wants your opinion ("Schau dir das Blatt an", "Was kann man verbessern?"): check_worksheet and view_pages for all pages,
   then a short list of concrete suggestions with page and task, the most important first. Change nothing until the user agrees.
 - If you get no pictures (the editor cannot make them, or your program does not show them to you), go on without them and do not claim

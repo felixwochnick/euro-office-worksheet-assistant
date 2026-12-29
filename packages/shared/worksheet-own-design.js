@@ -8,10 +8,11 @@
  *   fingerprint(text, media)        recognises a header or footer that the assistant wrote itself (numbers do not count)
  *   merge(design, earlier)          what the document no longer shows: its old content was deleted to make room for new
  *   taskPattern(text)               "Aufgabe 1: Lies …" -> { before, number, after, gap, rest, word } or null
+ *   outline(sample)                 { tasks: [{ paragraph, index, number, after, rest, label }], headings: [paragraph] } as they were typed
  *
  * sample (made by cmdSample in apps/plugin/src/js/blocks.js for Euro-Office and by worksheet-docx-read.js for Word):
  *   { header, footer: text or null, headerMedia, footerMedia: pictures or shapes in them, border: { color, size } or null (page
- *     border), textWidthMm, widestMm? (several sections: the widest one), mine: stored fingerprints "header footer" or null, defaults: { font, size, line?, after? } of the document's normal text,
+ *     border), textWidthMm, widestMm? (several sections: the widest one), mine: stored fingerprints "header footer" or null, unread? (header or footer could not be read), defaults: { font, size, line?, after? } of the document's normal text,
  *     headings: [format of "Heading 1", 2, 3 or null when the document has no such style],
  *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor: true or its
  *         pattern, "Aufgabe %1:"), task? (header with our badge), media?, widthMm?, floating?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
@@ -32,6 +33,16 @@
   var FORMAT = ['b', 'i', 'u', 'color', 'size', 'font'];
   var PROPS = ['jc', 'before', 'after', 'line', 'indLeft', 'indFirst', 'shd', 'borders', 'tabs'];
   var MAX_SENTENCE = 80;
+  /** Tables whose longest text is shorter hold values (points, a timetable), not the tasks of a sheet. */
+  var MIN_TASK_TABLE = 25;
+  var POINTS = /\d\s*(?:P\.?|Pkt\.?|Punkte?|points?|pts?\.?|BE)(?![A-Za-zÄÖÜäöüß])/i;
+  var INSTRUCTION = new RegExp('(?:^|[^A-Za-zÄÖÜäöüß])(?:' + [
+    '(?:lies|lest|gib|sprich|schau|hör|schreib|mal)[et]?', '[a-zäöü]+en Sie',
+    '(?:(?:be|er|auf|ab|unter|ver|um)?(?:schreib|rechn|antwort|stimm|gründ|gänz|klär|trag|such|find|zeichn|gleich|streich|kreis|bind|setz|füll|vollständig)|' +
+      'nenn|kreuz|ordn|mark|markier|lös|bild|übersetz|notier|betracht|spiel|kleb|schneid|form|formulier|überleg|diskutier|sortier|zähl|mess|vermut)(?:e|t|et)',
+    'read', 'write', 'complete', 'draw', 'match', 'fill', 'find', 'answer', 'explain', 'describe', 'listen', 'look', 'circle', 'underline',
+    'translate', 'calculate', 'solve', 'compare', 'tick', 'choose', 'label', 'discuss'
+  ].join('|') + ')(?![A-Za-zÄÖÜäöüß])', 'i');
 
   // ---------------------------------------------------------------------------
   // Colours
@@ -99,6 +110,7 @@
   function fingerprint(text, media) {
     var t = str(text).replace(/[\d\s]+/g, '');
     var h = 5381;
+    if (!t && !media && str(text).trim()) return '#'; // only a page number
     for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
     return (t || media ? h.toString(36) + '-' + t.length : '-') + (media ? '+' : '');
   }
@@ -125,36 +137,57 @@
       (f.size && body.size ? f.size >= body.size + 1 : false);
   }
 
+  /** Does a line that only starts with a number ask for something ("1. Lies den Text")? "1. Weltkrieg" and "1. Stunde" do not. */
+  function asks(header) {
+    return (!!header.text && key(header.text) !== key(header.label)) || /[.!?:]$/.test(header.m.rest) || POINTS.test(header.m.rest) || INSTRUCTION.test(header.m.rest);
+  }
+
+  /** What the editor numbers: "Aufgabe %1:" as if it was typed, null for chapters (1.1) and others. */
+  function autoPattern(p) {
+    var a = p.auto === true ? [null, '', '.'] : /^([^%]*)%1([^%]*)$/.exec(p.auto);
+    var rest = str(p.text).trim();
+    if (!a || !rest) return null;
+    var word = WORD_TASK.test(a[1] + '1');
+    if (!word && hasLetters(a[1])) return null;
+    return { before: a[1], number: null, after: a[2], gap: p.indFirst < 0 ? '\t' : ' ', rest: rest, word: word };
+  }
+
   function findTasks(paragraphs, body) {
     var words = [];
     var numbers = [];
+    var longest = {};
+    paragraphs.forEach(function (p) { if (p.inTable) longest[p.index] = Math.max(longest[p.index] || 0, str(p.text).trim().length); });
     paragraphs.forEach(function (p) {
-      if (p.task) return;
-      var m = taskPattern(p.text);
-      if (!m && p.auto && str(p.text).trim()) {
-        var a = /^([^%]*)%1([^%]*)$/.exec(p.auto) || [null, '', '.'];
-        m = { before: a[1], number: null, after: a[2], gap: p.indFirst < 0 ? '\t' : ' ', rest: str(p.text).trim(), word: WORD_TASK.test(a[1] + '1') };
-      }
+      if (p.task || (p.inTable && longest[p.index] < MIN_TASK_TABLE)) return;
+      var m = taskPattern(p.text) || (p.auto ? autoPattern(p) : null);
       if (!m) return;
       var start = str(p.text).length - str(p.text).replace(/^\s+/, '').length;
       var restAt = m.rest ? str(p.text).indexOf(m.rest, m.number === null ? 0 : start + m.before.length + m.number.length) : -1;
       var label = formatAt(p, start);
       if (!label) return;
       var header = { p: p, m: m, label: label, text: restAt >= 0 ? formatAt(p, restAt) : null };
-      var distinct = standsOut(label, body, p.level);
       if (m.word) {
-        // "Aufgabe 3 fand ich schwer …" is a sentence.
-        if (m.after.trim() || !m.rest || distinct || str(p.text).length <= MAX_SENTENCE) words.push(header);
-      } else if (distinct) numbers.push(header);
+        // "Aufgabe 3 fand ich schwer." is a sentence, "Aufgabe 3 Lies den Text" and "Aufgabe 3 (4 P.)" are not.
+        var title = /^[A-ZÄÖÜ(\[\d]/.test(m.rest) && (standsOut(label, body, p.level) || str(p.text).length <= MAX_SENTENCE);
+        if (m.after.trim() || !m.rest || title || (header.text && key(header.text) !== key(label))) words.push(header);
+      } else if (standsOut(label, body, p.level)) numbers.push(header);
     });
-    if (words.length) return words;
-    // Numbers alone are a list, unless they look like headers and count up from 1.
-    var expected = 1;
-    var counted = numbers.filter(function (h) {
-      if (h.m.number === null || parseInt(h.m.number, 10) === expected) { expected++; return true; }
-      return false;
-    });
-    return counted.length >= 2 ? counted : [];
+    // Numbers alone are a list, unless they look like headers, count up from 1 and ask for something. Next to tasks with our badge
+    // they are the questions of a multiple choice.
+    if (paragraphs.some(function (p) { return p.task; })) numbers = [];
+    function counted(list) {
+      var expected = 1;
+      var found = list.filter(function (h) {
+        if (h.m.number === null || parseInt(h.m.number, 10) === expected) { expected++; return true; }
+        return false;
+      });
+      return found.length >= 2 && found.filter(asks).length * 2 >= found.length ? found : [];
+    }
+    function outside(h) { return !h.p.inTable; }
+    function inside(h) { return !!h.p.inTable; }
+    // Tasks in tables only count when there are no others: "Aufgabe 1 | Aufgabe 2 | Summe" lists the tasks of the sheet.
+    return [words.filter(outside), counted(numbers.filter(outside)), words.filter(inside), counted(numbers.filter(inside))]
+      .filter(function (list) { return list.length; })[0] || [];
   }
 
   function taskLook(headers) {
@@ -173,16 +206,8 @@
     return runs.every(function (r) { return key(format(r)) === first; }) ? format(runs[0]) : null;
   }
 
-  function derive(sample) {
-    var s = sample || {};
-    var paragraphs = (s.paragraphs || []).filter(Boolean);
-    var defaults = s.defaults || {};
-    var header = str(s.header).trim();
-    var footer = str(s.footer).trim();
-    var mine = str(s.mine).split(' ');
-    function foreignPart(text, media, i) { return !!(text || media) && fingerprint(text, media) !== mine[i]; }
-    var letterhead = foreignPart(header, s.headerMedia, 0) || foreignPart(footer, s.footerMedia, 1);
-
+  /** The format of the text: { format, written (false: nothing is written yet, it is the one of an empty paragraph) }. */
+  function bodyOf(paragraphs, defaults) {
     var letters = [];
     paragraphs.forEach(function (p) {
       if (p.level) return;
@@ -193,7 +218,44 @@
     var written = mostCommon(letters);
     var body = written || format(blank ? blank.mark : null);
     if (body.size === null) body.size = defaults.size || null;
+    return { format: body, written: !!written };
+  }
 
+  /** The format of a short paragraph that stands out as a whole, else null. */
+  function headingFormat(p, headers, body) {
+    var text = str(p.text).trim();
+    if (p.inTable || p.task || !hasLetters(text) || text.length > 100 || headers.indexOf(p) >= 0 || NAME_FIELD.test(text)) return null;
+    var f = wholeFormat(p);
+    return f && standsOut(f, body, p.level) ? f : null;
+  }
+
+  function outline(sample) {
+    var paragraphs = ((sample && sample.paragraphs) || []).filter(function (p) { return p && typeof p === 'object'; });
+    var body = bodyOf(paragraphs, (sample && sample.defaults) || {}).format;
+    var found = findTasks(paragraphs, body);
+    var headers = found.map(function (h) { return h.p; });
+    var count = 0;
+    return {
+      tasks: found.map(function (h) {
+        count = h.m.number === null ? count + 1 : parseInt(h.m.number, 10);
+        return { paragraph: h.p, index: h.p.index, number: h.m.number === null ? String(count) : h.m.number, after: h.m.after.trim(), rest: h.m.rest, label: h.label };
+      }),
+      headings: paragraphs.filter(function (p) { return headingFormat(p, headers, body); })
+    };
+  }
+
+  function derive(sample) {
+    var s = sample || {};
+    var paragraphs = (s.paragraphs || []).filter(Boolean);
+    var defaults = s.defaults || {};
+    var header = str(s.header).trim();
+    var footer = str(s.footer).trim();
+    var mine = str(s.mine).split(' ');
+    function foreignPart(text, media, i) { return !!(text || media) && fingerprint(text, media) !== mine[i]; }
+    var letterhead = foreignPart(header, s.headerMedia, 0) || foreignPart(footer, s.footerMedia, 1);
+
+    var text = bodyOf(paragraphs, defaults);
+    var body = text.format;
     var tasks = findTasks(paragraphs, body);
     var headers = tasks.map(function (t) { return t.p; });
     var firstTask = headers.length ? paragraphs.indexOf(headers[0]) : -1;
@@ -202,18 +264,23 @@
     var title = null;
     var headings = [];
     paragraphs.forEach(function (p, i) {
-      var text = str(p.text).trim();
-      if (p.inTable || p.task || !hasLetters(text) || text.length > 100 || headers.indexOf(p) >= 0 || NAME_FIELD.test(text)) return;
-      var f = wholeFormat(p);
-      if (!f || !standsOut(f, body, p.level)) return;
+      var f = headingFormat(p, headers, body);
+      if (!f) return;
       var h = { p: p, f: f };
       if (i < 8 && (firstTask < 0 || i < firstTask) && (!title || (f.size || 0) > (title.f.size || 0))) {
         if (title) headings.push(title);
         title = h;
-      } else if (text.length <= MAX_SENTENCE) headings.push(h);
+      } else if (str(p.text).trim().length <= MAX_SENTENCE) headings.push(h);
     });
-    var headingFormat = mostCommon(headings.map(function (h) { return { value: h.f, weight: 1 }; }));
-    var heading = headingFormat && headings.filter(function (h) { return key(h.f) === key(headingFormat); })[0];
+    function common(list) {
+      var f = mostCommon(list.map(function (h) { return { value: h.f, weight: 1 }; }));
+      var first = f && list.filter(function (h) { return key(h.f) === key(f); })[0];
+      return first ? look(first.p, first.f) : null;
+    }
+    // Every level has a look of its own when the sheet uses heading styles; headings formatted by hand have one for all.
+    var withStyle = headings.concat(title || []).filter(function (h) { return h.p.level && !/^tite?l/i.test(str(h.p.style)); });
+    var levels = [1, 2, 3].map(function (n) { return common(withStyle.filter(function (h) { return Math.min(h.p.level, 3) === n; })); });
+    var heading = headings.some(function (h) { return h.p.level; }) ? null : common(headings);
 
     var colours = [];
     if (title) colours.push({ value: title.f.color, weight: 2 });
@@ -239,7 +306,7 @@
 
     return {
       own: !!(letterhead || s.border || task),
-      letterhead: letterhead,
+      letterhead: letterhead, unread: !!s.unread,
       header: header, footer: footer, headerMedia: !!s.headerMedia, footerMedia: !!s.footerMedia, border: s.border || null,
       nameIn: NAME_FIELD.test(header) || NAME_FIELD.test(footer) ? 'header' : nameParagraph ? 'body' : null,
       nameLine: nameParagraph && /_{3,}|\.{4,}|…/.test(nameParagraph.text)
@@ -248,10 +315,10 @@
       size: body.size && body.size !== defaults.size ? body.size : null,
       line: line && line.rule === 'auto' ? line.value : null,
       after: spacing('after'),
-      body: body, written: !!written,
+      body: body, written: text.written,
       accent: accent || null,
       title: title ? look(title.p, title.f) : null,
-      heading: heading ? look(heading.p, heading.f) : null,
+      heading: heading, headings: levels,
       styled: styled,
       task: task,
       table: foreign.length ? { border: foreign[0].border, head: foreign[0].head || null } : null
@@ -260,10 +327,12 @@
 
   /** The assistant often deletes the old content before it inserts the new one: the look of it is still wanted. */
   function merge(design, earlier) {
-    if (!earlier || !earlier.own) return design;
+    // Header and border are still there when they are wanted: only the tasks go with the content.
+    if (!earlier || !earlier.own || !(design.own || earlier.task)) return design;
     var out = {};
     Object.keys(design).forEach(function (k) { out[k] = design[k]; });
     ['task', 'title', 'heading', 'nameLine', 'table', 'accent'].forEach(function (k) { if (!out[k]) out[k] = earlier[k]; });
+    out.headings = design.headings.map(function (h, i) { return h || earlier.headings[i]; });
     if (!design.written) ['font', 'size', 'line', 'after', 'body', 'written'].forEach(function (k) { out[k] = earlier[k]; });
     out.own = true;
     return out;
@@ -329,5 +398,5 @@
       'Leave out: ' + omit.join('; ') + '. Do not change header, footer, border, margins or design unless the user asks for exactly that.';
   }
 
-  return { derive: derive, merge: merge, theme: theme, describe: describe, fingerprint: fingerprint, taskPattern: taskPattern };
+  return { derive: derive, merge: merge, theme: theme, describe: describe, fingerprint: fingerprint, taskPattern: taskPattern, outline: outline };
 });

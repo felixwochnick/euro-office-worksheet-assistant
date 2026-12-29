@@ -195,8 +195,10 @@
     c.body = { font: theme.font, size: theme.size, color: theme.colors.text };
     c.small = { font: theme.font, size: theme.sizes.small, color: theme.colors.muted };
     c.muted = { font: theme.font, size: theme.size, color: theme.colors.muted };
+    /** The headings of this level in the document (or those formatted by hand, which have no level), if there are any. */
+    c.headingLook = function (level) { return own ? own.headings[level - 1] || own.heading : null; };
     c.headingBase = function (level) {
-      if (own && own.heading) return exact(own.heading.run);
+      if (c.headingLook(level)) return exact(c.headingLook(level).run);
       if (own && (own.font || own.size || !own.styled[level - 1])) {
         // Formatted by hand, or only the blue that the program brings along: the heading styles are not those of the sheet.
         return exact({ b: true, font: own.body.font, size: own.body.size ? own.body.size + [4, 2, 1][level - 1] : null, color: own.accent ? theme.colors.accent : null });
@@ -316,7 +318,8 @@
 
   builders.heading = function (b, c) {
     var level = clamp(Math.round(num(b.level, 2)), 1, 3);
-    if (c.own && c.own.heading) return [para(textRuns(b.text, c.headingBase(level)), lookProps(c.own.heading, { keepNext: true }))];
+    var look = c.headingLook(level);
+    if (look) return [para(textRuns(b.text, c.headingBase(level)), lookProps(look, { keepNext: true }))];
     var props = { style: 'Heading ' + level, keepNext: true };
     if (c.theme.id !== 'document') {
       props.before = level === 1 ? 120 : 240;
@@ -832,7 +835,10 @@
   builders.reading_text = function (b, c) {
     var t = c.theme;
     var out = [];
-    if (b.title) out.push(para(textRuns(b.title, c.headingBase(3)), { keepNext: true, after: 80, style: 'Heading 3' }));
+    if (b.title) {
+      var look = c.headingLook(3);
+      out.push(para(textRuns(b.title, c.headingBase(3)), look ? lookProps(look, { keepNext: true }) : { keepNext: true, after: 80, style: 'Heading 3' }));
+    }
     var numbers = b.line_numbers !== false;
     var every = clamp(Math.round(num(b.every, 5)), 1, 10);
     var size = t.size || 11;

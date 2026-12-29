@@ -112,6 +112,7 @@
   /** margin: the header or footer, whose content Word delivers as the body of a document. */
   function getOoxml(margin) {
     function content() {
+      if (margin && options.unreadable) throw fail('GeneralException');
       return margin ? '<w:document xmlns:w="' + W + '"><w:body>' + kids(margin).map(serialize).join('') + '</w:body></w:document>' : documentXml(options.exportTail);
     }
     function part(name, type, xml) { return '<pkg:part pkg:name="' + name + '" pkg:contentType="' + type + '"><pkg:xmlData>' + xml + '</pkg:xmlData></pkg:part>'; }

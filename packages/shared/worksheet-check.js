@@ -2,7 +2,7 @@
  * worksheet-check.js – deterministic quality check of a worksheet (MIT License).
  *
  * Used by both the editor plugin (browser, global `WorksheetCheck`) and the proxy
- * (Node.js, CommonJS `require`). Keep it dependency-free and ES2015-compatible.
+ * (Node.js, CommonJS `require`). Keep it ES2015-compatible; it only needs worksheet-own-design.js.
  *
  * check(doc, opts) inspects a document description produced by the editor plugin
  * (doc.elements[] with index, type, text, style, is_heading, heading_level, empty, line,
@@ -16,10 +16,11 @@
  * Decisions worth knowing:
  *  - Tasks: an element with `task`, a heading "Aufgabe 3", "Übung 2b", "Task 1", "Exercise 4",
  *    "A1", "Nr. 3", or a paragraph that starts with "Aufgabe 3:" / "Task 3." (colon, period or
- *    parenthesis required). A task ends at the next task, the next heading of the same or a
+ *    parenthesis required), or one that looks like a task header of the teacher (doc.sample,
+ *    WorksheetOwnDesign.outline: "Station 1", a bold "1."). A task ends at the next task, the next heading of the same or a
  *    higher level (any heading for a paragraph task header) or a solutions heading.
  *  - Everything after a solutions heading ("Lösungen", "Erwartungshorizont", "Answer key" …)
- *    is the solutions section: no tasks, no readability statistics.
+ *    is the solutions section: no tasks, no readability statistics. It can be formatted by hand (doc.sample).
  *  - Readability (words, sentences, LIX) is computed over paragraphs that are not headings,
  *    not in the solutions section, not tables and not word banks / name lines / grade keys /
  *    self-assessments; gaps, list markers and the "Aufgabe N:" prefix are removed first.
@@ -27,15 +28,16 @@
  *  - A workspace is only required when an instruction (task header or the first two
  *    instruction paragraphs) asks for written work with an imperative verb.
  *  - Formatting: only what differs from most of the sheet is reported, never a look as such.
- *    A sheet where every task looks different, or two fonts in equal parts, are a decision.
+ *    A sheet where every task looks different, or two looks in equal parts, are a decision –
+ *    except two tasks alone: there, one of them was usually added later.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory();
+    module.exports = factory(require('./worksheet-own-design.js'));
   } else {
-    root.WorksheetCheck = factory();
+    root.WorksheetCheck = factory(root.WorksheetOwnDesign);
   }
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (OwnDesign) {
   'use strict';
 
   var SEVERITY_ORDER = { error: 0, warning: 1, hint: 2 };
@@ -161,19 +163,17 @@
       };
     }
     if (isTable(el)) return null;
-    if (isHeading(el)) {
-      m = text.match(TASK_HEADING_RE);
-      if (m) return { number: m[1] || m[2], title: null, points: null, level: headingLevel(el) };
-      return null;
+    m = text.match(isHeading(el) ? TASK_HEADING_RE : TASK_PARAGRAPH_RE);
+    if (m) return { number: m[1] || m[2], title: null, points: null, level: isHeading(el) ? headingLevel(el) : 99 };
+    if (el.written && el.written.task) {
+      return { number: el.written.task.number, title: null, points: null, level: isHeading(el) ? headingLevel(el) : 99, rest: el.written.task.rest };
     }
-    m = text.match(TASK_PARAGRAPH_RE);
-    if (m) return { number: m[1], title: null, points: null, level: 99 };
     return null;
   }
 
   /** Header text without "Aufgabe 3:", the points and the title. */
   function headerRest(el, info) {
-    var t = trimmed(el).replace(TASK_HEADING_RE, '');
+    var t = info.rest === undefined ? trimmed(el).replace(TASK_HEADING_RE, '') : info.rest;
     t = t.replace(new RegExp('[(\\[]?\\s*(?:_+\\s*\\/\\s*)?' + NUM + '\\s*' + POINTS_UNIT + '\\s*[)\\]]?', 'ig'), ' ');
     if (info.title) t = t.split(info.title).join(' ');
     return t.replace(/^[\s:.)\-–—·|]+|[\s\-–—·|]+$/g, '').replace(/\s+/g, ' ');
@@ -193,17 +193,47 @@
   // Structure: tasks and solutions
   // ---------------------------------------------------------------------------
 
+  /** The elements; `written` tells what a paragraph is by its formatting: { task: { number, rest } or null, heading }. */
   function elementsOf(doc) {
     var list = doc && Array.isArray(doc.elements) ? doc.elements : [];
-    return list.filter(function (el) { return el && typeof el === 'object'; });
+    var written = {};
+    if (doc && doc.sample) {
+      var outline = OwnDesign.outline(cleanSample(doc.sample));
+      outline.headings.forEach(function (p) { written[p.index] = { task: null, heading: true }; });
+      outline.tasks.forEach(function (t) { if (!t.paragraph.inTable) written[t.index] = { task: t, heading: false }; });
+    }
+    return list.filter(function (el) { return el && typeof el === 'object'; }).map(function (el) {
+      return !isTable(el) && written[el.index] ? Object.assign({}, el, { written: written[el.index] }) : el;
+    });
   }
+
+  function cleanSample(sample) {
+    return { paragraphs: listOf(sample.paragraphs), defaults: sample.defaults };
+  }
+
+  function listOf(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }
 
   /** Position (array index) of the solutions heading, or -1. */
   function solutionsStart(els) {
     for (var i = 0; i < els.length; i++) {
-      if (isSolutionsHeading(els[i])) return i;
+      if (isSolutionsHeading(els[i]) || isWrittenSolutionsHeading(els, i)) return i;
     }
     return -1;
+  }
+
+  /**
+   * "Lösungen" formatted by hand. It is not one when the tasks go on after it; "Lösung" alone also stands above the space
+   * for the answer in a task, so then the numbers have to start again.
+   */
+  function isWrittenSolutionsHeading(els, i) {
+    var text = trimmed(els[i]);
+    if (!els[i].written || !els[i].written.heading || text.length > 60 || !SOLUTIONS_RE.test(text) || /[:_…]|\.{3}/.test(text)) return false;
+    function numbers(list) {
+      return list.map(taskHeaderOf).filter(Boolean).map(function (t) { return parseInt(t.number, 10); }).filter(function (n) { return n > 0; });
+    }
+    var last = Math.max.apply(null, [0].concat(numbers(els.slice(0, i))));
+    var later = numbers(els.slice(i + 1));
+    return last > 0 && later.every(function (n) { return n <= last; }) && (later.length > 0 || !/^(?:Lösung|Solution)(?![A-Za-zÄÖÜäöüß])/i.test(text));
   }
 
   /** Tasks with their element ranges (positions `start`..`end` inclusive in doc.elements). */
@@ -682,7 +712,6 @@
   // Formatting (doc.sample, see worksheet-own-design.js)
   // ---------------------------------------------------------------------------
 
-  var BARE_TASK_RE = /^\s*(?:Aufgabe|Übung|Task|Exercise|Station)\s*\d+\s*$/i;
   /** Fonts that are used for single things on purpose: symbols, notes, program code, handwriting. */
   var SPECIAL_FONT_RE = /symbol|dings|dejavu|emoji|math|music|mono|courier|consolas|menlo|code|schrift|schul|script|cursive|hand/i;
 
@@ -708,17 +737,17 @@
     } };
   }
 
-  /** The visible parts of a task header, or null: { index, badge, b, i, u, color, size, font, after }. */
-  function taskLook(p) {
-    if (p.task) return { index: p.index, badge: true };
-    var text = paragraphText(p);
-    var m = (p.level ? TASK_HEADING_RE : TASK_PARAGRAPH_RE).exec(text) || BARE_TASK_RE.exec(text);
-    if (!m || /\d[a-z]/i.test(m[0])) return null; // "2a" may look different from "2"
-    var first = runsIn(p).filter(function (r) { return /\S/.test(r.text); })[0];
-    return {
-      index: p.index, badge: false, b: !!first.b, i: !!first.i, u: !!first.u, color: first.color || '#000000', size: first.size || null,
-      font: first.font || null, after: (/\d+\s*([.:)]*)/.exec(text) || ['', ''])[1]
-    };
+  /** The visible parts of the task headers: { index, badge, b, i, u, color, size, font, after }. */
+  function taskLooks(paragraphs, tasks) {
+    return paragraphs.map(function (p) {
+      if (p.task) return { index: p.index, badge: true };
+      var t = tasks.filter(function (x) { return x.paragraph === p; })[0];
+      if (!t || !/^\d+$/.test(t.number)) return null; // "2a" may look different from "2"
+      return {
+        index: p.index, badge: false, b: !!t.label.b, i: !!t.label.i, u: !!t.label.u, color: t.label.color || '#000000', size: t.label.size || null,
+        font: t.label.font || null, after: t.after
+      };
+    }).filter(Boolean);
   }
 
   /** What is different, in words; the usual look first. */
@@ -736,8 +765,8 @@
     return out;
   }
 
-  function checkTaskLook(paragraphs, add) {
-    var heads = paragraphs.map(taskLook).filter(Boolean);
+  function checkTaskLook(paragraphs, tasks, add) {
+    var heads = taskLooks(paragraphs, tasks);
     if (heads.length < 2) return;
     var usual = null;
     var count = 0;
@@ -745,7 +774,7 @@
       var same = heads.filter(function (x) { return !differences(h, x).length; }).length;
       if (same > count) { usual = h; count = same; }
     });
-    if (count < heads.length / 2) return; // every task has its own look: a decision
+    if (heads.length > 2 && count <= heads.length / 2) return; // a decision
     heads.forEach(function (h) {
       var diff = differences(usual, h);
       if (diff.length) add('warning', 'task_look', 'The task header in element ' + h.index + ' does not look like the others (such as element ' +
@@ -761,13 +790,18 @@
   }
 
   /** Paragraphs in another font or size than the text of the sheet (left over from copying). */
-  function checkText(paragraphs, add) {
-    var text = paragraphs.filter(function (p) { return !p.level && !p.task && !taskLook(p); });
+  function checkText(paragraphs, tasks, add) {
+    var text = paragraphs.filter(function (p) { return !p.level && !p.task && !tasks.some(function (t) { return t.paragraph === p; }); });
+    var colour = (prevailing([].concat.apply([], text.map(function (p) {
+      return runsIn(p).map(function (r) { return { value: r.color || 'auto', weight: letters(r.text) }; });
+    }))) || {}).value;
+    if (colour === 'auto') colour = null;
     [
       { key: 'font', code: 'font_mix', severity: 'warning', words: 3, name: function (v) { return 'the font "' + v + '"'; },
-        special: function (v) { return SPECIAL_FONT_RE.test(v); } },
+        special: function (p, v) { return SPECIAL_FONT_RE.test(v); } },
       { key: 'size', code: 'size_mix', severity: 'hint', words: 8, name: function (v) { return 'the size ' + v + ' pt'; },
-        special: function (v, usual) { return Math.abs(v - usual) < 1 || v < 10; } }
+        // small and grey: captions and sources
+        special: function (p, v, usual) { return Math.abs(v - usual) < 1 || v < 10 || (v < usual && !runsIn(p).some(function (r) { return r.color === colour; })); } }
     ].forEach(function (kind) {
       var weights = [];
       text.forEach(function (p) { runsIn(p).forEach(function (r) { weights.push({ value: r[kind.key], weight: letters(r.text) }); }); });
@@ -779,7 +813,7 @@
       var found = {};
       text.forEach(function (p) {
         var own = prevailing(runsIn(p).map(function (r) { return { value: r[kind.key], weight: letters(r.text) }; }));
-        if (!own || own.value === usual.value || kind.special(own.value, usual.value) || usual.shareOf(own.value) > 0.3) return;
+        if (!own || own.value === usual.value || kind.special(p, own.value, usual.value) || usual.shareOf(own.value) > 0.3) return;
         var bold = runsIn(p).every(function (r) { return r.b || !/\S/.test(r.text); });
         var words = wordCount(paragraphText(p));
         if (words < kind.words || (words <= 8 && (bold || ofHeadings[own.value]))) return;
@@ -806,13 +840,11 @@
     paragraphs.forEach(function (p) { if (p.media && !p.floating && !p.inTable) tooWide('picture', p); });
   }
 
-  function listOf(v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; }
-
   /** A line that is larger than the text, or bold and centred: the title of a sheet that was formatted by hand. */
   function standsOut(sample, index) {
     var paragraphs = listOf(sample && sample.paragraphs);
     var p = paragraphs.filter(function (x) { return x.index === index && !x.inTable; })[0];
-    if (!p || !wordCount(paragraphText(p)) || taskLook(p)) return false;
+    if (!p || !wordCount(paragraphText(p))) return false;
     var usual = prevailing([].concat.apply([], paragraphs.map(function (x) {
       return runsIn(x).map(function (r) { return { value: r.size, weight: letters(r.text) }; });
     })));
@@ -824,10 +856,11 @@
   function checkFormatting(els, sol, sample, add) {
     if (!sample || typeof sample !== 'object') return;
     var paragraphs = listOf(sample.paragraphs);
+    var tasks = OwnDesign.outline(cleanSample(sample)).tasks;
     checkWidth(sample, paragraphs, add);
     if (sol >= 0) paragraphs = paragraphs.filter(function (p) { return p.index < els[sol].index; });
-    checkTaskLook(paragraphs, add);
-    checkText(paragraphs, add);
+    checkTaskLook(paragraphs, tasks, add);
+    checkText(paragraphs, tasks, add);
   }
 
   // ---------------------------------------------------------------------------
@@ -865,7 +898,7 @@
       if (isEmptyEl(els[i])) continue;
       if (!first) first = els[i];
       // a task header is not a title
-      if (els[i].block === 'title' || standsOut(doc.sample, els[i].index) || (isHeading(els[i]) && !els[i].task && !/^(aufgabe|übung|task|exercise)\s*\d/i.test(trimmed(els[i])))) titled = true;
+      if (els[i].block === 'title' || (!taskHeaderOf(els[i]) && standsOut(doc.sample, els[i].index)) || (isHeading(els[i]) && !els[i].task && !/^(aufgabe|übung|task|exercise)\s*\d/i.test(trimmed(els[i])))) titled = true;
       seen++;
     }
     if (first && !titled) {

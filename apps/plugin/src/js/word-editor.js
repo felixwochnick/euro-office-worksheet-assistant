@@ -192,7 +192,7 @@
           return { text: texts.join('\n') || null, media: media };
         });
       });
-    }, until).catch(otherwise({ text: null, media: false }));
+    }, until).catch(otherwise({ text: null, media: false, unread: true }));
   }
 
   /** What WorksheetOwnDesign needs to see the look of the document. */
@@ -206,7 +206,7 @@
       var titlePage = d.model.section.titlePage;
       return readMargin('header', titlePage, until).then(function (header) {
         return readMargin('footer', titlePage, until).then(function (footer) {
-          var s = Read.sample(d.model, { header: header.text, headerMedia: header.media, footer: footer.text, footerMedia: footer.media, mine: d.props.mark });
+          var s = Read.sample(d.model, { header: header.text, headerMedia: header.media, footer: footer.text, footerMedia: footer.media, unread: header.unread || footer.unread, mine: d.props.mark });
           s.theme = d.props.theme;
           return s;
         });

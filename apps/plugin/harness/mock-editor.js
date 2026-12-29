@@ -282,7 +282,7 @@
   ApiSection.prototype.SetPageMargins = function (l, t, r, b) { state.page.margins = [l, t, r, b]; return true; };
   ApiSection.prototype.SetEqualColumns = function (n) { state.page.columns = n; return true; };
   // Without a header the editor answers null, unless it may create one.
-  ApiSection.prototype.GetHeader = function (type, create) { return create || state.header.length ? headerContent(state.header) : null; };
+  ApiSection.prototype.GetHeader = function (type, create) { if (state.unreadable) throw new Error('unreadable'); return create || state.header.length ? headerContent(state.header) : null; };
   ApiSection.prototype.GetFooter = function (type, create) { return create || state.footer.length ? headerContent(state.footer) : null; };
 
   function ApiDocument() { this.Document = LOGIC_DOC; }
