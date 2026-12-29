@@ -1,5 +1,6 @@
 // Project website for GitHub Pages (static, prerendered) in 7 languages.
-// The base URL is set by the Pages workflow: NUXT_APP_BASE_URL=/<repository>/
+// Set by the Pages workflow: NUXT_APP_BASE_URL=/<repository>/ and APP_RELEASE=<version of the latest release>
+import { version } from '../desktop/package.json'
 
 const HOST = 'https://felixwochnick.github.io' // without the path: the base URL is added to the language links
 
@@ -20,6 +21,7 @@ export default defineNuxtConfig({
     strategy: 'prefix_except_default',
     defaultLocale: 'de',
     baseUrl: HOST,
+    trailingSlash: true, // the address GitHub Pages uses for the folder of a page
     locales: [
       { code: 'de', language: 'de-DE', name: 'Deutsch' },
       { code: 'en', language: 'en-US', name: 'English' },
@@ -29,16 +31,18 @@ export default defineNuxtConfig({
       { code: 'nl', language: 'nl-NL', name: 'Nederlands' },
       { code: 'pl', language: 'pl-PL', name: 'Polski' }
     ],
-    // Static hosting: suggest the browser language once (client side), never force it.
-    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_lang', redirectOn: 'root', alwaysRedirect: false }
+    detectBrowserLanguage: false // too late on a static page, see app/utils/language.ts
   },
 
   nitro: {
     prerender: {
       crawlLinks: true,
-      routes: ['', '/en', '/fr', '/es', '/it', '/nl', '/pl'].flatMap((l) => [l || '/', `${l}/server`])
+      routes: ['', '/en', '/fr', '/es', '/it', '/nl', '/pl'].flatMap((l) => [`${l}/`, `${l}/server/`])
     }
   },
+
+  // The version whose installers the page links: the released one, not the one in this checkout.
+  vite: { define: { __APP_VERSION__: JSON.stringify(process.env.APP_RELEASE || version) } },
 
   // Fonts are downloaded at build time and served with the site. Andika is made for people who learn to read; the
   // answers in the gaps are written in the school handwriting of each country (Playwrite).

@@ -26,7 +26,7 @@ const en: SiteContent = {
     view: 'View',
     word: 'Word file',
     pdf: 'PDF',
-    request: 'The request to the AI',
+    request: 'A request that gets you one like it',
     pages: 'pages',
     items: {
       'hedgehog': {
@@ -69,10 +69,12 @@ const en: SiteContent = {
   },
   how: {
     title: 'Three steps to your first worksheet',
+    need: 'You need Euro-Office, Nextcloud Office or Microsoft Word on your computer. Open the program once before you start. You have none of them yet?',
+    get: 'Download Nextcloud Office for free',
     steps: [
-      { title: 'Install the app', text: 'Download the app for your computer and open it. It sets up Euro-Office and Nextcloud Office by itself. For Word you click once on **Einrichten** (set up).' },
+      { title: 'Install the app', text: 'Download the app for your computer and open it. It adds the assistant to Euro-Office and Nextcloud Office by itself. For Word you click once on **Einrichten** (set up).' },
       { title: 'Connect your AI', text: 'In the app, click **Verbinden** (connect) next to your AI program. You need no special key and no contract with us.' },
-      { title: 'Let it write', text: 'Open a document and the assistant in it. Then tell your AI what you need. The worksheet takes shape in front of you, and Ctrl+Z takes everything back.' }
+      { title: 'Let it write', text: 'Open a document and then the assistant in it, in Euro-Office under **Plugins**, in Word under **Home**. Then tell your AI what you need. The worksheet takes shape in front of you, and Ctrl+Z takes everything back.' }
     ],
     alts: [
       'The Worksheet Assistant app, page “Übersicht” (overview): office program and AI are connected',
@@ -90,12 +92,12 @@ const en: SiteContent = {
       ['Microsoft Word', 'The app for Windows or macOS and Word 2021 or later, also from Microsoft 365.', 'In your AI program.'],
       ['Nextcloud in the browser', 'Nothing to install: your school sets up the assistant once, and you sign in with your Nextcloud account.', 'In the chat next to the document or in your AI program.']
     ],
-    ai: 'Connected with one click:',
+    ai: 'Connected with one click, as programs on your computer:',
     aiOther: 'Other AI programs that can connect to tools (MCP) get an address to copy.'
   },
   kit: {
     title: 'Everything that fits on a sheet',
-    text: 'More than 40 building blocks that the AI combines to match your request. You can still change all of it in the document.',
+    text: 'More than 40 building blocks that the AI combines to match your request. You edit texts, tables and formulas right in the document, and pictures, diagrams and music through the assistant.',
     groups: {
       tasks: {
         label: 'Tasks and puzzles',
@@ -144,20 +146,20 @@ const en: SiteContent = {
     items: [
       { title: 'The assistant runs on your computer', text: 'It needs no account and sends us nothing. It only goes online to look for new versions and when the AI searches for pictures. In Word it also loads a component from Microsoft. With Nextcloud in the browser, it runs on your school’s server instead.' },
       { title: 'Your AI reads the open document', text: 'That is the only way it can edit it. The rules of your AI provider apply. So keep names and grades of your students out of the document.' },
-      { title: 'It also works without an online AI', text: 'With an AI model on your own computer, for example in LM Studio, no text leaves the device.' }
+      { title: 'It also works without an online AI', text: 'With an AI model on your own computer, for example in LM Studio, your texts stay on the device. Only the search words for pictures go online, and you can switch that off in the app.' }
     ]
   },
   download: {
     title: 'Download the app',
     text: 'Free and open source. Version {version}.',
-    windows: 'Windows',
-    macArm: 'Mac from 2020 on (Apple chip)',
-    macIntel: 'Mac with an Intel processor',
-    linux: 'Linux (AppImage)',
-    otherLinux: 'More packages for Linux:',
+    appleChip: 'Apple chip',
+    intel: 'Intel processor',
+    windowsHint: 'Windows shows a warning at the first start because the app is not signed yet. Click **More info** and then **Run anyway**.',
+    macHint: 'Most Macs from late 2020 on have an Apple chip. You can check in the Apple menu under **About This Mac**.',
+    linuxHint: 'Make the AppImage executable before you start it for the first time.',
+    arm: 'For ARM processors:',
     notes: [
       'In the list of programs the app is called **Worksheet Assistant**.',
-      'Windows shows a warning at the first start because the app is not signed yet. Click **More info** and then **Run anyway**.',
       'The app tells you about new versions and installs them at the click of a button. Only the packages for Debian and Ubuntu have to be downloaded again.'
     ],
     server: 'Do you want to set up the assistant for a whole school in Nextcloud? Here is how.'
@@ -206,7 +208,7 @@ const en: SiteContent = {
       title: 'Nextcloud AIO',
       text: 'You need a Nextcloud with Euro-Office, a name for the server (for example `worksheets.example.org`) and, if you want the chat in the document, a key from an AI provider.',
       steps: [
-        { title: 'Start the server', text: 'It keeps the AI key, searches for pictures and connects AI programs with the documents. With `AUTH_MODE=nextcloud` everybody signs in with their Nextcloud account. Make it available over HTTPS.', codeLabel: 'On the server' },
+        { title: 'Start the server', text: 'It keeps the AI key, searches for pictures and connects AI programs with the documents. With `AUTH_MODE=nextcloud` everybody signs in with their Nextcloud account. Make it available over HTTPS, including WebSockets. If you do not want the chat, enter `LLM_PROVIDER=none`; otherwise it does not start without a key.', codeLabel: 'On the server' },
         { title: 'Install the plugin', text: 'The script copies the plugin into the Euro-Office container. With `--watch` it puts the plugin back after every update of Nextcloud AIO. With `--server` the address is already filled in, so nobody has to know it.', codeLabel: 'On the AIO server' },
         { title: 'Try it out', text: 'Open a document, then **Plugins**, **Worksheet Assistant** and **Sign in with Nextcloud**. Teachers put their own pictures into the folder `Arbeitsblatt-Bilder` in their Nextcloud.' }
       ]
@@ -215,17 +217,18 @@ const en: SiteContent = {
       title: 'Your own Document Server',
       text: 'Without Nextcloud AIO you start Euro-Office and the server together. This also works without any Nextcloud, with a shared access code.',
       steps: [
-        { title: 'Build the plugin', text: 'Download the archive of the current version or build the plugin yourself.', codeLabel: 'Terminal' },
-        { title: 'Start Euro-Office and the server', text: 'The folder `deploy/` contains both. Then enter the Document Server in Nextcloud as an external server.', codeLabel: 'Terminal' },
-        { title: 'Sign in', text: 'With Nextcloud as above. Without Nextcloud the plugin asks once for the access code that you have set as `PROXY_TOKEN`.' }
+        { title: 'Build the plugin', text: 'This writes the address of your server into the plugin. Repeat this step for every new version.', codeLabel: 'Terminal' },
+        { title: 'Start Euro-Office and the server', text: 'The folder `deploy/` contains both. Make both addresses available over HTTPS, including WebSockets. Then enter the Document Server in Nextcloud as an external server, with the same `JWT_SECRET`.', codeLabel: 'Terminal' },
+        { title: 'Sign in', text: 'With Nextcloud as above. Without Nextcloud the plugin asks once for the access code that you have set as `PROXY_TOKEN` (at least 16 characters).' }
       ]
     },
     assistants: {
       title: 'Your own AI instead of the chat',
       text: 'Teachers can connect their AI program with the documents in Nextcloud. The guide is in the document under **Own AI**.',
       steps: [
+        { title: 'Allow it once', text: 'In the administration settings of Nextcloud, under **Security**, create an OAuth 2.0 client with the redirect address `https://worksheets.example.org/oauth/callback`. Enter its ID and secret as `NEXTCLOUD_OAUTH_CLIENT_ID` and `NEXTCLOUD_OAUTH_CLIENT_SECRET` in the `.env` and run the last command for starting the server again.' },
         { title: 'Claude, ChatGPT and Le Chat', text: 'Add the address shown there as a custom connector and sign in with the Nextcloud account. Everybody only reaches their own open documents.' },
-        { title: 'Claude Code and other programs with MCP', text: 'The same address, signed in with the Nextcloud account or an app password.', codeLabel: 'Claude Code' }
+        { title: 'Claude Code and other programs with MCP', text: 'The same address, signed in with the Nextcloud account. Without the setup in step 1 an app password works, see the README.', codeLabel: 'Claude Code' }
       ]
     },
     faq: {
@@ -233,7 +236,7 @@ const en: SiteContent = {
       items: [
         {
           label: 'Which AI can the chat in the document use?',
-          content: 'Mistral as a provider in the EU (the default), OpenAI, Anthropic, any OpenAI-compatible interface or your own model with Ollama. Or none at all: then teachers work with their own AI program.'
+          content: 'Mistral as a provider in the EU (the default), OpenAI, Anthropic, any OpenAI-compatible interface or your own model with Ollama. Or none at all (`LLM_PROVIDER=none`): then teachers work with their own AI program.'
         },
         {
           label: 'Which data goes to the AI?',

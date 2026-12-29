@@ -6,6 +6,11 @@ const sheets = useSheets()
 const base = useRuntimeConfig().app.baseURL
 usePageMeta(() => c.value.meta)
 
+const { locale, localeCodes } = useI18n()
+if (import.meta.server && locale.value === 'de') {
+  useHead({ script: [{ innerHTML: languageScript(base, localeCodes.value), tagPriority: 'critical' }] })
+}
+
 const viewed = ref<ExampleId>(EXAMPLE_IDS[0])
 const viewing = ref(false)
 function view(id: ExampleId) {
@@ -18,13 +23,34 @@ const stepShots = computed(() => [`${base}img/app-office.webp`, `${base}img/app-
 
 const kitTabs = computed(() => KIT_IDS.map((id) => ({ value: id, label: c.value.kit.groups[id].label, slot: 'kit' as const })))
 const themes = ['classic', 'modern', 'primary']
+// The tabs are a list beside the picture on wide screens and rows above it on small ones; the arrow keys follow.
+const wide = ref(true)
+onMounted(() => {
+  const query = window.matchMedia('(min-width: 64rem)')
+  const update = () => { wide.value = query.matches }
+  update()
+  query.addEventListener('change', update)
+  onBeforeUnmount(() => query.removeEventListener('change', update))
+})
+// The size is known before the picture is loaded, so that the page below does not move. At most 44rem high.
+function kitPicture(id: string) {
+  const picture = sheets.value.excerpt(`kit-${id}`)
+  return { picture, maxWidth: `${(44 * picture.width / picture.height).toFixed(2)}rem` }
+}
 
-const downloads = computed(() => [
-  { label: c.value.download.windows, to: INSTALLERS.windows, icon: 'i-simple-icons-windows' },
-  { label: c.value.download.macArm, to: INSTALLERS.macArm, icon: 'i-simple-icons-apple' },
-  { label: c.value.download.macIntel, to: INSTALLERS.macIntel, icon: 'i-simple-icons-apple' },
-  { label: c.value.download.linux, to: INSTALLERS.linux, icon: 'i-simple-icons-linux' }
-])
+interface Download { label: string, to: string }
+const systems = computed<{ name: string, icon: string, hint: string, files: Download[], arm?: Download[] }[]>(() => {
+  const d = c.value.download
+  return [
+    { name: 'Windows', icon: 'i-simple-icons-windows', hint: d.windowsHint, files: [{ label: c.value.nav.download, to: INSTALLERS.windows }] },
+    { name: 'Mac', icon: 'i-simple-icons-apple', hint: d.macHint, files: [{ label: d.appleChip, to: INSTALLERS.macArm }, { label: d.intel, to: INSTALLERS.macIntel }] },
+    {
+      name: 'Linux', icon: 'i-simple-icons-linux', hint: d.linuxHint,
+      files: [{ label: 'AppImage', to: INSTALLERS.appImage }, { label: 'Debian, Ubuntu', to: INSTALLERS.deb }],
+      arm: [{ label: 'AppImage', to: INSTALLERS.appImageArm }, { label: 'Debian, Ubuntu', to: INSTALLERS.debArm }]
+    }
+  ]
+})
 </script>
 
 <template>
@@ -59,6 +85,10 @@ const downloads = computed(() => [
     </PageSection>
 
     <PageSection id="how" :title="c.how.title" class="bg-elevated/60">
+      <p class="-mt-4 mb-12 max-w-[62ch] text-lg">
+        {{ c.how.need }}
+        <ULink :to="OFFICE_DOWNLOAD" class="font-bold text-primary underline decoration-primary/35 underline-offset-4 hover:decoration-primary">{{ c.how.get }}</ULink>
+      </p>
       <ol class="space-y-14">
         <li v-for="(step, i) in c.how.steps" :key="i" class="grid items-center gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
           <div class="flex gap-4">
@@ -129,19 +159,19 @@ const downloads = computed(() => [
       <UTabs
         :items="kitTabs"
         :default-value="KIT_IDS[0]"
-        orientation="vertical"
+        :orientation="wide ? 'vertical' : 'horizontal'"
         variant="link"
         :unmount-on-hide="false"
         class="kit"
-        :ui="{ root: 'flex-col items-stretch gap-8 lg:flex-row lg:gap-14', list: 'w-full shrink-0 max-lg:flex-row max-lg:flex-wrap max-lg:border-s-0 lg:w-72', trigger: 'text-lg font-bold justify-start py-2.5 max-lg:ps-0 max-lg:pe-5 max-lg:py-1.5', indicator: 'max-lg:hidden' }"
+        :ui="{ root: 'flex-col items-stretch gap-8 lg:flex-row lg:gap-14', list: 'w-full shrink-0 max-lg:m-0 max-lg:flex-row max-lg:flex-wrap max-lg:border-0 lg:w-72', trigger: 'text-lg font-bold justify-start py-2.5 max-lg:ps-0 max-lg:pe-5 max-lg:py-1.5', indicator: 'max-lg:hidden' }"
       >
         <template #kit="{ item }">
           <div v-for="group in [c.kit.groups[item.value]]" :key="group.label">
             <p class="max-w-[62ch] text-lg">
               {{ group.text }}
             </p>
-            <div class="sheet mt-6 w-fit">
-              <img v-bind="sheets.excerpt(`kit-${item.value}`)" :alt="group.alt" loading="lazy" class="h-auto max-h-[44rem] w-auto max-w-full">
+            <div class="sheet mt-6" :style="{ maxWidth: kitPicture(item.value).maxWidth }">
+              <img v-bind="kitPicture(item.value).picture" :alt="group.alt" loading="lazy" class="h-auto w-full">
             </div>
           </div>
         </template>
@@ -186,17 +216,36 @@ const downloads = computed(() => [
         <p class="mt-4 text-lg text-muted">
           {{ fmt(c.download.text, { version: APP_VERSION }) }}
         </p>
-        <ul class="mt-6 grid gap-3 sm:grid-cols-2">
-          <li v-for="d in downloads" :key="d.to">
-            <UButton :to="d.to" :icon="d.icon" :label="d.label" size="xl" block class="h-full justify-start py-3" :ui="{ label: 'whitespace-normal text-left' }" />
+        <ul class="mt-8 divide-y divide-default border-y border-default">
+          <li v-for="system in systems" :key="system.name" class="grid gap-x-4 gap-y-3 py-5 sm:grid-cols-[7.5rem_minmax(0,1fr)] lg:grid-cols-1 xl:grid-cols-[7.5rem_minmax(0,1fr)]">
+            <h3 class="flex items-center gap-3 text-lg font-bold sm:h-11 lg:h-auto xl:h-11">
+              <UIcon :name="system.icon" class="size-6 shrink-0" />{{ system.name }}
+            </h3>
+            <div>
+              <div class="grid auto-cols-fr grid-flow-col gap-3">
+                <UButton
+                  v-for="file in system.files"
+                  :key="file.to"
+                  :to="file.to"
+                  :label="file.label"
+                  :aria-label="`${system.name}: ${file.label}`"
+                  size="xl"
+                  block
+                  class="h-11 px-2"
+                />
+              </div>
+              <p class="mt-3 text-base leading-normal text-muted">
+                <RichText :text="system.hint" />
+              </p>
+              <p v-if="system.arm" class="mt-1 text-base leading-normal text-muted">
+                {{ c.download.arm }}
+                <template v-for="(file, i) in system.arm" :key="file.to">
+                  <ULink :to="file.to" :aria-label="`${system.name}, ARM: ${file.label}`" class="font-bold text-primary underline decoration-primary/35 underline-offset-4 hover:decoration-primary">{{ file.label }}</ULink>{{ i < system.arm.length - 1 ? ', ' : '' }}
+                </template>
+              </p>
+            </div>
           </li>
         </ul>
-        <p class="mt-4">
-          {{ c.download.otherLinux }}
-          <template v-for="(d, i) in MORE_LINUX" :key="d.to">
-            <ULink :to="d.to" class="font-bold text-primary underline decoration-primary/35 underline-offset-4 hover:decoration-primary">{{ d.label }}</ULink>{{ i < MORE_LINUX.length - 1 ? ', ' : '' }}
-          </template>
-        </p>
         <ul class="mt-6 list-disc space-y-1.5 pl-5">
           <li v-for="note in c.download.notes" :key="note">
             <RichText :text="note" />

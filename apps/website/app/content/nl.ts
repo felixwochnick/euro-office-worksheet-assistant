@@ -26,7 +26,7 @@ const nl: SiteContent = {
     view: 'Bekijken',
     word: 'Word-bestand',
     pdf: 'PDF',
-    request: 'De vraag aan de AI',
+    request: 'Zo vraag je om een werkblad als dit',
     pages: 'pagina’s',
     items: {
       'hedgehog': {
@@ -69,10 +69,12 @@ const nl: SiteContent = {
   },
   how: {
     title: 'In drie stappen naar je eerste werkblad',
+    need: 'Je hebt Euro-Office, Nextcloud Office of Microsoft Word op je computer nodig. Open dat programma één keer voordat je begint. Heb je er nog geen?',
+    get: 'Download Nextcloud Office gratis',
     steps: [
-      { title: 'Installeer de app', text: 'Download de app voor je computer en open hem. De app stelt Euro-Office en Nextcloud Office zelf in. Voor Word klik je één keer op **Einrichten** (instellen).' },
+      { title: 'Installeer de app', text: 'Download de app voor je computer en open hem. De app zet de assistent zelf in Euro-Office en Nextcloud Office. Voor Word klik je één keer op **Einrichten** (instellen).' },
       { title: 'Verbind je AI', text: 'Klik in de app naast je AI-programma op **Verbinden**. Je hebt geen speciale sleutel nodig en ook geen contract met ons.' },
-      { title: 'Laat je AI schrijven', text: 'Open een document en daarin de assistent. Vertel je AI dan wat je nodig hebt. Het werkblad ontstaat voor je ogen, en met Ctrl+Z maak je alles weer ongedaan.' }
+      { title: 'Laat je AI schrijven', text: 'Open een document en daarin de assistent, in Euro-Office onder **Plug-ins**, in Word onder **Start**. Vertel je AI dan wat je nodig hebt. Het werkblad ontstaat voor je ogen, en met Ctrl+Z maak je alles weer ongedaan.' }
     ],
     alts: [
       'De app van de Werkblad-assistent, pagina “Übersicht” (overzicht): het Office-programma en de AI zijn verbonden',
@@ -90,12 +92,12 @@ const nl: SiteContent = {
       ['Microsoft Word', 'De app voor Windows of macOS en Word 2021 of nieuwer, ook uit Microsoft 365.', 'In je AI-programma.'],
       ['Nextcloud in de browser', 'Je hoeft niets te installeren: je school stelt de assistent één keer in en jij logt in met je Nextcloud-account.', 'In de chat naast het document of in je AI-programma.']
     ],
-    ai: 'Met één klik verbonden:',
+    ai: 'Met één klik verbonden, als programma op je computer:',
     aiOther: 'Voor andere AI-programma’s die met tools kunnen werken (MCP) is er een adres om te kopiëren.'
   },
   kit: {
     title: 'Wat er allemaal op een werkblad past',
-    text: 'Meer dan 40 bouwstenen, waarmee de AI maakt wat jij vraagt. In het document kun je daarna alles nog aanpassen.',
+    text: 'Meer dan 40 bouwstenen, waarmee de AI maakt wat jij vraagt. Teksten, tabellen en formules pas je zelf aan in het document, afbeeldingen, diagrammen en muzieknoten via de assistent.',
     groups: {
       tasks: {
         label: 'Opdrachten en puzzels',
@@ -144,20 +146,20 @@ const nl: SiteContent = {
     items: [
       { title: 'De assistent draait op je eigen computer', text: 'Je hebt er geen account voor nodig en hij stuurt ons niets. Hij gaat alleen het internet op om te kijken of er een nieuwe versie is en als de AI afbeeldingen zoekt. In Word laadt hij ook een onderdeel van Microsoft. Met Nextcloud in de browser draait hij op de server van je school.' },
       { title: 'Je AI leest het geopende document', text: 'Alleen zo kan de AI het bewerken. Daarbij gelden de regels van je AI-aanbieder. Zet dus geen namen of cijfers van je leerlingen in het document.' },
-      { title: 'Het kan ook zonder online AI', text: 'Met een AI-model op je eigen computer, bijvoorbeeld in LM Studio, blijven al je teksten op je apparaat.' }
+      { title: 'Het kan ook zonder online AI', text: 'Met een AI-model op je eigen computer, bijvoorbeeld in LM Studio, blijven al je teksten op je apparaat. Alleen de zoekwoorden voor afbeeldingen gaan het internet op, en dat kun je in de app uitzetten.' }
     ]
   },
   download: {
     title: 'Download de app',
     text: 'Gratis en open source. Versie {version}.',
-    windows: 'Windows',
-    macArm: 'Mac vanaf 2020 (Apple-chip)',
-    macIntel: 'Mac met Intel-processor',
-    linux: 'Linux (AppImage)',
-    otherLinux: 'Meer pakketten voor Linux:',
+    appleChip: 'Apple-chip',
+    intel: 'Intel-processor',
+    windowsHint: 'Windows geeft de eerste keer een waarschuwing, omdat de app nog niet digitaal ondertekend is. Klik op **Meer informatie** en dan op **Toch uitvoeren**.',
+    macHint: 'De meeste Macs vanaf eind 2020 hebben een Apple-chip. In het Apple-menu onder **Over deze Mac** kun je het nakijken.',
+    linuxHint: 'Maak de AppImage uitvoerbaar voordat je hem voor het eerst start.',
+    arm: 'Voor ARM-processors:',
     notes: [
       'In de lijst met programma’s heet de app **Worksheet Assistant**.',
-      'Windows geeft de eerste keer een waarschuwing, omdat de app nog niet digitaal ondertekend is. Klik op **Meer informatie** en dan op **Toch uitvoeren**.',
       'De app laat het weten als er een nieuwe versie is en installeert die met één klik. Alleen de pakketten voor Debian en Ubuntu download je opnieuw.'
     ],
     server: 'Wil je de assistent voor een hele school instellen in Nextcloud? Hier lees je hoe dat gaat.'
@@ -206,7 +208,7 @@ const nl: SiteContent = {
       title: 'Nextcloud AIO',
       text: 'Je hebt een Nextcloud met Euro-Office nodig, een naam voor de server (bijvoorbeeld `worksheets.example.org`) en, als je de chat in het document wilt, een sleutel van een AI-aanbieder.',
       steps: [
-        { title: 'Start de server', text: 'De server bewaart de AI-sleutel, zoekt afbeeldingen en verbindt AI-programma’s met de documenten. Met `AUTH_MODE=nextcloud` logt iedereen in met het eigen Nextcloud-account. Maak de server bereikbaar via HTTPS.', codeLabel: 'Op de server' },
+        { title: 'Start de server', text: 'De server bewaart de AI-sleutel, zoekt afbeeldingen en verbindt AI-programma’s met de documenten. Met `AUTH_MODE=nextcloud` logt iedereen in met het eigen Nextcloud-account. Maak de server bereikbaar via HTTPS, ook voor WebSockets. Wil je geen chat, vul dan `LLM_PROVIDER=none` in; anders start hij niet zonder sleutel.', codeLabel: 'Op de server' },
         { title: 'Installeer de plug-in', text: 'Het script kopieert de plug-in naar de Euro-Office-container. Met `--watch` zet het de plug-in na elke update van Nextcloud AIO weer terug. Met `--server` is het adres al ingevuld, zodat niemand het hoeft te kennen.', codeLabel: 'Op de AIO-server' },
         { title: 'Probeer het uit', text: 'Open een document en kies **Plug-ins**, **Werkblad-assistent** en **Sign in with Nextcloud**. Eigen afbeeldingen zetten leraren in de map `Arbeitsblatt-Bilder` in hun Nextcloud.' }
       ]
@@ -215,17 +217,18 @@ const nl: SiteContent = {
       title: 'Je eigen Document Server',
       text: 'Zonder Nextcloud AIO start je Euro-Office en de server samen. Dat kan ook helemaal zonder Nextcloud, met een gedeelde toegangscode.',
       steps: [
-        { title: 'Bouw de plug-in', text: 'Download het archief van de huidige versie of bouw de plug-in zelf.', codeLabel: 'Terminal' },
-        { title: 'Start Euro-Office en de server', text: 'In de map `deploy/` vind je allebei. Vul de Document Server daarna in Nextcloud in als externe server.', codeLabel: 'Terminal' },
-        { title: 'Log in', text: 'Met Nextcloud zoals hierboven. Zonder Nextcloud vraagt de plug-in één keer om de toegangscode die je als `PROXY_TOKEN` hebt ingesteld.' }
+        { title: 'Bouw de plug-in', text: 'Zo komt het adres van je server in de plug-in te staan. Herhaal deze stap voor elke nieuwe versie.', codeLabel: 'Terminal' },
+        { title: 'Start Euro-Office en de server', text: 'In de map `deploy/` vind je allebei. Maak beide adressen bereikbaar via HTTPS, ook voor WebSockets. Vul de Document Server daarna in Nextcloud in als externe server, met hetzelfde `JWT_SECRET`.', codeLabel: 'Terminal' },
+        { title: 'Log in', text: 'Met Nextcloud zoals hierboven. Zonder Nextcloud vraagt de plug-in één keer om de toegangscode die je als `PROXY_TOKEN` hebt ingesteld (minstens 16 tekens).' }
       ]
     },
     assistants: {
       title: 'Je eigen AI in plaats van de chat',
       text: 'Leraren kunnen hun AI-programma verbinden met de documenten in Nextcloud. De uitleg staat in het document onder **Own AI**.',
       steps: [
+        { title: 'Eén keer toestaan', text: 'Maak in de beheerinstellingen van Nextcloud, onder **Beveiliging**, een OAuth 2.0-client aan met het omleidingsadres `https://worksheets.example.org/oauth/callback`. Zet de ID en het geheim als `NEXTCLOUD_OAUTH_CLIENT_ID` en `NEXTCLOUD_OAUTH_CLIENT_SECRET` in het bestand `.env` en voer de laatste opdracht om de server te starten nog een keer uit.' },
         { title: 'Claude, ChatGPT en Le Chat', text: 'Voeg het adres dat daar staat toe als aangepaste connector en log in met het Nextcloud-account. Iedereen kan alleen bij de eigen geopende documenten.' },
-        { title: 'Claude Code en andere programma’s met MCP', text: 'Hetzelfde adres, ingelogd met het Nextcloud-account of een appwachtwoord.', codeLabel: 'Claude Code' }
+        { title: 'Claude Code en andere programma’s met MCP', text: 'Hetzelfde adres, ingelogd met het Nextcloud-account. Zonder de instelling uit stap 1 kan het met een appwachtwoord, zie de README.', codeLabel: 'Claude Code' }
       ]
     },
     faq: {
@@ -233,7 +236,7 @@ const nl: SiteContent = {
       items: [
         {
           label: 'Welke AI kan de chat in het document gebruiken?',
-          content: 'Mistral als aanbieder in de EU (standaard), OpenAI, Anthropic, elke interface die met OpenAI compatibel is of een eigen model met Ollama. Of helemaal geen: dan werken leraren met hun eigen AI-programma.'
+          content: 'Mistral als aanbieder in de EU (standaard), OpenAI, Anthropic, elke interface die met OpenAI compatibel is of een eigen model met Ollama. Of helemaal geen (`LLM_PROVIDER=none`): dan werken leraren met hun eigen AI-programma.'
         },
         {
           label: 'Welke gegevens gaan naar de AI?',

@@ -58,7 +58,15 @@ export interface SiteContent {
     items: Record<ExampleId, Example>
   }
   /** note: in which languages the app and the panel are (not needed in German) */
-  how: { title: string, steps: [Item, Item, Item], alts: [string, string, string], note?: string }
+  how: {
+    title: string
+    /** Which office program has to be there, and the link for people without one. */
+    need: string
+    get: string
+    steps: [Item, Item, Item]
+    alts: [string, string, string]
+    note?: string
+  }
   programs: {
     title: string
     text: string
@@ -77,11 +85,15 @@ export interface SiteContent {
   download: {
     title: string
     text: string
-    windows: string
-    macArm: string
-    macIntel: string
-    linux: string
-    otherLinux: string
+    /** Labels of the two buttons for the Mac. */
+    appleChip: string
+    intel: string
+    /** What to know before the first start, below the buttons of each system. */
+    windowsHint: string
+    macHint: string
+    linuxHint: string
+    /** Before the links to the packages for ARM. */
+    arm: string
     notes: string[]
     server: string
   }
@@ -92,7 +104,7 @@ export interface SiteContent {
     text: string
     nextcloud: { title: string, text: string, steps: [Step, Step, Step] }
     own: { title: string, text: string, steps: [Step, Step, Step] }
-    assistants: { title: string, text: string, steps: [Step, Step] }
+    assistants: { title: string, text: string, steps: [Step, Step, Step] }
     faq: { title: string, items: Question[] }
     readme: string
   }

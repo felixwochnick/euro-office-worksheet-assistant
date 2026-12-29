@@ -26,7 +26,7 @@ const fr: SiteContent = {
     view: 'Voir',
     word: 'Fichier Word',
     pdf: 'PDF',
-    request: 'La demande à l’IA',
+    request: 'Une demande pour obtenir une fiche semblable',
     pages: 'pages',
     items: {
       'hedgehog': {
@@ -69,10 +69,12 @@ const fr: SiteContent = {
   },
   how: {
     title: 'Votre première fiche en trois étapes',
+    need: 'Il vous faut Euro-Office, Nextcloud Office ou Microsoft Word sur votre ordinateur. Ouvrez ce logiciel une fois avant de commencer. Vous n’en avez encore aucun ?',
+    get: 'Télécharger Nextcloud Office gratuitement',
     steps: [
-      { title: 'Installer l’application', text: 'Téléchargez l’application pour votre ordinateur et ouvrez-la. Elle configure toute seule Euro-Office et Nextcloud Office. Pour Word, cliquez une fois sur **Einrichten** (configurer).' },
+      { title: 'Installer l’application', text: 'Téléchargez l’application pour votre ordinateur et ouvrez-la. Elle ajoute toute seule l’assistant à Euro-Office et à Nextcloud Office. Pour Word, cliquez une fois sur **Einrichten** (configurer).' },
       { title: 'Connecter votre IA', text: 'Dans l’application, cliquez sur **Verbinden** (connecter) à côté de votre programme d’IA. Vous n’avez besoin ni d’une clé spéciale ni d’un contrat avec nous.' },
-      { title: 'Laisser l’IA écrire', text: 'Ouvrez un document, puis l’assistant dans ce document. Dites ensuite à votre IA ce qu’il vous faut. La fiche se construit sous vos yeux, et vous pouvez tout annuler avec Ctrl+Z.' }
+      { title: 'Laisser l’IA écrire', text: 'Ouvrez un document, puis l’assistant : dans Euro-Office sous **Modules complémentaires**, dans Word sous **Accueil**. Dites ensuite à votre IA ce qu’il vous faut. La fiche se construit sous vos yeux, et vous pouvez tout annuler avec Ctrl+Z.' }
     ],
     alts: [
       'L’application Assistant fiches de travail, page « Übersicht » (vue d’ensemble) : le logiciel de bureautique et l’IA sont connectés',
@@ -90,12 +92,12 @@ const fr: SiteContent = {
       ['Microsoft Word', 'L’application pour Windows ou macOS et Word 2021 ou une version plus récente, y compris avec Microsoft 365.', 'Dans votre programme d’IA.'],
       ['Nextcloud dans le navigateur', 'Rien à installer : votre établissement met l’assistant en place une fois pour toutes, et vous vous connectez avec votre compte Nextcloud.', 'Dans la fenêtre de discussion à côté du document ou dans votre programme d’IA.']
     ],
-    ai: 'Connectés en un clic :',
+    ai: 'Connectés en un clic, comme programmes sur votre ordinateur :',
     aiOther: 'Pour les autres programmes d’IA qui savent utiliser des outils (MCP), il y a une adresse à copier.'
   },
   kit: {
     title: 'Tout ce qui tient sur une fiche',
-    text: 'Plus de 40 éléments que l’IA assemble selon votre demande. Vous pouvez encore tout modifier dans le document.',
+    text: 'Plus de 40 éléments que l’IA assemble selon votre demande. Vous modifiez les textes, les tableaux et les formules directement dans le document, les images, les diagrammes et les partitions avec l’assistant.',
     groups: {
       tasks: {
         label: 'Exercices et jeux',
@@ -144,20 +146,20 @@ const fr: SiteContent = {
     items: [
       { title: 'L’assistant fonctionne sur votre ordinateur', text: 'Il ne demande pas de compte et ne nous envoie rien. Il ne va sur Internet que pour voir s’il existe une nouvelle version et quand l’IA cherche des images. Dans Word, il charge aussi un composant de Microsoft. Avec Nextcloud dans le navigateur, il fonctionne sur le serveur de votre établissement.' },
       { title: 'Votre IA lit le document ouvert', text: 'Sans cela, elle ne pourrait pas le modifier. Les règles de votre fournisseur d’IA s’appliquent. Ne mettez donc ni les noms ni les notes de vos élèves dans le document.' },
-      { title: 'Il fonctionne aussi sans IA en ligne', text: 'Avec un modèle d’IA installé sur votre ordinateur, par exemple dans LM Studio, aucun texte ne quitte l’appareil.' }
+      { title: 'Il fonctionne aussi sans IA en ligne', text: 'Avec un modèle d’IA installé sur votre ordinateur, par exemple dans LM Studio, vos textes restent sur l’appareil. Seuls les mots de recherche pour les images passent par Internet, et vous pouvez désactiver cela dans l’application.' }
     ]
   },
   download: {
     title: 'Télécharger l’application',
     text: 'Gratuite et open source. Version {version}.',
-    windows: 'Windows',
-    macArm: 'Mac à partir de 2020 (puce Apple)',
-    macIntel: 'Mac avec processeur Intel',
-    linux: 'Linux (AppImage)',
-    otherLinux: 'Autres paquets pour Linux :',
+    appleChip: 'Puce Apple',
+    intel: 'Processeur Intel',
+    windowsHint: 'Windows affiche un avertissement au premier démarrage, car l’application n’est pas encore signée. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.',
+    macHint: 'La plupart des Mac à partir de fin 2020 ont une puce Apple. Vous pouvez le vérifier dans le menu Pomme, sous **À propos de ce Mac**.',
+    linuxHint: 'Rendez l’AppImage exécutable avant le premier démarrage.',
+    arm: 'Pour les processeurs ARM :',
     notes: [
       'Dans la liste des programmes, l’application s’appelle **Worksheet Assistant**.',
-      'Windows affiche un avertissement au premier démarrage, car l’application n’est pas encore signée. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.',
       'L’application vous signale les nouvelles versions et les installe en un clic. Seuls les paquets pour Debian et Ubuntu sont à télécharger de nouveau.'
     ],
     server: 'Vous voulez installer l’assistant pour tout un établissement dans Nextcloud ? Voici comment faire.'
@@ -206,7 +208,7 @@ const fr: SiteContent = {
       title: 'Nextcloud AIO',
       text: 'Il vous faut un Nextcloud avec Euro-Office, un nom pour le serveur (par exemple `worksheets.example.org`) et, si vous voulez le chat dans le document, une clé d’un fournisseur d’IA.',
       steps: [
-        { title: 'Démarrer le serveur', text: 'Il conserve la clé d’IA, cherche les images et relie les programmes d’IA aux documents. Avec `AUTH_MODE=nextcloud`, chacun se connecte avec son compte Nextcloud. Rendez le serveur accessible en HTTPS.', codeLabel: 'Sur le serveur' },
+        { title: 'Démarrer le serveur', text: 'Il conserve la clé d’IA, cherche les images et relie les programmes d’IA aux documents. Avec `AUTH_MODE=nextcloud`, chacun se connecte avec son compte Nextcloud. Rendez le serveur accessible en HTTPS, WebSockets compris. Si vous ne voulez pas de chat, indiquez `LLM_PROVIDER=none` ; sinon, il ne démarre pas sans clé.', codeLabel: 'Sur le serveur' },
         { title: 'Installer le plugin', text: 'Le script copie le plugin dans le conteneur Euro-Office. Avec `--watch`, il le remet en place après chaque mise à jour de Nextcloud AIO. Avec `--server`, l’adresse est déjà renseignée et personne n’a besoin de la connaître.', codeLabel: 'Sur le serveur AIO' },
         { title: 'Essayer', text: 'Ouvrez un document, puis **Modules complémentaires**, **Assistant fiches de travail** et **Sign in with Nextcloud**. Les enseignants déposent leurs propres images dans le dossier `Arbeitsblatt-Bilder` de leur Nextcloud.' }
       ]
@@ -215,17 +217,18 @@ const fr: SiteContent = {
       title: 'Votre propre Document Server',
       text: 'Sans Nextcloud AIO, vous démarrez Euro-Office et le serveur ensemble. Cela fonctionne aussi sans aucun Nextcloud, avec un code d’accès commun.',
       steps: [
-        { title: 'Construire le plugin', text: 'Téléchargez l’archive de la version actuelle ou construisez le plugin vous-même.', codeLabel: 'Terminal' },
-        { title: 'Démarrer Euro-Office et le serveur', text: 'Le dossier `deploy/` contient les deux. Déclarez ensuite le Document Server dans Nextcloud comme serveur externe.', codeLabel: 'Terminal' },
-        { title: 'Se connecter', text: 'Avec Nextcloud, comme ci-dessus. Sans Nextcloud, le plugin demande une seule fois le code d’accès que vous avez défini dans `PROXY_TOKEN`.' }
+        { title: 'Construire le plugin', text: 'L’adresse de votre serveur est alors inscrite dans le plugin. Répétez cette étape pour chaque nouvelle version.', codeLabel: 'Terminal' },
+        { title: 'Démarrer Euro-Office et le serveur', text: 'Le dossier `deploy/` contient les deux. Rendez les deux adresses accessibles en HTTPS, WebSockets compris. Déclarez ensuite le Document Server dans Nextcloud comme serveur externe, avec le même `JWT_SECRET`.', codeLabel: 'Terminal' },
+        { title: 'Se connecter', text: 'Avec Nextcloud, comme ci-dessus. Sans Nextcloud, le plugin demande une seule fois le code d’accès que vous avez défini dans `PROXY_TOKEN` (au moins 16 caractères).' }
       ]
     },
     assistants: {
       title: 'Votre propre IA à la place du chat',
       text: 'Les enseignants peuvent relier leur programme d’IA aux documents dans Nextcloud. Le mode d’emploi se trouve dans le document, sous **Own AI** (votre propre IA).',
       steps: [
+        { title: 'Autoriser une fois', text: 'Dans les paramètres d’administration de Nextcloud, sous **Sécurité**, créez un client OAuth 2.0 avec l’adresse de redirection `https://worksheets.example.org/oauth/callback`. Inscrivez son identifiant et son secret dans le fichier `.env` sous `NEXTCLOUD_OAUTH_CLIENT_ID` et `NEXTCLOUD_OAUTH_CLIENT_SECRET`, puis exécutez de nouveau la dernière commande de démarrage du serveur.' },
         { title: 'Claude, ChatGPT et Le Chat', text: 'Ajoutez-y l’adresse affichée comme connecteur personnalisé et connectez-vous avec le compte Nextcloud. Chacun n’accède qu’à ses propres documents ouverts.' },
-        { title: 'Claude Code et autres programmes avec MCP', text: 'La même adresse, en se connectant avec le compte Nextcloud ou un mot de passe d’application.', codeLabel: 'Claude Code' }
+        { title: 'Claude Code et autres programmes avec MCP', text: 'La même adresse, en se connectant avec le compte Nextcloud. Sans la configuration de l’étape 1, un mot de passe d’application convient aussi (voir le README).', codeLabel: 'Claude Code' }
       ]
     },
     faq: {
@@ -233,7 +236,7 @@ const fr: SiteContent = {
       items: [
         {
           label: 'Quelle IA le chat du document peut-il utiliser ?',
-          content: 'Mistral, un fournisseur de l’UE (par défaut), OpenAI, Anthropic, toute interface compatible avec OpenAI ou votre propre modèle avec Ollama. Ou aucune : les enseignants travaillent alors avec leur propre programme d’IA.'
+          content: 'Mistral, un fournisseur de l’UE (par défaut), OpenAI, Anthropic, toute interface compatible avec OpenAI ou votre propre modèle avec Ollama. Ou aucune (`LLM_PROVIDER=none`) : les enseignants travaillent alors avec leur propre programme d’IA.'
         },
         {
           label: 'Quelles données sont envoyées à l’IA ?',

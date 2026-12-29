@@ -1,27 +1,28 @@
-import { version } from '../../../desktop/package.json'
 import type { ExampleId } from '~/content/types'
 
 export const REPO = 'https://github.com/felixwochnick/euro-office-worksheet-assistant'
 export const RAW = 'https://raw.githubusercontent.com/felixwochnick/euro-office-worksheet-assistant/main'
 
-// The installers carry the version in their names: link the release of the desktop app's version in this checkout
-// (still valid after later releases; the app then updates itself).
-export const APP_VERSION = version
-const installer = (suffix: string) => `${REPO}/releases/download/v${version}/worksheet-assistant_${version}_${suffix}`
+// The installers carry the version in their names. nuxt.config.ts sets it: the latest release on the live site,
+// otherwise the version in this checkout.
+declare const __APP_VERSION__: string
+export const APP_VERSION = __APP_VERSION__
+const installer = (suffix: string) => `${REPO}/releases/download/v${APP_VERSION}/worksheet-assistant_${APP_VERSION}_${suffix}`
 export const INSTALLERS = {
   windows: installer('windows-x64-setup.exe'),
   macArm: installer('macos-arm64.dmg'),
   macIntel: installer('macos-x64.dmg'),
-  linux: installer('linux-x64.AppImage')
+  appImage: installer('linux-x64.AppImage'),
+  deb: installer('amd64.deb'),
+  appImageArm: installer('linux-arm64.AppImage'),
+  debArm: installer('arm64.deb')
 }
-export const MORE_LINUX = [
-  { label: 'AppImage (arm64)', to: installer('linux-arm64.AppImage') },
-  { label: 'Debian, Ubuntu (x64)', to: installer('amd64.deb') },
-  { label: 'Debian, Ubuntu (arm64)', to: installer('arm64.deb') }
-]
+
+/** The free office program for people who have none yet. */
+export const OFFICE_DOWNLOAD = 'https://nextcloud.com/install/#desktop-office'
 
 /** AI programs the app connects with one click (apps/server/src/companion/clients.ts). */
-export const AI_PROGRAMS = ['Claude Desktop', 'Claude Code', 'ChatGPT', 'Codex', 'Google Antigravity', 'Cursor', 'VS Code', 'LM Studio']
+export const AI_PROGRAMS = ['Claude Desktop', 'Claude Code', 'ChatGPT Desktop', 'Codex', 'Google Antigravity', 'Cursor', 'VS Code', 'LM Studio']
 
 /** Colours of the exercise books, by subject; dark writing on the yellow one. */
 const cover = (color: string, ink = '#ffffff') => ({ '--cover': color, '--cover-ink': ink })
