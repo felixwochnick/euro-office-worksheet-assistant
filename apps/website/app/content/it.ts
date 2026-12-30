@@ -273,6 +273,8 @@ const it: SiteContent = {
     source: 'Codice sorgente su GitHub',
     releases: 'Tutte le versioni',
     changes: 'Novità',
+    imprint: 'Note legali',
+    privacy: 'Privacy',
     copy: 'Copia',
     copied: 'Copiato'
   }

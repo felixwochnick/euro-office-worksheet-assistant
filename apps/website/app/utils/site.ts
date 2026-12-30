@@ -18,6 +18,18 @@ export const INSTALLERS = {
   debArm: installer('arm64.deb')
 }
 
+/**
+ * Who runs the site, for the legal notice and the privacy policy. Name, email and address are not in the repository:
+ * nuxt.config.ts reads them from the environment. What is not set is left out; the GitHub account is always there.
+ */
+declare const __OWNER__: { name: string, email: string, address: string }
+export const OWNER = {
+  account: 'https://github.com/felixwochnick',
+  name: __OWNER__.name,
+  email: __OWNER__.email,
+  address: __OWNER__.address.split('\n').map((line) => line.trim()).filter(Boolean)
+}
+
 /** The free office program for people who have none yet. */
 export const OFFICE_DOWNLOAD = 'https://nextcloud.com/install/#desktop-office'
 

@@ -272,6 +272,8 @@ const de: SiteContent = {
     source: 'Quelltext auf GitHub',
     releases: 'Alle Versionen',
     changes: 'Was ist neu?',
+    imprint: 'Impressum',
+    privacy: 'Datenschutz',
     copy: 'Kopieren',
     copied: 'Kopiert'
   }

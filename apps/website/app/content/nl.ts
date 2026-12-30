@@ -273,6 +273,8 @@ const nl: SiteContent = {
     source: 'Broncode op GitHub',
     releases: 'Alle versies',
     changes: 'Wat is er nieuw?',
+    imprint: 'Colofon',
+    privacy: 'Privacy',
     copy: 'Kopiëren',
     copied: 'Gekopieerd'
   }

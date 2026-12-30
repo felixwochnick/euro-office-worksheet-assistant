@@ -119,5 +119,5 @@ export interface SiteContent {
     faq: { title: string, items: Question[] }
     readme: string
   }
-  footer: { license: string, uses: string, pictures: string, source: string, releases: string, changes: string, copy: string, copied: string }
+  footer: { license: string, uses: string, pictures: string, source: string, releases: string, changes: string, imprint: string, privacy: string, copy: string, copied: string }
 }

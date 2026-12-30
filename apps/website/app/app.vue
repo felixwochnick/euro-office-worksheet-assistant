@@ -34,6 +34,14 @@ const items = computed<NavigationMenuItem[]>(() => [
   { label: c.value.nav.server, to: localePath('/server') }
 ])
 const uiLocales = { de, en, fr, es, it, nl, pl }
+
+const footerLinks = computed(() => [
+  [c.value.footer.source, REPO],
+  [c.value.footer.releases, `${REPO}/releases`],
+  [c.value.footer.changes, `${REPO}/blob/main/CHANGELOG.md`],
+  [c.value.footer.imprint, localePath('/imprint')],
+  [c.value.footer.privacy, localePath('/privacy')]
+])
 </script>
 
 <template>
@@ -85,7 +93,7 @@ const uiLocales = { de, en, fr, es, it, nl, pl }
           <p>{{ c.footer.pictures }}</p>
         </div>
         <ul class="shrink-0 space-y-1">
-          <li v-for="link in [[c.footer.source, REPO], [c.footer.releases, `${REPO}/releases`], [c.footer.changes, `${REPO}/blob/main/CHANGELOG.md`]]" :key="link[1]">
+          <li v-for="link in footerLinks" :key="link[1]">
             <ULink :to="link[1]" class="underline decoration-current/35 underline-offset-4 hover:decoration-current">
               {{ link[0] }}
             </ULink>

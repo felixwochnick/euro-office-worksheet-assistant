@@ -58,6 +58,10 @@ jobs:
         run: pnpm --filter @worksheet-assistant/website build
         env:
           NUXT_APP_BASE_URL: /${{ github.event.repository.name }}/
+          # Legal notice: repository variables, so that they do not end up in the git history. Empty ones are left out.
+          IMPRINT_NAME: ${{ vars.IMPRINT_NAME }}
+          IMPRINT_EMAIL: ${{ vars.IMPRINT_EMAIL }}
+          IMPRINT_ADDRESS: ${{ vars.IMPRINT_ADDRESS }}
 
       - uses: actions/upload-pages-artifact@v3
         with:
