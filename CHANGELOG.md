@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Website, legal notice and privacy policy:** two new pages, linked at the bottom of every page, in German and English.
+  They say who runs the site, what GitHub records when somebody visits it, what stays in the browser and which services the
+  app connects to.
+
 ## 0.13.0 – your own design
 
 - **New worksheets look like yours.** When the open document has its own header, footer, page border or way of writing

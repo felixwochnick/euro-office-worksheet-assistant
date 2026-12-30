@@ -274,6 +274,8 @@ const pl: SiteContent = {
     source: 'Kod źródłowy na GitHubie',
     releases: 'Wszystkie wersje',
     changes: 'Co nowego?',
+    imprint: 'Nota prawna',
+    privacy: 'Prywatność',
     copy: 'Kopiuj',
     copied: 'Skopiowano'
   }

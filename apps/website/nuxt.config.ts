@@ -1,5 +1,6 @@
 // Project website for GitHub Pages (static, prerendered) in 7 languages.
-// Set by the Pages workflow: NUXT_APP_BASE_URL=/<repository>/ and APP_RELEASE=<version of the latest release>
+// Set by the Pages workflow: NUXT_APP_BASE_URL=/<repository>/, APP_RELEASE=<version of the latest release> and
+// IMPRINT_NAME, IMPRINT_EMAIL, IMPRINT_ADDRESS (repository variables, all optional) for the legal notice
 import { version } from '../desktop/package.json'
 
 const HOST = 'https://felixwochnick.github.io' // without the path: the base URL is added to the language links
@@ -37,12 +38,21 @@ export default defineNuxtConfig({
   nitro: {
     prerender: {
       crawlLinks: true,
-      routes: ['', '/en', '/fr', '/es', '/it', '/nl', '/pl'].flatMap((l) => [`${l}/`, `${l}/server/`])
+      routes: ['', '/en', '/fr', '/es', '/it', '/nl', '/pl'].flatMap((l) => [`${l}/`, `${l}/server/`, `${l}/imprint/`, `${l}/privacy/`])
     }
   },
 
   // The version whose installers the page links: the released one, not the one in this checkout.
-  vite: { define: { __APP_VERSION__: JSON.stringify(process.env.APP_RELEASE || version) } },
+  vite: {
+    define: {
+      __APP_VERSION__: JSON.stringify(process.env.APP_RELEASE || version),
+      __OWNER__: JSON.stringify({
+        name: process.env.IMPRINT_NAME?.trim() ?? '',
+        email: process.env.IMPRINT_EMAIL?.trim() ?? '',
+        address: process.env.IMPRINT_ADDRESS ?? ''
+      })
+    }
+  },
 
   // Fonts are downloaded at build time and served with the site. Andika is made for people who learn to read; the
   // answers in the gaps are written in the school handwriting of each country (Playwrite).
