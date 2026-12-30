@@ -1,5 +1,5 @@
 # Project website (apps/website/, Nuxt + Nuxt UI) on GitHub Pages.
-# Builds on pull requests (check only) and deploys on pushes to main.
+# Builds on pull requests (check only) and deploys on pushes to main and after a release (new download links).
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 name: Website
 
@@ -17,6 +17,9 @@ on:
       - "apps/desktop/package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +31,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +47,12 @@ jobs:
 
       # pnpm workspace: only the website
       - run: pnpm install --frozen-lockfile --filter '@worksheet-assistant/website...'
+
+      # The download buttons lead to published installers, also while main is already one version ahead.
+      - name: Version of the latest release
+        run: echo "APP_RELEASE=$(gh release view --json tagName -q '.tagName | ltrimstr("v")')" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Build (static, github_pages preset)
         run: pnpm --filter @worksheet-assistant/website build

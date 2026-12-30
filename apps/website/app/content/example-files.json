@@ -17,7 +17,7 @@
     },
     "school-day": {
       "pages": 3,
-      "docx": 50782,
+      "docx": 50950,
       "pdf": 134239
     },
     "hedgehog": {
@@ -42,8 +42,8 @@
     },
     "ode-to-joy": {
       "pages": 2,
-      "docx": 242546,
-      "pdf": 439356
+      "docx": 241291,
+      "pdf": 438396
     },
     "kit-tasks": {
       "width": 1240,
@@ -85,48 +85,48 @@
   "en": {
     "fable": {
       "pages": 2,
-      "docx": 51131,
+      "docx": 51115,
       "pdf": 133390
     },
     "solids": {
       "pages": 2,
-      "docx": 337707,
+      "docx": 337722,
       "pdf": 298461
     },
     "negative-numbers": {
       "pages": 2,
-      "docx": 219579,
+      "docx": 219516,
       "pdf": 362811
     },
     "school-day": {
       "pages": 3,
-      "docx": 50908,
+      "docx": 50882,
       "pdf": 134195
     },
     "hedgehog": {
       "pages": 2,
-      "docx": 111768,
+      "docx": 111675,
       "pdf": 271476
     },
     "water-cycle": {
       "pages": 3,
-      "docx": 52740,
+      "docx": 52651,
       "pdf": 136734
     },
     "ohms-law": {
       "pages": 2,
-      "docx": 90686,
+      "docx": 90727,
       "pdf": 305424
     },
     "class-diagram": {
       "pages": 3,
-      "docx": 324796,
+      "docx": 324894,
       "pdf": 520026
     },
     "ode-to-joy": {
       "pages": 2,
-      "docx": 242518,
-      "pdf": 439803
+      "docx": 241311,
+      "pdf": 438847
     },
     "kit-tasks": {
       "width": 1240,

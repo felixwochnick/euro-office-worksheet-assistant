@@ -6,6 +6,10 @@ const baseURL = useRuntimeConfig().app.baseURL
 const c = useContent()
 const { locale, setLocale } = useI18n()
 const localePath = useLocalePath()
+function chooseLanguage(code: string) {
+  rememberLanguage(code)
+  setLocale(code as typeof locale.value)
+}
 
 // <html lang>, canonical and hreflang alternates for every language.
 const localeHead = useLocaleHead({ seo: true })
@@ -52,7 +56,7 @@ const uiLocales = { de, en, fr, es, it, nl, pl }
           :aria-label="c.nav.language"
           variant="ghost"
           class="hidden w-36 md:flex"
-          @update:model-value="setLocale($event as typeof locale)"
+          @update:model-value="chooseLanguage($event as string)"
         />
         <UColorModeButton />
       </template>
@@ -64,7 +68,7 @@ const uiLocales = { de, en, fr, es, it, nl, pl }
           :locales="Object.values(uiLocales)"
           :aria-label="c.nav.language"
           class="mt-4 w-full"
-          @update:model-value="setLocale($event as typeof locale)"
+          @update:model-value="chooseLanguage($event as string)"
         />
       </template>
     </UHeader>

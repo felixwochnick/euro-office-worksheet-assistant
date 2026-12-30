@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Website, what the assistant is:** a picture right below the top shows it as the cable between your AI and your office
+  program. It is neither of them itself; the first sentence and the text for search engines say so, too.
+- **Website, downloads:** one row each for Windows, Mac and Linux with buttons of the same size and the advice that
+  belongs to them. The buttons always lead to the installers of the latest published release.
+- **Website, languages:** visitors come straight to the page in the language of their browser, and a choice in the menu
+  stays. German requests read "für die 3. Klasse", also in the panel.
+- **Website, smaller corrections:** the viewer for the worksheets scrolls with the keyboard, the page for schools names
+  every setting the server needs, and the note sheet has the four bars its task asks for. English example files are no
+  longer marked as German text for the spelling check.
+- **Panel in Word:** messages about a Word that cannot run the assistant are marked with their language for screen
+  readers, and an unnamed document is called "Word document" outside of German.
+
 ## 0.12.0 – Microsoft Word
 
 - **The panel works in Microsoft Word** (2021 or later and Microsoft 365, Windows and macOS) with the same tools: whole
@@ -14,12 +28,13 @@
   more than a minute, a change is not made a second time.
 - **Song texts under the notes:** a visible gap between words. **Centred tables** without a header also centre the first
   column.
-- **New website:** nine complete worksheets by subject to look at and take away (Word, PDF, with the solution page), each
-  with a request that gets one like it, in seven languages. Everything for schools with Nextcloud or their own Document
-  Server is on a page of its own.
+- **New website** in seven languages: nine complete worksheets by subject to look at and take away (Word and PDF, in German
+  or English, some with a solution page), each with a request that gets one like it. Everything for schools with Nextcloud
+  or their own Document Server is on a page of its own.
 - **The panel speaks the language of the office program:** German in a German one, English in all others (before: always
-  German at first). A choice in the settings stays. In Word, the button has its English name outside of German. With
-  *Auto*, the panel no longer stays empty in an editor that is not German.
+  German at first). A language saved in the settings stays: where the panel was used before, that is German until you
+  choose *Wie im Office-Programm* (*Same as the office program*) there. In Word, the button has its English name outside
+  of German. The panel no longer stays empty in an editor that is not German.
 - **Small corrections in worksheets:** picture credits read the same in every language, and solutions of matching tasks no
   longer have a period before the semicolon.
 - **Tests:** `pnpm e2e:word` – every block type in a simulated Word.

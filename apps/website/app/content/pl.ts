@@ -5,7 +5,7 @@ const pl: SiteContent = {
   meta: {
     title: 'Asystent kart pracy: karty pracy z AI, prosto w twoim dokumencie',
     description:
-      'Napisz swojej AI, czego potrzebujesz. Asystent kart pracy wstawi do dokumentu zadania, teksty z lukami, łamigłówki, obrazki, diagramy i nuty, gotowe do druku, w Euro-Office, Nextcloud i Microsoft Word. Z przykładami do pobrania.'
+      'Asystent kart pracy łączy twoją AI z Euro-Office, Nextcloud i Microsoft Word. Zadania, teksty z lukami, łamigłówki, obrazki, diagramy i nuty pojawiają się w dokumencie, gotowe do druku. Z przykładami do pobrania.'
   },
   nav: { examples: 'Przykłady', how: 'Jak to działa', programs: 'Programy', download: 'Pobierz', faq: 'Pytania', server: 'Dla szkół', language: 'Język' },
   hero: {
@@ -15,9 +15,17 @@ const pl: SiteContent = {
     after: '.',
     bank: 'Bank słów',
     bankHint: 'Wybierz temat i zobacz kartę pracy, która do niego należy.',
-    text: 'Takie polecenie wystarczy. Twoja AI napisze kartę pracy w Euro-Office, Nextcloud lub Wordzie i od razu zadba o jej wygląd. Zmieniasz, co chcesz, i drukujesz.',
+    text: 'Takie polecenie wystarczy. Asystent łączy twoją AI z Euro-Office, Nextcloud lub Wordem, a karta pracy pojawia się w dokumencie, od razu sformatowana. Zmieniasz, co chcesz, i drukujesz.',
     download: 'Pobierz aplikację',
     more: 'Zobacz wszystkie przykłady'
+  },
+  connection: {
+    title: 'Połączenie między twoją AI a programem biurowym',
+    text: 'Asystent kart pracy sam nie jest ani AI, ani programem biurowym. Jedno i drugie masz u siebie, a on je łączy.',
+    ai: { title: 'Twoja AI', names: 'Claude, ChatGPT i inne', text: 'Piszesz jej, czego potrzebujesz. Ona wymyśla zadania.' },
+    reply: 'Gotowe. Karta pracy jest w twoim dokumencie.',
+    assistant: 'Pozwala AI czytać twój dokument i wstawia do niego zadania, od razu sformatowane.',
+    office: { title: 'Twój program biurowy', names: 'Euro-Office, Nextcloud Office lub Microsoft Word', text: 'Tu jest karta pracy. Zmieniasz ją i drukujesz jak każdy inny dokument.' }
   },
   examples: {
     title: 'Dziewięć kart pracy do obejrzenia i pobrania',
@@ -26,7 +34,7 @@ const pl: SiteContent = {
     view: 'Zobacz',
     word: 'Plik Word',
     pdf: 'PDF',
-    request: 'Polecenie dla AI',
+    request: 'Tak możesz poprosić o podobną kartę',
     pages: 'strony',
     level: 'dla {grade}',
     items: {
@@ -70,10 +78,12 @@ const pl: SiteContent = {
   },
   how: {
     title: 'Trzy kroki do pierwszej karty pracy',
+    need: 'Potrzebujesz programu Euro-Office, Nextcloud Office lub Microsoft Word na swoim komputerze. Zanim zaczniesz, otwórz go jeden raz. Nie masz jeszcze żadnego z nich?',
+    get: 'Pobierz Nextcloud Office za darmo',
     steps: [
-      { title: 'Zainstaluj aplikację', text: 'Pobierz aplikację na swój komputer i otwórz ją. Sama skonfiguruje Euro-Office i Nextcloud Office. Jeśli używasz Worda, kliknij raz **Einrichten** (skonfiguruj).' },
+      { title: 'Zainstaluj aplikację', text: 'Pobierz aplikację na swój komputer i otwórz ją. Sama doda asystenta do Euro-Office i Nextcloud Office. Jeśli używasz Worda, kliknij raz **Einrichten** (skonfiguruj).' },
       { title: 'Połącz swoją AI', text: 'W aplikacji kliknij **Verbinden** (połącz) obok swojego programu AI. Nie potrzebujesz specjalnego klucza ani umowy z nami.' },
-      { title: 'Niech AI pisze', text: 'Otwórz dokument, a w nim asystenta. Potem napisz swojej AI, czego potrzebujesz. Karta pracy powstaje na twoich oczach, a skrótem Ctrl+Z możesz wszystko cofnąć.' }
+      { title: 'Niech AI pisze', text: 'Otwórz dokument, a w nim asystenta: w Euro-Office na karcie **Wtyczki**, w Wordzie na karcie **Narzędzia główne**. Potem napisz swojej AI, czego potrzebujesz. Karta pracy powstaje na twoich oczach, a skrótem Ctrl+Z możesz wszystko cofnąć.' }
     ],
     alts: [
       'Aplikacja Asystent kart pracy, strona „Übersicht” (przegląd): program biurowy i AI są połączone',
@@ -91,12 +101,12 @@ const pl: SiteContent = {
       ['Microsoft Word', 'Aplikacja na Windows lub macOS oraz Word 2021 lub nowszy, także z Microsoft 365.', 'W swoim programie AI.'],
       ['Nextcloud w przeglądarce', 'Niczego nie instalujesz: szkoła raz konfiguruje asystenta, a ty logujesz się swoim kontem Nextcloud.', 'Na czacie obok dokumentu lub w swoim programie AI.']
     ],
-    ai: 'Te programy połączysz jednym kliknięciem:',
+    ai: 'Te programy na swoim komputerze połączysz jednym kliknięciem:',
     aiOther: 'Dla innych programów AI, które można łączyć z narzędziami (MCP), jest adres do skopiowania.'
   },
   kit: {
     title: 'Co zmieści się na karcie pracy',
-    text: 'Ponad 40 elementów, z których AI układa to, o co prosisz. W dokumencie możesz potem wszystko zmienić.',
+    text: 'Ponad 40 elementów, z których AI układa to, o co prosisz. Teksty, tabele i wzory zmieniasz bezpośrednio w dokumencie, a obrazki, diagramy i nuty za pomocą asystenta.',
     groups: {
       tasks: {
         label: 'Zadania i łamigłówki',
@@ -145,20 +155,20 @@ const pl: SiteContent = {
     items: [
       { title: 'Asystent działa na twoim komputerze', text: 'Nie wymaga konta i nic nam nie wysyła. Łączy się z internetem tylko po to, żeby sprawdzić, czy jest nowa wersja, i wtedy, gdy AI szuka obrazków. W Wordzie wczytuje też składnik od Microsoftu. Z Nextcloud w przeglądarce działa na serwerze twojej szkoły.' },
       { title: 'Twoja AI czyta otwarty dokument', text: 'Tylko tak może w nim coś zmienić. Obowiązują przy tym zasady dostawcy twojej AI. Dlatego nie wpisuj do dokumentu nazwisk ani ocen uczniów.' },
-      { title: 'Działa też bez AI online', text: 'Jeśli model AI działa na twoim komputerze, na przykład w LM Studio, żaden tekst nie opuszcza urządzenia.' }
+      { title: 'Działa też bez AI online', text: 'Jeśli model AI działa na twoim komputerze, na przykład w LM Studio, twoje teksty zostają na urządzeniu. Do internetu trafiają tylko słowa do wyszukiwania obrazków, a to możesz wyłączyć w aplikacji.' }
     ]
   },
   download: {
     title: 'Pobierz aplikację',
     text: 'Bezpłatna, z otwartym kodem źródłowym. Wersja {version}.',
-    windows: 'Windows',
-    macArm: 'Mac od 2020 roku (czip Apple)',
-    macIntel: 'Mac z procesorem Intel',
-    linux: 'Linux (AppImage)',
-    otherLinux: 'Inne pakiety dla Linuksa:',
+    appleChip: 'Czip Apple',
+    intel: 'Procesor Intel',
+    windowsHint: 'Przy pierwszym uruchomieniu Windows wyświetla ostrzeżenie, bo aplikacja nie ma jeszcze podpisu cyfrowego. Kliknij **Więcej informacji**, a potem **Uruchom mimo to**.',
+    macHint: 'Większość komputerów Mac od końca 2020 roku ma czip Apple. Możesz to sprawdzić w menu Apple, w oknie **Ten Mac**.',
+    linuxHint: 'Przed pierwszym uruchomieniem nadaj plikowi AppImage prawo do wykonywania.',
+    arm: 'Dla procesorów ARM:',
     notes: [
       'Na liście programów aplikacja nazywa się **Worksheet Assistant**.',
-      'Przy pierwszym uruchomieniu Windows wyświetla ostrzeżenie, bo aplikacja nie ma jeszcze podpisu cyfrowego. Kliknij **Więcej informacji**, a potem **Uruchom mimo to**.',
       'Aplikacja sama informuje o nowych wersjach i instaluje je jednym kliknięciem. Tylko pakiety dla Debiana i Ubuntu trzeba pobrać ponownie.'
     ],
     server: 'Chcesz skonfigurować asystenta w Nextcloud dla całej szkoły? Tutaj przeczytasz, jak to zrobić.'
@@ -207,7 +217,7 @@ const pl: SiteContent = {
       title: 'Nextcloud AIO',
       text: 'Potrzebujesz Nextcloud z Euro-Office, nazwy dla serwera (na przykład `worksheets.example.org`) oraz klucza od dostawcy AI, jeśli w dokumencie ma być czat.',
       steps: [
-        { title: 'Uruchom serwer', text: 'Serwer przechowuje klucz AI, wyszukuje obrazki i łączy programy AI z dokumentami. Z `AUTH_MODE=nextcloud` wszyscy logują się swoim kontem Nextcloud. Udostępnij serwer przez HTTPS.', codeLabel: 'Na serwerze' },
+        { title: 'Uruchom serwer', text: 'Serwer przechowuje klucz AI, wyszukuje obrazki i łączy programy AI z dokumentami. Z `AUTH_MODE=nextcloud` wszyscy logują się swoim kontem Nextcloud. Udostępnij serwer przez HTTPS, także dla WebSocketów. Jeśli czatu ma nie być, wpisz `LLM_PROVIDER=none`, bo inaczej serwer nie uruchomi się bez klucza.', codeLabel: 'Na serwerze' },
         { title: 'Zainstaluj wtyczkę', text: 'Skrypt kopiuje wtyczkę do kontenera Euro-Office. Z opcją `--watch` przywraca ją po każdej aktualizacji Nextcloud AIO. Z opcją `--server` adres jest już wpisany, więc nikt nie musi go znać.', codeLabel: 'Na serwerze AIO' },
         { title: 'Wypróbuj', text: 'Otwórz dokument, a potem wybierz **Wtyczki**, **Asystent kart pracy** i **Sign in with Nextcloud**. Własne obrazki nauczyciele umieszczają w folderze `Arbeitsblatt-Bilder` w swoim Nextcloud.' }
       ]
@@ -216,17 +226,18 @@ const pl: SiteContent = {
       title: 'Własny Document Server',
       text: 'Bez Nextcloud AIO uruchamiasz Euro-Office razem z serwerem. Można to zrobić także całkiem bez Nextcloud, ze wspólnym kodem dostępu.',
       steps: [
-        { title: 'Zbuduj wtyczkę', text: 'Pobierz archiwum aktualnej wersji albo zbuduj wtyczkę samodzielnie.', codeLabel: 'Terminal' },
-        { title: 'Uruchom Euro-Office i serwer', text: 'Jedno i drugie znajdziesz w folderze `deploy/`. Potem wpisz Document Server w Nextcloud jako serwer zewnętrzny.', codeLabel: 'Terminal' },
-        { title: 'Zaloguj się', text: 'Z Nextcloud tak jak wyżej. Bez Nextcloud wtyczka pyta jeden raz o kod dostępu ustawiony jako `PROXY_TOKEN`.' }
+        { title: 'Zbuduj wtyczkę', text: 'Adres twojego serwera zostanie przy tym zapisany we wtyczce. Powtórz ten krok przy każdej nowej wersji.', codeLabel: 'Terminal' },
+        { title: 'Uruchom Euro-Office i serwer', text: 'Jedno i drugie znajdziesz w folderze `deploy/`. Udostępnij oba adresy przez HTTPS, także dla WebSocketów. Potem wpisz Document Server w Nextcloud jako serwer zewnętrzny, z tym samym `JWT_SECRET`.', codeLabel: 'Terminal' },
+        { title: 'Zaloguj się', text: 'Z Nextcloud tak jak wyżej. Bez Nextcloud wtyczka pyta jeden raz o kod dostępu ustawiony jako `PROXY_TOKEN` (co najmniej 16 znaków).' }
       ]
     },
     assistants: {
       title: 'Własna AI zamiast czatu',
       text: 'Nauczyciele mogą połączyć swój program AI z dokumentami w Nextcloud. Instrukcja jest w dokumencie, w zakładce **Own AI**.',
       steps: [
+        { title: 'Zezwól jeden raz', text: 'W ustawieniach administracyjnych Nextcloud, w sekcji **Bezpieczeństwo**, utwórz klienta OAuth 2.0 z adresem przekierowania `https://worksheets.example.org/oauth/callback`. Wpisz jego identyfikator i sekret do pliku `.env` jako `NEXTCLOUD_OAUTH_CLIENT_ID` i `NEXTCLOUD_OAUTH_CLIENT_SECRET`, a potem jeszcze raz wykonaj ostatnie polecenie uruchamiające serwer.' },
         { title: 'Claude, ChatGPT i Le Chat', text: 'Dodaj podany tam adres jako własny konektor i zaloguj się kontem Nextcloud. Każdy ma dostęp tylko do swoich otwartych dokumentów.' },
-        { title: 'Claude Code i inne programy z MCP', text: 'Ten sam adres, logowanie kontem Nextcloud lub hasłem aplikacji.', codeLabel: 'Claude Code' }
+        { title: 'Claude Code i inne programy z MCP', text: 'Ten sam adres, logowanie kontem Nextcloud. Bez konfiguracji z kroku 1 można użyć hasła aplikacji, zobacz README.', codeLabel: 'Claude Code' }
       ]
     },
     faq: {
@@ -234,7 +245,7 @@ const pl: SiteContent = {
       items: [
         {
           label: 'Z jakiej AI może korzystać czat w dokumencie?',
-          content: 'Z Mistral (dostawca z UE, ustawienie domyślne), OpenAI, Anthropic, dowolnego interfejsu zgodnego z OpenAI albo z własnego modelu w Ollama. Może też nie korzystać z żadnej: wtedy nauczyciele pracują ze swoim programem AI.'
+          content: 'Z Mistral (dostawca z UE, ustawienie domyślne), OpenAI, Anthropic, dowolnego interfejsu zgodnego z OpenAI albo z własnego modelu w Ollama. Może też nie korzystać z żadnej (`LLM_PROVIDER=none`): wtedy nauczyciele pracują ze swoim programem AI.'
         },
         {
           label: 'Jakie dane trafiają do AI?',

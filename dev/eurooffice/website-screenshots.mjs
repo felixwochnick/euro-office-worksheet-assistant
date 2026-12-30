@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DSF, browser, call, openSession, placeCursor } from './editor-session.mjs';
+import { DSF, browser, call, openSession, placeCursor, setLanguage } from './editor-session.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const out = process.argv[2] || path.join(root, 'apps/website/public/img');
@@ -43,6 +43,7 @@ async function editor(lang) {
   const s = await openSession({ title: `${sheet.file}.docx`, width: 1280, height: 800, lang, app: true });
   try {
     await s.plugin.locator('.tab[data-tab=ai]').click();
+    await setLanguage(s, lang);
     await call(s, 'get_document_outline', {});
     const tasks = sheet.blocks.flatMap((b, i) => (b.type === 'task' ? [i] : []));
     const cuts = [0, ...tasks.slice(1), sheet.blocks.length];
