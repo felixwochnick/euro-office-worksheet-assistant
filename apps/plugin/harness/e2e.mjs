@@ -141,7 +141,9 @@ try {
   console.log('ok - replace_elements and delete_elements (with confirmation)');
 
   // 1e) designed worksheet: theme, title, tasks with badges/icons/points, cloze + word bank, true/false, matching,
-  //     crossword, lineature, box, self-assessment – then check_worksheet
+  //     crossword, lineature, box, self-assessment – then check_worksheet. In a sheet with a design of the assistant: the
+  //     tasks typed above would otherwise be the model for new ones (e2e-own-design.mjs).
+  await page.evaluate(() => { window.HarnessMock.state.props.WorksheetTheme = 'classic'; });
   await frame.locator('#chat-text').fill('Gestalte ein schönes Arbeitsblatt zum Wasserkreislauf für Klasse 3');
   await frame.locator('#chat-send').click();
   const card2 = frame.locator('.card').filter({ has: frame.locator('.preview-doc') }).last();

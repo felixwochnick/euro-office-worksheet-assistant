@@ -104,7 +104,7 @@
       });
       // Drop elements farthest from the cursor until it fits.
       var cursor = o.cursor_index == null ? 0 : o.cursor_index;
-      var small = { ok: true, outline: { total_elements: o.total_elements, cursor_index: o.cursor_index, truncated: true, elements: els } };
+      var small = { ok: true, outline: { total_elements: o.total_elements, cursor_index: o.cursor_index, truncated: true, elements: els, design: o.design } };
       json = JSON.stringify(small);
       while (json.length > MAX_TOOL_RESULT_CHARS && els.length > 1) {
         var first = Math.abs(els[0].index - cursor);
@@ -120,6 +120,17 @@
   /** The user's house style (settings) as the AI sees it. */
   function preferences(settings) {
     return { theme: settings.theme || 'modern', school: settings.school || '', has_logo: !!settings.logo };
+  }
+
+  /** The document as the AI sees it: elements, house style and – when it has one – the design of its own. */
+  function outline(settings) {
+    return window.MusicEditor.getOutline().then(function (o) {
+      return window.WorksheetDoc.describeDesign().then(function (design) {
+        o.preferences = preferences(settings);
+        if (design) o.design = design;
+        return o;
+      });
+    });
   }
 
   /**
@@ -177,8 +188,7 @@
     function step() {
       if (signal.aborted) throw new ProxyError('aborted', '');
       if (++rounds > MAX_CLIENT_ROUNDS) throw new ProxyError('maxRounds', '');
-      return window.MusicEditor.getOutline().catch(function () { return null; }).then(function (ctx) {
-        if (ctx) ctx.preferences = preferences(self.hooks.getSettings());
+      return outline(self.hooks.getSettings()).catch(function () { return null; }).then(function (ctx) {
         return request(self.hooks.getSettings(), '/v1/chat', { messages: compactHistory(msgs), document_context: ctx || undefined }, signal);
       }).then(function (resp) {
         if (!current()) throw new ProxyError('aborted', '');
@@ -223,17 +233,18 @@
     var settings = this.hooks.getSettings();
 
     if (call.name === 'get_document_outline') {
-      return window.MusicEditor.getOutline().then(function (o) { o.preferences = preferences(settings); return { ok: true, outline: o }; });
+      return outline(settings).then(function (o) { return { ok: true, outline: o }; });
     }
 
     if (call.name === 'replace_staff') return this.replaceStaff(call, signal);
     if (call.name === 'setup_page') return this.setupPage(call, signal);
     if (call.name === 'check_worksheet') {
       return window.WorksheetDoc.checkData().then(function (data) {
-        var r = window.WorksheetCheck.check({ elements: data.elements, layout: data.layout }, { grade: args.grade, max_pages: args.max_pages });
+        var r = window.WorksheetCheck.check({ elements: data.elements, layout: data.layout, sample: data.sample }, { grade: args.grade, max_pages: args.max_pages });
         return { ok: true, passed: r.ok, summary: r.summary, stats: r.stats, tasks: r.tasks, issues: r.issues.slice(0, 40) };
       });
     }
+    if (call.name === 'view_pages') return window.WorksheetPages.view(args); // only for AI programs, see MCP_ONLY_TOOLS on the server
     if (call.name === 'insert_blocks' || call.name === 'replace_elements') return this.editBlocks(call, signal);
     if (call.name === 'delete_elements') return this.deleteElements(call, signal);
     if (call.name === 'get_elements') {
@@ -312,6 +323,8 @@
     var replacing = call.name === 'replace_elements';
     return window.WorksheetDoc.prepare(args.blocks, settings, { theme: args.theme, lang: args.lang }).then(function (prep) {
       if (signal && signal.aborted) return { ok: false, error: 'aborted by user' };
+      // Everything was left out (a name line below a header that has one): the old content must not go without a replacement.
+      if (!prep.elements.length) return { ok: false, error: 'Nothing was changed, there is nothing to insert: ' + (prep.warnings.join(' ') || 'the blocks are empty.') };
       var confirm = settings.autoInsert
         ? Promise.resolve(true)
         : self.hooks.confirmInsert(call, { element: window.WorksheetDoc.renderPreview(prep.elements, { textWidthMm: prep.textWidthMm }) }, null, signal);
@@ -371,7 +384,8 @@
     var settings = this.hooks.getSettings();
     var from = Number(args.from);
     var to = args.to == null ? from : Number(args.to);
-    return window.WorksheetDoc.getElements(from, to).then(function (info) {
+    // design(): new content that follows is to look like what is deleted here.
+    return window.WorksheetDoc.design().then(function () { return window.WorksheetDoc.getElements(from, to); }).then(function (info) {
       var list = document.createElement('ul');
       list.className = 'delete-list';
       (info.elements || []).forEach(function (e) {

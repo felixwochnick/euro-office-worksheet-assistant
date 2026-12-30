@@ -316,6 +316,10 @@ test('tools: designed worksheet blocks are validated and laid out once', () => {
   assert.equal(page.ok, true, page.error);
   assert.deepEqual(page.args, { theme: 'classic', paper: 'A5', orientation: 'landscape', header: { left: 'Schule' }, page_numbers: true });
   assert.equal(checkClientToolCall({ id: 's2', name: 'setup_page', arguments: { paper: 'A3' } }).ok, false);
+  // the teacher's own header is only replaced when that is asked for explicitly
+  assert.deepEqual(checkClientToolCall({ id: 's4', name: 'setup_page', arguments: { header: { left: 'Schule' }, overwrite_own: true } }).args,
+    { header: { left: 'Schule' }, overwrite_own: true });
+  assert.equal('overwrite_own' in (checkClientToolCall({ id: 's5', name: 'setup_page', arguments: { theme: 'classic', overwrite_own: false } }).args as object), false);
   assert.equal(checkClientToolCall({ id: 's3', name: 'setup_page', arguments: {} }).ok, false);
   assert.deepEqual(checkClientToolCall({ id: 'c1', name: 'check_worksheet', arguments: { grade: 3 } }).args, { grade: 3 });
   assert.equal(checkClientToolCall({ id: 'c2', name: 'check_worksheet', arguments: { grade: 20 } }).ok, false);

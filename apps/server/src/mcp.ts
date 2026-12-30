@@ -9,9 +9,9 @@
 import { createMcpHandler, McpServer, type CallToolResult, type McpHttpHandler, type StandardSchemaWithJSON } from '@modelcontextprotocol/server';
 import type { Identity } from './auth.js';
 import { Bridge, BridgeError } from './bridge.js';
-import { BASE_SYSTEM_PROMPT, PICTURE_PROMPT, renderDocumentContext } from './prompt.js';
+import { BASE_SYSTEM_PROMPT, PICTURE_PROMPT, renderDocumentContext, VIEW_PROMPT } from './prompt.js';
 import type { ImageService } from './images.js';
-import { checkToolCall, CLIENT_TOOLS, runServerTool, SERVER_TOOLS, toolDefinitions } from './tools.js';
+import { checkToolCall, CLIENT_TOOLS, MCP_ONLY_TOOLS, runServerTool, SERVER_TOOLS, toolDefinitions } from './tools.js';
 import type { DocumentContext, ToolDefinition } from './types.js';
 
 /**
@@ -28,7 +28,8 @@ export const MCP_INSTRUCTIONS =
   BASE_SYSTEM_PROMPT.replace(
     '- The current document outline is given below.',
     '- Get the current document outline with get_document_outline (again after edits).',
-  ).replace('delete_elements(from, to) removes elements (the user confirms).', 'delete_elements(from, to) removes elements.');
+  ).replace('delete_elements(from, to) removes elements (the user confirms).', 'delete_elements(from, to) removes elements.') +
+  `\n\n${VIEW_PROMPT}`;
 
 const DOCUMENT_ID_PROPERTY = {
   type: 'string',
@@ -50,9 +51,10 @@ const TITLES: Record<string, string> = {
   add_lyrics: 'Add lyrics to a tune',
   setup_page: 'Page setup, header and footer',
   check_worksheet: 'Check the worksheet',
+  view_pages: 'Look at the pages',
 };
 
-const READ_ONLY = new Set(['list_open_documents', 'get_document_outline', 'get_elements', 'convert_german_notes', 'add_lyrics', 'check_worksheet', 'search_images']);
+const READ_ONLY = new Set(['list_open_documents', 'get_document_outline', 'get_elements', 'convert_german_notes', 'add_lyrics', 'check_worksheet', 'view_pages', 'search_images']);
 /** Tools that reach services outside this server and the editor. */
 const OPEN_WORLD = new Set(['search_images']);
 const DESTRUCTIVE = new Set(['replace_elements', 'delete_elements', 'replace_staff']);
@@ -77,6 +79,19 @@ function jsonSchema(schema: Record<string, unknown>): StandardSchemaWithJSON<Rec
 
 function text(value: unknown, isError = false): CallToolResult {
   return { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }], isError };
+}
+
+/** Answer of view_pages: the pictures as pictures, everything else as text. */
+function pictures(result: Record<string, unknown>): CallToolResult {
+  const { images, ...rest } = result;
+  const found = (Array.isArray(images) ? images : []) as Array<{ mime?: unknown; data?: unknown }>;
+  const content = found.flatMap((im) =>
+    typeof im?.data === 'string' && (im.mime === 'image/jpeg' || im.mime === 'image/png')
+      ? [{ type: 'image' as const, data: im.data, mimeType: im.mime }]
+      : [],
+  );
+  if (!content.length) return text({ ...rest, ok: false, error: rest.error ?? 'The editor sent no pictures.' }, true);
+  return { content: [{ type: 'text', text: JSON.stringify(rest) }, ...content] };
 }
 
 function withDocumentId(def: ToolDefinition): Record<string, unknown> {
@@ -138,9 +153,9 @@ export function buildMcpServer(identity: Identity, opts: McpOptions): McpServer 
   );
 
   const ctx = { userId: identity.userId, images: opts.images ?? null };
-  for (const def of toolDefinitions(ctx)) {
+  for (const def of [...toolDefinitions(ctx), ...MCP_ONLY_TOOLS]) {
     const name = def.name;
-    const isClient = CLIENT_TOOLS.has(name);
+    const isClient = CLIENT_TOOLS.has(name) || MCP_ONLY_TOOLS.includes(def);
     if (!isClient && !SERVER_TOOLS.has(name)) continue;
     server.registerTool(
       name,
@@ -170,7 +185,9 @@ export function buildMcpServer(identity: Identity, opts: McpOptions): McpServer 
             // Readable outline (same format the chat model gets) plus the document id.
             return text(`Document "${session.title}" (document_id ${session.id})\n${renderDocumentContext(result.outline as DocumentContext)}`);
           }
-          return text({ ...(result ?? {}), document_id: session.id }, !result || result.ok === false);
+          const answer = { ...(result ?? {}), document_id: session.id };
+          if (name === 'view_pages' && result && result.ok !== false) return pictures(answer);
+          return text(answer, !result || result.ok === false);
         }),
     );
   }

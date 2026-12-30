@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 – your own design
 
+- **New worksheets look like yours.** When the open document has its own header, footer, page border or way of writing
+  tasks, new tasks, headings and tables follow it – "Aufgabe 3:" is as bold and underlined as "Aufgabe 2:". No setting needed;
+  works with old worksheets and with empty templates, in Euro-Office and in Word.
+- **Header, footer, border, margins and design are protected.** They are only changed when you ask for exactly that. Before, a
+  school name or logo in the settings could replace the header of the document. No second line for the name when the header
+  has one.
+- **AI programs see the pages** (Claude, ChatGPT and others over MCP): pictures of the pages as they are printed. The AI looks
+  once after creating a worksheet and fixes clear defects; on *"Schau dir das Blatt an"* it suggests improvements and
+  changes nothing before you agree. In Word the pictures come from the PDF that Word makes.
+- **The worksheet check finds faulty formatting:** a task that looks different from the others, mixed fonts and sizes, tables
+  and pictures wider than the text.
 - **Website, what the assistant is:** a picture right below the top shows it as the cable between your AI and your office
   program. It is neither of them itself; the first sentence and the text for search engines say so, too.
 - **Website, downloads:** one row each for Windows, Mac and Linux with buttons of the same size and the advice that
@@ -13,6 +24,7 @@
   longer marked as German text for the spelling check.
 - **Panel in Word:** messages about a Word that cannot run the assistant are marked with their language for screen
   readers, and an unnamed document is called "Word document" outside of German.
+- **Tests:** `pnpm e2e:look`.
 
 ## 0.12.0 – Microsoft Word
 

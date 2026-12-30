@@ -27,7 +27,9 @@
   var EMU_PER_MM = 36000;
   var MM_PER_POINT = 25.4 / 72;
   var MAX_PAGES = 30;
-  var PROPERTIES = { theme: 'WorksheetTheme', lang: 'WorksheetLanguage' };
+  var PROPERTIES = { theme: 'WorksheetTheme', lang: 'WorksheetLanguage', mark: 'WorksheetPage' };
+  var MAX_SECTIONS = 5;
+  var MAX_PDF_BYTES = 100000000;
 
   // One action after another: they count paragraphs.
   var queue = Promise.resolve();
@@ -167,6 +169,51 @@
     });
   }
 
+  /** Header or footer texts of all sections: { text, media }. A run of its own, as they are not needed to go on. */
+  function readMargin(name, titlePage, until) {
+    return word(function (ctx) {
+      var sections = ctx.document.sections;
+      sections.load('items');
+      return ctx.sync().then(function () {
+        var found = [];
+        sections.items.slice(0, MAX_SECTIONS).forEach(function (s) {
+          ['Primary'].concat(titlePage ? ['FirstPage'] : []).forEach(function (kind) {
+            found.push((name === 'header' ? s.getHeader(kind) : s.getFooter(kind)).getOoxml());
+          });
+        });
+        return ctx.sync().then(function () {
+          var texts = [];
+          var media = false;
+          found.forEach(function (xml) {
+            var part = Read.part(Read.read(xml.value));
+            if (part.text.trim() && texts.indexOf(part.text) === -1) texts.push(part.text);
+            media = media || part.media;
+          });
+          return { text: texts.join('\n') || null, media: media };
+        });
+      });
+    }, until).catch(otherwise({ text: null, media: false, unread: true }));
+  }
+
+  /** What WorksheetOwnDesign needs to see the look of the document. */
+  function sample() {
+    var until = deadline();
+    return word(function (ctx) {
+      return readDocument(ctx).then(function (doc) {
+        return readProperties(ctx).then(function (props) { return { model: doc.model, props: props }; });
+      });
+    }, until).then(function (d) {
+      var titlePage = d.model.section.titlePage;
+      return readMargin('header', titlePage, until).then(function (header) {
+        return readMargin('footer', titlePage, until).then(function (footer) {
+          var s = Read.sample(d.model, { header: header.text, headerMedia: header.media, footer: footer.text, footerMedia: footer.media, unread: header.unread || footer.unread, mine: d.props.mark });
+          s.theme = d.props.theme;
+          return s;
+        });
+      });
+    });
+  }
+
   /** Pages of the document, where this version of Word tells them: { pages, page(element) -> [first, last] }, else null. */
   function readPages(until) {
     if (!supports('WordApiDesktop', '1.2')) return Promise.resolve(null);
@@ -217,6 +264,43 @@
           return Read.elements(doc.model, req, layout);
         });
       }, until);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pictures of the pages
+  // ---------------------------------------------------------------------------
+  /** The document as PDF, as Word itself would save it. */
+  function exportPdf() {
+    function ask(fn) {
+      return new Promise(function (resolve, reject) {
+        fn(function (r) { if (r.status === 'succeeded') resolve(r.value); else reject(new Error(errorText(r.error))); });
+      });
+    }
+    var slice = window.Office.context.platform === 'iOS' ? 65536 : 4194304; // the most that Word hands out at once
+    return ask(function (done) { window.Office.context.document.getFileAsync('pdf', { sliceSize: slice }, done); }).then(function (file) {
+      function close() { file.closeAsync(function () {}); } // Word only keeps two files open
+      if (file.size > MAX_PDF_BYTES) { close(); throw new Error('the PDF is too large'); }
+      var bytes = new Uint8Array(file.size);
+      var at = 0;
+      function read(n) {
+        if (n >= file.sliceCount) return bytes;
+        return ask(function (done) { file.getSliceAsync(n, done); }).then(function (part) {
+          bytes.set(part.data, at);
+          at += part.data.length;
+          return read(n + 1);
+        });
+      }
+      return Promise.resolve(read(0)).then(function (r) { close(); return r; }, function (e) { close(); throw e; });
+    });
+  }
+
+  function pages(req) {
+    if (window.Office.context.platform === 'OfficeOnline') {
+      return Promise.resolve({ ok: false, error: 'Word in the browser cannot make pictures of the pages, only the Word app can. Go on without them.' });
+    }
+    return word(exportPdf).then(function (bytes) { return window.WorksheetPdf.draw(bytes, req); }).catch(function (e) {
+      return { ok: false, error: e.timeout ? e.message : 'Word could not make pictures of the pages (' + e.message + '). Go on without them.' };
     });
   }
 
@@ -477,6 +561,8 @@
     var req = (scope && scope.req) || {};
     if (name === 'docInfo') return docInfo();
     if (name === 'getElements') return getElements(req);
+    if (name === 'sample') return sample();
+    if (name === 'pages') return pages(req);
     if (name === 'build') return build(req).catch(function (e) { return { ok: false, fatal: !!e.timeout, error: e.message, warnings: [] }; });
     return Promise.reject(new Error('unknown command ' + name));
   }

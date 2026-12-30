@@ -7,7 +7,7 @@
 
   var t = window.MusicI18n.t;
   var MAX_CHANGES = 50;
-  var EXAMPLES = ['worksheet', 'change', 'music', 'check'];
+  var EXAMPLES = ['worksheet', 'change', 'own', 'look', 'check', 'music'];
   // Guides for assistants that sign in with OAuth (texts: ai.guide.<id>.<step>, ai.guide.<id>.note)
   var GUIDES = [
     { id: 'claude', name: 'Claude', steps: 5, link: 'https://claude.ai/customize/connectors' },

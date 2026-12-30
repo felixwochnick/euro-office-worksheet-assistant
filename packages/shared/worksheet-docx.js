@@ -67,13 +67,14 @@
     // --- runs ---
     function runProps(r) {
       var x = '';
-      if (r.font) { var f = escAttr(fontFor(r.font)); x += '<w:rFonts w:ascii="' + f + '" w:eastAsia="' + f + '" w:hAnsi="' + f + '" w:cs="' + f + '"/>'; }
-      if (r.b) x += '<w:b/><w:bCs/>';
-      if (r.i) x += '<w:i/><w:iCs/>';
-      var c = hex(r.color);
+      if (r.font) { var f = escAttr(r.exact ? r.font : fontFor(r.font)); x += '<w:rFonts w:ascii="' + f + '" w:eastAsia="' + f + '" w:hAnsi="' + f + '" w:cs="' + f + '"/>'; }
+      // exact: a copied format, also not bold where the style is bold.
+      if (r.b) x += '<w:b/><w:bCs/>'; else if (r.exact) x += '<w:b w:val="0"/><w:bCs w:val="0"/>';
+      if (r.i) x += '<w:i/><w:iCs/>'; else if (r.exact) x += '<w:i w:val="0"/><w:iCs w:val="0"/>';
+      var c = hex(r.color) || (r.exact ? 'auto' : null);
       if (c) x += '<w:color w:val="' + c + '"/>';
       if (r.size) x += '<w:sz w:val="' + int(r.size * 2) + '"/><w:szCs w:val="' + int(r.size * 2) + '"/>';
-      if (r.u) x += '<w:u w:val="single"/>';
+      if (r.u) x += '<w:u w:val="single"/>'; else if (r.exact) x += '<w:u w:val="none"/>';
       return x ? '<w:rPr>' + x + '</w:rPr>' : '';
     }
     function textXml(text) {

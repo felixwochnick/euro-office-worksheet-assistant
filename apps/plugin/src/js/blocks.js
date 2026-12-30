@@ -21,7 +21,8 @@
    *   { op: 'insert',  position, elements, theme?, lang?, token }
    *   { op: 'replace', from, to, elements, theme?, lang?, token }
    *   { op: 'delete',  from, to }
-   *   { op: 'setup_page', page: { width, height, portrait, margins, columns }, header?, footer?, theme?, lang? }
+   *   { op: 'setup_page', page: { width, height, portrait, margins, columns }, header?, footer?, theme?, lang?, mark? }
+   * mark: how to recognise the header and footer of the assistant later (WorksheetOwnDesign.fingerprint).
    * Images in the elements arrive rasterised: run.image = { dataUrl, wEmu, hEmu, alt }.
    */
   function cmdBuild() {
@@ -92,13 +93,15 @@
     // --- runs ----------------------------------------------------------------
     function format(run, r, bold) {
       if (!run) return; // editors before 7.x return nothing for page numbers
-      if (r.b || bold) run.SetBold(true);
-      if (r.i) run.SetItalic(true);
-      if (r.u) run.SetUnderline(true);
+      // exact: a copied format, also not bold where the style is bold.
+      if (r.b || bold || r.exact) run.SetBold(!!(r.b || bold));
+      if (r.i || r.exact) run.SetItalic(!!r.i);
+      if (r.u || r.exact) run.SetUnderline(!!r.u);
       if (r.font) run.SetFontFamily(r.font);
       if (r.size) run.SetFontSize(Math.round(r.size * 2));
       var c = r.color && rgb(r.color);
       if (c) run.SetColor(c[0], c[1], c[2]);
+      else if (r.exact) run.SetColor(0, 0, 0, true); // automatic
     }
     function buildRuns(p, runs, bold) {
       // Every run is created on its own: ApiParagraph.AddText() would copy the formatting of the run before it (the
@@ -359,6 +362,7 @@
         var props = doc.GetCustomProperties();
         if (req.theme) props.Add('WorksheetTheme', String(req.theme));
         if (req.lang) props.Add('WorksheetLanguage', String(req.lang));
+        if (req.mark) props.Add('WorksheetPage', String(req.mark));
       } catch (e) {}
     }
 
@@ -654,6 +658,225 @@
     } catch (e) {}
     return res;
   }
+
+  /**
+   * What makes up the look of the document, for WorksheetOwnDesign (the shape is described there): header, footer, page
+   * border, the paragraphs with their formats as they are shown (styles included), tables. The builder API only knows the
+   * formats that were set directly, so this reads the editor's own objects; what a version does not have is left out.
+   */
+  function cmdSample() {
+    var MAX = 400;
+    var doc = Api.GetDocument();
+    var ld = doc.Document;
+    var res = { theme: null, mine: null, header: null, footer: null, headerMedia: false, footerMedia: false, border: null, textWidthMm: 170, defaults: {}, paragraphs: [], tables: [] };
+    function attempt(fn, otherwise) { try { var v = fn(); return v === undefined ? otherwise : v; } catch (e) { return otherwise; } }
+    function twips(mm) { return Math.round(mm * 1440 / 25.4); }
+    function round(v, n) { return Math.round(v * n) / n; }
+    function hex(c) {
+      if (!c || typeof c.r !== 'number' || c.Auto === true) return null;
+      return '#' + [c.r, c.g, c.b].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+    }
+    function simple(o) { return attempt(function () { return hex(o.GetSimpleColor(ld.GetTheme(), ld.GetColorMap())); }, null); }
+    function lineOf(b) {
+      if (!b || !(b.Value > 0)) return null;
+      var colour = attempt(function () { return b.Unifill ? simple(b) : null; }, null) || hex(b.Color) || '#000000';
+      return { size: Math.max(2, Math.round(b.Size * 72 / 25.4 * 8)), color: colour, space: Math.round((b.Space || 0) * 72 / 25.4) };
+    }
+    function textFormat(pr) {
+      if (!pr) return null;
+      return {
+        b: !!pr.Bold, i: !!pr.Italic, u: !!pr.Underline, size: pr.FontSize || null,
+        color: attempt(function () { return hex(pr.GetSimpleTextColor(ld.GetTheme(), ld.GetColorMap())); }, hex(pr.Color)),
+        font: attempt(function () { return pr.RFonts.Ascii.Name; }, null) || attempt(function () { return pr.FontFamily.Name; }, null)
+      };
+    }
+    function runsOf(parent, out) {
+      var n = attempt(function () { return parent.GetElementsCount(); }, 0);
+      for (var i = 0; i < n; i++) {
+        var r = parent.GetElement(i);
+        if (!r) continue;
+        if (!r.Run) { if (r.GetElementsCount) runsOf(r, out); continue; }
+        var text = attempt(function () { return String(r.GetText() || ''); }, '').replace(/\r\n?/g, '\n');
+        var f = text ? textFormat(attempt(function () { return r.Run.Get_CompiledPr(false); }, null)) : null;
+        if (!f) continue;
+        var last = out[out.length - 1];
+        f.text = '';
+        if (last && ['b', 'i', 'u', 'size', 'color', 'font'].every(function (k) { return last[k] === f[k]; })) last.text += text;
+        else { f.text = text; out.push(f); }
+      }
+      return out;
+    }
+    function spacing(pr, item) {
+      var sp = pr.Spacing || {};
+      item.before = twips(sp.Before || 0);
+      item.after = twips(sp.After || 0);
+      if (sp.Line > 0) item.line = sp.LineRule === 1 ? { value: round(sp.Line, 10000), rule: 'auto' } : { value: twips(sp.Line), rule: sp.LineRule === 2 ? 'exact' : 'atLeast' };
+      return item;
+    }
+    function drawingsOf(el) { return attempt(function () { return el.GetAllDrawingObjects() || []; }, []); }
+    function description(d) {
+      return attempt(function () { return d.GetDescription(); }, null) ||
+        attempt(function () { return (d.getParaDrawing ? d.getParaDrawing() : d.Drawing.parent).docPr.descr; }, null) || '';
+    }
+    /** "Aufgabe %1:" of a paragraph that the editor numbers, null for bullets and others. */
+    function numberingOf(p) {
+      return attempt(function () {
+        var n = p.GetNumPr();
+        if (!n) return null;
+        var lvl = ld.GetNumbering().GetNum(n.NumId).GetLvl(n.Lvl);
+        if (lvl.IsNumbered && !lvl.IsNumbered()) return null;
+        return lvl.GetLvlText().map(function (x) { return typeof x.Value === 'number' ? '%' + (x.Value + 1) : String(x.Value); }).join('') || null;
+      }, null);
+    }
+    function paragraph(el, index, inTable) {
+      var p = el.Paragraph;
+      var compiled = attempt(function () { return p.Get_CompiledPr2(false); }, null);
+      if (!compiled || !compiled.ParaPr) return null;
+      var pr = compiled.ParaPr;
+      var item = spacing(pr, { index: index });
+      if (inTable) item.inTable = true;
+      item.runs = runsOf(el, []);
+      item.text = item.runs.map(function (r) { return r.text; }).join('');
+      item.style = attempt(function () { return el.GetStyle().GetName(); }, '');
+      var m = /^(heading|überschrift|title|titel)\s*(\d*)/i.exec(item.style);
+      item.level = m ? (m[2] ? parseInt(m[2], 10) : 1) : attempt(function () { return typeof pr.OutlineLvl === 'number' && pr.OutlineLvl < 9 ? pr.OutlineLvl + 1 : null; }, null);
+      item.jc = { 0: 'right', 1: 'left', 2: 'center', 3: 'both' }[pr.Jc];
+      if (pr.Ind && pr.Ind.Left) item.indLeft = twips(pr.Ind.Left);
+      if (pr.Ind && pr.Ind.FirstLine) item.indFirst = twips(pr.Ind.FirstLine);
+      if (pr.Shd && pr.Shd.Value === 0) { var shd = simple(pr.Shd) || hex(pr.Shd.Fill) || hex(pr.Shd.Color); if (shd && shd !== '#ffffff') item.shd = shd; }
+      ['Top', 'Left', 'Bottom', 'Right', 'Between'].forEach(function (side) {
+        var b = lineOf(pr.Brd && pr.Brd[side]);
+        if (b) (item.borders = item.borders || {})[side.toLowerCase()] = b;
+      });
+      var tabs = attempt(function () { return pr.Tabs.Tabs; }, []).filter(function (t) { return t.Value !== 2; });
+      if (tabs.length) item.tabs = tabs.map(function (t) { return { pos: twips(t.Pos), type: t.Value === 1 ? 'center' : t.Value === 7 ? 'right' : 'left' }; });
+      var auto = numberingOf(p);
+      if (auto) item.auto = auto;
+      var ds = drawingsOf(el);
+      if (ds.length) {
+        item.media = true;
+        item.widthMm = round(Math.max.apply(null, ds.map(function (d) { return attempt(function () { return d.GetWidth() / 36000; }, 0); })), 10);
+        if (ds.some(function (d) { return description(d).indexOf('WSTASK ') !== -1; })) item.task = true;
+        if (!ds.some(function (d) { return attempt(function () { return (d.getParaDrawing ? d.getParaDrawing() : d.Drawing.parent).Is_Inline(); }, true); })) item.floating = true;
+      }
+      if (!item.text) item.mark = textFormat(attempt(function () { return p.TextPr.Value && p.Get_CompiledPr2(false).TextPr; }, compiled.TextPr));
+      return item;
+    }
+    function eachCell(table, fn) {
+      var rows = attempt(function () { return table.GetRowsCount(); }, 0);
+      for (var r = 0; r < rows; r++) {
+        var row = table.GetRow(r);
+        for (var c = 0; c < row.GetCellsCount(); c++) fn(row.GetCell(c), r, c);
+      }
+    }
+    function tableLook(el, index) {
+      var t = el.Table;
+      var block = attempt(function () { return JSON.parse(String(el.GetTableDescription()).split('WSBLOCK ')[1]).type; }, null);
+      var borders = attempt(function () { return t.Get_CompiledPr(false).TablePr.TableBorders; }, null) || {};
+      var cell = attempt(function () { return el.GetRow(0).GetCell(0); }, null);
+      var b = lineOf(borders.InsideH) || lineOf(borders.Top) || lineOf(borders.Left) || attempt(function () { return lineOf(cell.Cell.Get_Borders().Top); }, null);
+      var first = attempt(function () { return runsOf(cell.GetContent().GetElement(0), [])[0]; }, null);
+      var grid = attempt(function () { return t.TableGridCalc || t.TableGrid; }, null) || [];
+      var shd = attempt(function () { return cell.Cell.Get_Shd(); }, null);
+      return {
+        index: index, block: block, widthMm: round(grid.reduce(function (a, w) { return a + w; }, 0), 10), border: b ? { color: b.color, size: b.size } : null,
+        head: el.GetRowsCount() > 1 && cell ? { shd: shd && shd.Value === 0 ? simple(shd) || hex(shd.Fill) || hex(shd.Color) : null, b: !!(first && first.b), color: first ? first.color : null } : null
+      };
+    }
+    function textOf(content) {
+      var out = [];
+      for (var i = 0; i < content.GetElementsCount(); i++) {
+        var el = content.GetElement(i);
+        if (el.GetClassType() === 'table') eachCell(el, function (cell) { out.push(textOf(cell.GetContent())); });
+        else out.push(attempt(function () { return String(el.GetText() || ''); }, '').replace(/[\r\n]+/g, ' ').replace(/\s+$/, ''));
+      }
+      return out.join('\n');
+    }
+    /** Is there a paragraph in the header or footer (tables included) that passes the test? */
+    function some(content, test) {
+      for (var i = 0; i < content.GetElementsCount(); i++) {
+        var el = content.GetElement(i);
+        var found = el.GetClassType() === 'paragraph' && test(el);
+        if (el.GetClassType() === 'table') eachCell(el, function (cell) { found = found || some(cell.GetContent(), test); });
+        if (found) return true;
+      }
+      return false;
+    }
+    /** Page numbers and other fields: the editor shows them, but they are often missing in its text. */
+    function hasField(el) {
+      var found = false;
+      attempt(function () {
+        el.Paragraph.CheckRunContent(function (run) {
+          // everything but text (1), space (2), end of the paragraph (4), new line (16), tab (21) and picture (22)
+          run.Content.forEach(function (item) { if ([1, 2, 4, 16, 21, 22].indexOf(item.Type) === -1) found = true; });
+        });
+      });
+      return found;
+    }
+    function walk(parent, index, inTable) {
+      var n = parent.GetElementsCount();
+      for (var i = 0; i < n && res.paragraphs.length < MAX; i++) {
+        var el = parent.GetElement(i);
+        var at = index === null ? i : index;
+        var type = el && el.GetClassType ? el.GetClassType() : '';
+        if (type === 'paragraph') { var p = paragraph(el, at, inTable); if (p) res.paragraphs.push(p); }
+        else if (type === 'table') {
+          var t = attempt(function () { return tableLook(el, at); }, null);
+          if (t && !inTable) res.tables.push(t);
+          if (!t || !t.block) eachCell(el, function (cell) { attempt(function () { walk(cell.GetContent(), at, true); }); });
+        } else if (type === 'blockLvlSdt') attempt(function () { walk(el.GetContent(), at, inTable); });
+      }
+    }
+
+    attempt(function () { res.theme = doc.GetCustomProperties().Get('WorksheetTheme') || null; });
+    attempt(function () { res.mine = doc.GetCustomProperties().Get('WorksheetPage') || null; });
+    var sections = attempt(function () { return doc.GetSections(); }, null);
+    if (!sections || !sections.length) sections = [doc.GetFinalSection()];
+    sections.forEach(function (sec) {
+      [['header', 'GetHeader'], ['footer', 'GetFooter']].forEach(function (hf) {
+        ['default', 'title'].forEach(function (kind) {
+          if (kind === 'title' && !attempt(function () { return sec.Section.Get_TitlePage(); }, false)) return;
+          // What cannot be read may be the letterhead of the teacher: it is not the same as nothing.
+          try {
+            var content = sec[hf[1]](kind, false); // false: do not create one
+            if (!content) return;
+            var text = textOf(content);
+            if (!text.trim() && some(content, hasField)) text = '1';
+            if (text.trim() && (res[hf[0]] || '').indexOf(text) === -1) res[hf[0]] = (res[hf[0]] ? res[hf[0]] + '\n' : '') + text;
+            if (drawingsOf(content).length || some(content, function (el) { return drawingsOf(el).length > 0; })) res[hf[0] + 'Media'] = true;
+          } catch (e) { res.unread = true; }
+        });
+      });
+      var borders = attempt(function () { return sec.Section.Borders; }, null) || {};
+      ['Top', 'Left', 'Bottom', 'Right'].forEach(function (side) {
+        var b = lineOf(borders[side]);
+        if (b && !res.border) res.border = { color: b.color, size: b.size };
+      });
+      if (sections.length > 1) attempt(function () {
+        var m = sec.Section.PageMargins;
+        res.widestMm = Math.max(res.widestMm || 0, round(sec.GetPageWidth() / 1440 * 25.4 - m.Left - m.Right, 10));
+      });
+    });
+    attempt(function () {
+      var s = doc.GetFinalSection();
+      var pm = s.Section.PageMargins;
+      var cols = s.Section.Columns;
+      var w = s.GetPageWidth() / 1440 * 25.4 - pm.Left - pm.Right;
+      if (cols && cols.Num > 1) w = (w - (cols.Num - 1) * (cols.Space || 10)) / cols.Num;
+      res.textWidthMm = round(w, 10);
+    });
+    attempt(function () {
+      var normal = ld.GetStyles().Get_Pr(ld.GetStyles().GetDefaultParagraph(), 1); // styletype_Paragraph
+      var f = textFormat(normal.TextPr);
+      res.defaults = spacing(normal.ParaPr, { font: f.font, size: f.size });
+    });
+    attempt(function () {
+      var styles = ld.GetStyles();
+      res.headings = [0, 1, 2].map(function (level) { return textFormat(styles.Get_Pr(styles.Get_Default_Heading(level), 1).TextPr); });
+    });
+    walk(doc, null, false);
+    return res;
+  }
   /* eslint-enable no-undef */
 
   // ---------------------------------------------------------------------------
@@ -674,12 +897,38 @@
     });
   }
 
+  /** Is this one of the designs of the assistant ("document" means: no design of its own)? */
+  function isOurs(theme) { return !!theme && theme !== 'document' && window.WorksheetThemes.isThemeId(theme); }
+
+  var remembered = null; // the look before the old content was deleted
   /**
-   * Theme for new content: the requested one, else the document's, else the user's default for
-   * empty documents and "document" (follow the existing styles) for documents with content.
+   * The look of the open document (WorksheetOwnDesign.derive), or null when it cannot be read. own = the document has the
+   * design of the teacher; a document in one of our designs has none, but may have a header that is not ours.
    */
-  function resolveTheme(requested, info, settings) {
+  function design() {
+    var D = window.WorksheetOwnDesign;
+    return command('sample', cmdSample, {}, false).then(function (s) {
+      if (!s) return null;
+      var d = D.derive(s);
+      if (isOurs(s.theme)) { remembered = null; d.own = false; } else d = D.merge(d, remembered);
+      if (d.own) remembered = d;
+      d.mine = s.mine;
+      return d;
+    }).catch(function () { return null; });
+  }
+
+  /** For the AI: what the design of the document consists of and what to leave alone ('' without an own design). */
+  function describeDesign() {
+    return design().then(function (d) { return d && d.own ? window.WorksheetOwnDesign.describe(d) : ''; });
+  }
+
+  /**
+   * Theme for new content: "document" when the document has a design of its own, else the requested one, else the
+   * document's, else the user's default for empty documents and "document" for documents with content.
+   */
+  function resolveTheme(requested, info, settings, look) {
     var T = window.WorksheetThemes;
+    if (look && look.own) return 'document';
     if (requested && T.isThemeId(requested)) return requested;
     if (info && info.theme && T.isThemeId(info.theme)) return info.theme;
     if (info && info.empty) return settings.theme && T.isThemeId(settings.theme) ? settings.theme : 'modern';
@@ -866,10 +1115,15 @@
   function prepare(blocks, settings, opts) {
     opts = opts || {};
     blocks = copyBlocks(blocks);
-    return loadPictures(blocks, settings).then(docInfo).then(function (info) {
-      var theme = resolveTheme(opts.theme, info, settings);
+    var info;
+    return loadPictures(blocks, settings).then(docInfo).then(function (i) {
+      info = i;
+      return isOurs(info.theme) ? null : design();
+    }).then(function (look) {
+      var theme = resolveTheme(opts.theme, info, settings, look);
+      var own = !!(look && look.own);
       var lang = opts.lang || info.lang || 'de';
-      var themeSpec = theme;
+      var themeSpec = theme === 'document' && look ? window.WorksheetOwnDesign.theme(look) : theme;
       if (settings.font && theme !== 'document') {
         // the user's own font (house style) instead of the theme's
         themeSpec = {};
@@ -882,11 +1136,14 @@
         theme: themeSpec, lang: lang, textWidthMm: info.textWidthMm, staffWidthCm: settings.widthCm,
         taskStart: opts.taskStart
       });
+      if (own && isOurs(opts.theme)) {
+        composed.warnings.unshift('theme "' + opts.theme + '" ignored: the new content looks like the rest of this document. Only when the user asks for another design: setup_page with theme and overwrite_own: true.');
+      }
       return rasterize(composed.elements, settings, composed.warnings).then(function (els) {
         return {
           elements: els, theme: theme, lang: lang, warnings: composed.warnings, textWidthMm: info.textWidthMm,
           // remember the theme in the document when it was chosen now (new worksheet or explicit request)
-          storeTheme: opts.theme || !info.theme ? theme : null,
+          storeTheme: !own && (opts.theme || !info.theme) ? theme : null,
           storeLang: opts.lang || (!info.lang && info.empty) ? lang : null
         };
       });
@@ -911,9 +1168,14 @@
     return command('getElements', cmdGetElements, { req: { from: from, to: to } }, false);
   }
 
-  /** All elements with page information, for WorksheetCheck. */
+  /** All elements with page information and the formats of the text, for WorksheetCheck. */
   function checkData() {
-    return command('getElements', cmdGetElements, { req: { check: true } }, false);
+    return command('getElements', cmdGetElements, { req: { check: true } }, false).then(function (data) {
+      return command('sample', cmdSample, {}, false).catch(function () { return null; }).then(function (sample) {
+        data.sample = sample || null; // without it, everything but the formatting is checked
+        return data;
+      });
+    });
   }
 
   // --- page setup ------------------------------------------------------------
@@ -943,12 +1205,38 @@
 
   /**
    * setup_page: paper, orientation, margins, columns, header/footer (with the school name and logo
-   * from the settings), theme. args are validated by the proxy.
+   * from the settings), theme. args are validated by the proxy. The letterhead and design of the teacher only change with
+   * overwrite_own: true (the user asked for it).
    */
   function setupPage(args, settings) {
+    var info;
+    return docInfo().then(function (i) { info = i; return design(); }).then(function (look) {
+      var refused = args.overwrite_own ? '' : ownParts(args, look);
+      if (refused) return { ok: false, error: refused };
+      if (isOurs(args.theme)) remembered = null; // a new design was asked for
+      return changePage(args, settings, info, look && isOurs(args.theme) ? Object.assign({}, look, { own: false }) : look);
+    });
+  }
+
+  /** Error text when args would change what belongs to the teacher, else ''. */
+  function ownParts(args, look) {
+    var unread = !look || look.unread; // then nobody knows whether there is a letterhead
+    if (!unread && !look.own && !look.letterhead) return '';
+    var names = ['header', 'footer', 'logo', 'page_numbers'].concat(look && look.own ? ['margins_cm', 'theme'] : []);
+    var asked = names.filter(function (k) { return args[k] && !(k === 'theme' && args.theme === 'document'); });
+    if (!asked.length) return '';
+    var why = look && look.letterhead ? 'this document already has a header or footer that is not from this assistant'
+      : look && look.own ? 'this document has its own design' : 'the header and footer of this document could not be read, there may be some of the teacher\'s own';
+    return 'Nothing was changed: ' + why + ' (' + asked.join(', ') + ' would change it). ' +
+      'Leave it as it is and go on without setup_page. Only when the user asked for exactly this change: call setup_page again with overwrite_own: true.';
+  }
+
+  function changePage(args, settings, info, look) {
     var T = window.WorksheetThemes;
-    return docInfo().then(function (info) {
-      var theme = T.getTheme(resolveTheme(args.theme, info, settings));
+    var own = !!(look && look.own);
+    return Promise.resolve().then(function () {
+      var id = resolveTheme(args.theme, info, settings, look);
+      var theme = id === 'document' && look ? window.WorksheetOwnDesign.theme(look) : T.getTheme(id);
       var L = T.labels(args.lang || info.lang || 'de');
       var paper = PAPER[args.paper] || null;
       var landscape = args.orientation === 'landscape';
@@ -973,7 +1261,7 @@
       var textW = pageW - (marginMm != null ? 2 * marginMm : (info.pageWidthMm ? info.pageWidthMm - info.textWidthMm : 40));
       var small = { font: (theme.id !== 'document' && settings.font) || theme.font, size: theme.sizes.small || 9, color: theme.colors.muted };
       var tabs = [{ pos: twips(textW / 2), type: 'center' }, { pos: twips(textW), type: 'right' }];
-      var req = { op: 'setup_page', page: page, theme: args.theme || (info.theme ? null : theme.id), lang: args.lang || null };
+      var req = { op: 'setup_page', page: page, theme: own ? null : args.theme || (info.theme ? null : theme.id), lang: args.lang || null };
       var logoPromise = args.logo && settings.logo ? loadImageSize(settings.logo) : Promise.resolve(null);
       return logoPromise.then(function (logoSize) {
         function threeParts(spec, withLogo) {
@@ -1002,11 +1290,25 @@
           }
           req.footer = [{ t: 'p', runs: threeParts(fs, false), tabs: tabs, after: 0 }];
         }
+        var mark = pageMark(req, look && look.mine);
+        if (mark) req.mark = mark;
         return command('build', cmdBuild, { req: req }, true).then(function (r) {
           return r || { ok: false, error: 'no answer from the editor' };
         });
       });
     });
+  }
+
+  /** Fingerprints of the header and footer that are written now; what is not written keeps its old one. */
+  function pageMark(req, mine) {
+    if (!req.header && !req.footer) return null;
+    var parts = String(mine || '- -').split(' ');
+    ['header', 'footer'].forEach(function (k, i) {
+      if (!req[k]) return;
+      var runs = [].concat.apply([], req[k].map(function (p) { return p.runs; }));
+      parts[i] = window.WorksheetOwnDesign.fingerprint(runs.map(function (r) { return r.pageNum || r.pagesCount ? '1' : r.text || ''; }).join(''), runs.some(function (r) { return !!r.image; }));
+    });
+    return parts.join(' ');
   }
 
   // --- preview -----------------------------------------------------------------
@@ -1124,11 +1426,13 @@
     rasterize: rasterize,
     resolveTheme: resolveTheme,
     docInfo: docInfo,
+    design: design,
+    describeDesign: describeDesign,
     editBlocks: editBlocks,
     getElements: getElements,
     checkData: checkData,
     setupPage: setupPage,
     renderPreview: renderPreview,
-    _commands: { build: cmdBuild, getElements: cmdGetElements, docInfo: cmdDocInfo }
+    _commands: { build: cmdBuild, getElements: cmdGetElements, docInfo: cmdDocInfo, sample: cmdSample }
   };
 })(window);

@@ -323,7 +323,8 @@ const themeSchema = {
   enum: worksheet.themes.THEME_IDS,
   description:
     'Design of the worksheet: classic (black and white, toner-saving), modern (blue accent, secondary school), primary (primary school: large type, colourful), ' +
-    'document (follow the existing document styles). Omit to keep the document\'s design (or the user\'s default for a new worksheet).',
+    'document (follow the existing document styles). Omit to keep the document\'s design (or the user\'s default for a new worksheet). ' +
+    'Ignored in a document with an OWN DESIGN (see the outline).',
 };
 const langSchema = {
   type: 'string',
@@ -552,7 +553,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     description:
       'Page setup of the document: paper size, orientation, margins, columns, a header (school name and logo from the user\'s settings, ' +
       'subject, class …) and a footer with page numbers, and the design (theme) for all later content. Placeholders {page} and {pages} ' +
-      'in header/footer texts become page numbers.',
+      'in header/footer texts become page numbers. In a document with an OWN DESIGN (see the outline), header, footer, margins and theme ' +
+      'only change with overwrite_own: true, and only when the user asked for exactly that.',
     parameters: {
       type: 'object',
       properties: {
@@ -573,6 +575,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         },
         page_numbers: { type: 'boolean', description: 'Add "Seite {page} von {pages}" to the footer.' },
         logo: { type: 'boolean', description: 'Put the school logo from the settings into the header.' },
+        overwrite_own: { type: 'boolean', description: 'Replace the teacher\'s own header, footer, margins or design. Only when the user asked for it.' },
         theme: themeSchema,
         lang: langSchema,
       },
@@ -583,13 +586,41 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     name: 'check_worksheet',
     description:
       'Check the worksheet in the document: task numbering, instructions, space for answers, points, solutions, leftover markup, ' +
-      'readability for the grade and the page layout (tasks split across pages, nearly empty last page). Call it after creating or ' +
+      'readability for the grade, the page layout (tasks split across pages, nearly empty last page) and the formatting (a task that ' +
+      'looks different from the others, text in another font or size, tables wider than the page). Call it after creating or ' +
       'changing a worksheet and fix the errors and warnings it reports.',
     parameters: {
       type: 'object',
       properties: {
         grade: { type: 'integer', minimum: 1, maximum: 13, description: 'school grade (Klassenstufe) for the readability check' },
         max_pages: { type: 'integer', minimum: 1, maximum: 50 },
+      },
+      additionalProperties: false,
+    },
+  },
+];
+
+/** Most pages in one answer: the pictures have to stay small enough for the AI programs (about 1 MB per answer). */
+const MAX_VIEW_PAGES = 3;
+
+/**
+ * Tools that only AI programs get (mcp.ts). The answer contains pictures: the chat in the panel hands on tool results as
+ * text, and its model often cannot see.
+ */
+export const MCP_ONLY_TOOLS: ToolDefinition[] = [
+  {
+    name: 'view_pages',
+    description:
+      `Pictures of the pages as they are printed (up to ${MAX_VIEW_PAGES} per call), to judge layout and formatting with your own eyes: gaps, ` +
+      'content that is cut off, overlaps or sticks out, fonts, sizes and colours that do not fit, space to write. Changes nothing. ' +
+      'Call it once after creating or changing a worksheet (after check_worksheet) and when the user wants your opinion on a sheet.',
+    parameters: {
+      type: 'object',
+      properties: {
+        pages: {
+          type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: MAX_VIEW_PAGES,
+          description: `page numbers, e.g. [2, 3]. Default: the first ${MAX_VIEW_PAGES} pages`,
+        },
       },
       additionalProperties: false,
     },
@@ -1066,7 +1097,17 @@ export function checkClientToolCall(call: ToolCall): ToolCheck {
       if (typeof a.page_numbers === 'boolean') out.page_numbers = a.page_numbers;
       if (typeof a.logo === 'boolean') out.logo = a.logo;
       if (!Object.keys(out).length) return { ok: false, args: a, error: 'Nothing to change – pass at least one setting.' };
+      if (a.overwrite_own === true) out.overwrite_own = true;
       return { ok: true, args: out };
+    }
+
+    case 'view_pages': {
+      if (a.pages == null) return { ok: true, args: {} };
+      const pages = (Array.isArray(a.pages) ? a.pages : [a.pages]).map(Number);
+      if (!pages.length || pages.length > MAX_VIEW_PAGES || !pages.every((n) => Number.isInteger(n) && n >= 1)) {
+        return { ok: false, args: a, error: `"pages" must be a list of 1–${MAX_VIEW_PAGES} page numbers, counted from 1. Call view_pages again for more pages.` };
+      }
+      return { ok: true, args: { pages: [...new Set(pages)].sort((x, y) => x - y) } };
     }
 
     case 'check_worksheet': {

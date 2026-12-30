@@ -23,8 +23,11 @@ const NAMES = JSON.parse(fs.readFileSync(path.join(root, 'apps/plugin/src/config
 const sdk = await import(pathToFileURL(path.join(root, 'apps/server/node_modules/@modelcontextprotocol/client/dist/index.mjs')).href);
 export const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
 
-/** `app`: the panel as the app on the own computer sets it up (address and code preset, no sign-in). */
-export async function openSession({ title, width = 1440, height = 900, lang = 'de', app = false }) {
+/**
+ * `app`: the panel as the app on the own computer sets it up (address and code preset, no sign-in).
+ * `keep`: the document stays as it is in files/worksheet.docx; otherwise it is emptied.
+ */
+export async function openSession({ title, width = 1440, height = 900, lang = 'de', app = false, keep = false }) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: DSF, serviceWorkers: app ? 'block' : 'allow' });
   if (app) {
     const local = { proxyUrl: PROXY_URL, token: PROXY_TOKEN, companion: true };
@@ -61,7 +64,7 @@ export async function openSession({ title, width = 1440, height = 900, lang = 'd
       await page.close();
     },
   };
-  await clearDocument(session);
+  if (!keep) await clearDocument(session);
   return session;
 }
 

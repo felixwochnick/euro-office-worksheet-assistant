@@ -16,7 +16,8 @@
  * Layout elements
  *   paragraph { t:'p', runs, style?, jc?, indLeft?, indRight?, indFirst?, before?, after?, line?, keepNext?,
  *               keepLines?, tabs?, borders?, shd?, numbering?, pageBreak? }
- *       runs: { text, b?, i?, u?, color?, size? (pt), font? } | { br } | { tab } | { image } | { math }
+ *       runs: { text, b?, i?, u?, color?, size? (pt), font?, exact? } | { br } | { tab } | { image } | { math }
+ *       exact: the run looks like this and not otherwise: also not bold, … where the style says so (copied formats)
  *       line: { value, rule: 'auto' (value = multiple) | 'exact' | 'atLeast' (value in twips) }
  *       borders: { top|bottom|left|right: { size (1/8 pt), color, space? (pt) } }
  *       numbering: { ref, type: 'bullet' | 'numbered' | 'letters' | 'checkbox' }
@@ -135,7 +136,7 @@
 
   function run(text, base, extra) {
     var r = { text: text };
-    var keys = ['font', 'size', 'color', 'b', 'i', 'u'];
+    var keys = ['font', 'size', 'color', 'b', 'i', 'u', 'exact'];
     keys.forEach(function (k) {
       var v = extra && extra[k] !== undefined ? extra[k] : base ? base[k] : undefined;
       if (v !== undefined && v !== null) r[k] = v;
@@ -189,10 +190,19 @@
       validate: !!ctx.validate
     };
     var doc = theme.id === 'document';
+    // The look of the teacher's own sheets (worksheet-own-design.js): formats copied from the document.
+    var own = c.own = theme.own || null;
     c.body = { font: theme.font, size: theme.size, color: theme.colors.text };
     c.small = { font: theme.font, size: theme.sizes.small, color: theme.colors.muted };
     c.muted = { font: theme.font, size: theme.size, color: theme.colors.muted };
+    /** The headings of this level in the document (or those formatted by hand, which have no level), if there are any. */
+    c.headingLook = function (level) { return own ? own.headings[level - 1] || own.heading : null; };
     c.headingBase = function (level) {
+      if (c.headingLook(level)) return exact(c.headingLook(level).run);
+      if (own && (own.font || own.size || !own.styled[level - 1])) {
+        // Formatted by hand, or only the blue that the program brings along: the heading styles are not those of the sheet.
+        return exact({ b: true, font: own.body.font, size: own.body.size ? own.body.size + [4, 2, 1][level - 1] : null, color: own.accent ? theme.colors.accent : null });
+      }
       var size = level === 1 ? theme.sizes.h1 : level === 2 ? theme.sizes.h2 : theme.sizes.h3;
       return doc ? { b: true } : { font: theme.headingFont, size: size, color: theme.colors.heading, b: true };
     };
@@ -203,6 +213,17 @@
       return p;
     };
     return c;
+  }
+
+  /** A copied format: also what it is not (bold, …) is written. */
+  function exact(format) { var f = copy(format); f.exact = true; return f; }
+
+  /** Paragraph properties of a copied look, with the ones the element needs itself. */
+  function lookProps(look, extra) {
+    var props = copy(look.props);
+    if (look.style) props.style = look.style;
+    Object.keys(extra || {}).forEach(function (k) { if (extra[k] !== undefined) props[k] = extra[k]; });
+    return props;
   }
 
   function para(runs, props) {
@@ -297,6 +318,8 @@
 
   builders.heading = function (b, c) {
     var level = clamp(Math.round(num(b.level, 2)), 1, 3);
+    var look = c.headingLook(level);
+    if (look) return [para(textRuns(b.text, c.headingBase(level)), lookProps(look, { keepNext: true }))];
     var props = { style: 'Heading ' + level, keepNext: true };
     if (c.theme.id !== 'document') {
       props.before = level === 1 ? 120 : 240;
@@ -310,6 +333,16 @@
     var out = [];
     var meta = [b.subject, b.grade].filter(function (x) { return x != null && String(x).trim(); }).map(String).join('  ·  ');
     var center = t.titleStyle === 'band';
+    if (c.own) {
+      var look = c.own.title || { style: 'Heading 1', props: {} };
+      if (meta) {
+        if (c.own.letterhead) c.warnings.push('title: subject and grade left out, the document has its own header.');
+        else out.push(para([run(meta, c.body)], { after: 40, keepNext: true, jc: look.props.jc }));
+      }
+      out.push(para(textRuns(b.text, c.own.title ? exact(look.run) : c.headingBase(1)), lookProps(look, { keepNext: !!b.subtitle })));
+      if (b.subtitle) out.push(para(textRuns(b.subtitle, c.body), { after: 200, jc: look.props.jc }));
+      return out;
+    }
     if (meta) {
       out.push(para([run(meta.toUpperCase(), { font: t.headingFont, size: t.sizes.small || 9, color: t.colors.accent, b: true })],
         { after: 40, keepNext: true, jc: center ? 'center' : undefined }));
@@ -325,6 +358,11 @@
 
   builders.name_line = function (b, c) {
     var L = c.L;
+    if (c.own && c.own.nameIn === 'header') {
+      c.warnings.push('name_line left out: the header of the document has the field for the name.');
+      return [];
+    }
+    if (c.own && c.own.nameLine) return [para([run(c.own.nameLine.text, exact(c.own.nameLine.run))], c.own.nameLine.props)];
     var fields = Array.isArray(b.fields) && b.fields.length ? b.fields.slice(0, 5).map(String) : [L.name, L['class'], L.date];
     var size = c.theme.size || 11;
     // label cells as wide as their text (≈ 0.62 em per character plus cell margins), the rest for the fields
@@ -379,7 +417,7 @@
     var headerCol = b.header_column === true;
     var minH = b.row_height_cm != null ? tw(clamp(num(b.row_height_cm, 0.8), 0.5, 5) * 10) : (answerRows ? tw(9) : undefined);
     var out = {
-      t: 'table', borders: gridBorders(t.colors.border, 4), widths: normWidths(b.widths, cols),
+      t: 'table', borders: gridBorders(t.colors.border, t.borderSize || 4), widths: normWidths(b.widths, cols),
       cellMargins: { left: 100, right: 100, top: 40, bottom: 40 }, rows: []
     };
     rows.forEach(function (r, ri) {
@@ -508,6 +546,8 @@
     if (m) c.taskCounter = Math.max(c.taskCounter, Number(m[1]));
     var points = b.points != null && isFinite(Number(b.points)) ? Number(b.points) : null;
     var level = b.level != null ? clamp(Math.round(num(b.level, 1)), 1, 3) : null;
+    var right = taskSymbols(b, c, points, level);
+    if (c.own && c.own.task) return ownTask(b, c, numStr, right);
     var meta = { number: numStr, title: b.title ? String(b.title) : '', points: points, level: level };
     var badgeMm = t.id === 'primary' ? 8 : 6.5;
     var indent = tw(badgeMm + 3);
@@ -517,6 +557,22 @@
     var hb = c.headingBase(2);
     if (!b.title && t.size) hb = run('', hb, { size: t.size + 1 });
     textRuns(b.title ? b.title : b.instruction, hb).forEach(function (r) { head.push(r); });
+    var tabs = [{ pos: indent, type: 'left' }].concat(alignRight(c, head, right, badgeMm + 3 + plainText(b.title ? b.title : b.instruction).length * textMm(hb.size || t.size)));
+    var props = { style: 'Heading 2', keepNext: true, tabs: tabs, after: 100, indLeft: indent, indFirst: -indent };
+    if (t.id !== 'document') props.before = 280;
+    var out = [para(head, props)];
+    if (b.title && b.instruction) {
+      out.push(bodyPara(c, b.instruction, { indLeft: indent, keepNext: true }, { syllables: b.syllables }));
+    }
+    return out;
+  };
+
+  /** Average width of a character in mm (on the safe side: about 0.45 of the size in serif, 0.5 in sans serif fonts). */
+  function textMm(size) { return (size || 11) * 0.3528 * 0.54; }
+
+  /** What stands at the right end of a task: symbols, stars, time and points. { runs, mm (about) } */
+  function taskSymbols(b, c, points, level) {
+    var t = c.theme;
     var right = [];
     var icons = (Array.isArray(b.icons) ? b.icons : []).filter(function (n) { return svgLib().ICON_NAMES.indexOf(n) !== -1; }).slice(0, 4);
     icons.forEach(function (n, i) {
@@ -532,27 +588,48 @@
     if (points != null) extra.push('___ / ' + fmtNum(points) + ' ' + c.L.points);
     if (extra.length) {
       if (right.length) right.push({ text: '    ' });
-      right.push(run(extra.join('    '), { font: t.font, size: t.size, color: t.colors.muted, b: false }));
+      right.push(run(extra.join('    '), c.own ? exact((c.own.task && c.own.task.text) || c.own.body) : { font: t.font, size: t.size, color: t.colors.muted, b: false }));
     }
-    var tabs = [{ pos: indent, type: 'left' }];
-    if (right.length) {
-      // Text too long for one line next to the symbols/points: put them on their own line, right-aligned
-      // (otherwise the editor wraps them to the start of the next line).
-      var headSize = (hb.size || c.theme.size || 11) * 0.3528 * 0.56;
-      var rightMm = icons.length * 5.5 + (level ? 13 : 0) + (extra.length ? extra.join('    ').length * (t.size || 11) * 0.3528 * 0.5 + 4 : 0);
-      if (plainText(b.title ? b.title : b.instruction).length * headSize > c.widthMm - (badgeMm + 3) - rightMm - 4) head.push({ br: true });
-      head.push({ tab: true });
-      right.forEach(function (r) { head.push(r); });
-      tabs.push({ pos: tw(c.widthMm), type: 'right' });
+    return { runs: right, mm: icons.length * 5.5 + (level ? 13 : 0) + (extra.length ? extra.join('    ').length * (t.size || 11) * 0.3528 * 0.5 + 4 : 0) };
+  }
+
+  /** Append them to the first line of a task, which is about usedMm long -> the tab stops they need. */
+  function alignRight(c, head, right, usedMm) {
+    if (!right.runs.length) return [];
+    // Text too long for one line next to the symbols/points: put them on their own line, right-aligned
+    // (otherwise the editor wraps them to the start of the next line).
+    if (usedMm > c.widthMm - right.mm - 4) head.push({ br: true });
+    head.push({ tab: true });
+    right.runs.forEach(function (r) { head.push(r); });
+    return [{ pos: tw(c.widthMm), type: 'right' }];
+  }
+
+  /** A task that looks like the ones of the document: "Aufgabe 3: …" with the formats of its label and text. */
+  function ownTask(b, c, numStr, right) {
+    var o = c.own.task;
+    var label = exact(o.label);
+    var text = exact(o.text || c.own.body);
+    var name = o.before + numStr + o.after;
+    var head = [run(name, label)];
+    var onLine = b.title || (o.sameLine ? b.instruction : '');
+    var tabbed = /\t/.test(o.gap);
+    if (onLine) {
+      if (tabbed) head.push({ tab: true });
+      else head.push(run(o.sameLine ? o.gap || ' ' : ' ', o.sameLine ? text : label));
+      textRuns(onLine, b.title ? label : text).forEach(function (r) { head.push(r); });
     }
-    var props = { style: 'Heading 2', keepNext: true, tabs: tabs, after: 100, indLeft: indent, indFirst: -indent };
-    if (t.id !== 'document') props.before = 280;
+    var labelMm = name.length * textMm(o.label.size || c.own.body.size);
+    var props = lookProps(o, { keepNext: true });
+    var stops = alignRight(c, head, right, labelMm + 2 + plainText(onLine).length * textMm((o.text || c.own.body).size));
+    if (stops.length) {
+      // A tab stop of its own switches off the default ones before it: the text after the label keeps its place.
+      if (tabbed && !(props.tabs || []).length && !(props.indFirst < 0)) stops.unshift({ pos: Math.ceil(tw(labelMm + 1) / 709) * 709, type: 'left' });
+      props.tabs = (props.tabs || []).concat(stops);
+    }
     var out = [para(head, props)];
-    if (b.title && b.instruction) {
-      out.push(bodyPara(c, b.instruction, { indLeft: indent, keepNext: true }, { syllables: b.syllables }));
-    }
+    if (b.instruction && b.instruction !== onLine) out.push(bodyPara(c, b.instruction, { keepNext: true }, { syllables: b.syllables }));
     return out;
-  };
+  }
 
   function fmtNum(n) {
     return String(Math.round(n * 100) / 100).replace('.', ',');
@@ -660,7 +737,7 @@
     });
     var lw = Math.max(10, Math.max(labels[0].length, labels[1].length) * 1.6 + 4);
     return [{
-      t: 'table', borders: gridBorders(t.colors.border, 4), widths: normWidths([100 - 2 * lw, lw, lw], 3),
+      t: 'table', borders: gridBorders(t.colors.border, t.borderSize || 4), widths: normWidths([100 - 2 * lw, lw, lw], 3),
       cellMargins: { left: 100, right: 100, top: 40, bottom: 40 }, rows: rows
     }, spacerAfterTable()];
   };
@@ -758,7 +835,10 @@
   builders.reading_text = function (b, c) {
     var t = c.theme;
     var out = [];
-    if (b.title) out.push(para(textRuns(b.title, c.headingBase(3)), { keepNext: true, after: 80, style: 'Heading 3' }));
+    if (b.title) {
+      var look = c.headingLook(3);
+      out.push(para(textRuns(b.title, c.headingBase(3)), look ? lookProps(look, { keepNext: true }) : { keepNext: true, after: 80, style: 'Heading 3' }));
+    }
     var numbers = b.line_numbers !== false;
     var every = clamp(Math.round(num(b.every, 5)), 1, 10);
     var size = t.size || 11;
@@ -1033,7 +1113,7 @@
       for (var k = 0; k < 3; k++) cells.push(cell([para([checkboxRun(c, false)], { jc: 'center', after: 0 })], { valign: 'center' }));
       rows.push({ height: tw(8), cells: cells });
     });
-    return [{ t: 'table', borders: gridBorders(t.colors.border, 4), widths: [55, 15, 15, 15], cellMargins: { left: 100, right: 100, top: 40, bottom: 40 }, rows: rows }, spacerAfterTable()];
+    return [{ t: 'table', borders: gridBorders(t.colors.border, t.borderSize || 4), widths: [55, 15, 15, 15], cellMargins: { left: 100, right: 100, top: 40, bottom: 40 }, rows: rows }, spacerAfterTable()];
   };
 
   builders.hint_cards = function (b, c) {
@@ -1083,7 +1163,7 @@
     });
     var out = [];
     if (b.title !== false) out.push(bodyPara(c, '**' + (typeof b.title === 'string' ? b.title : c.L.total + ': ___ / ' + fmtNum(num(b.total_points, 0)) + ' ' + c.L.pointsLong) + '**', { keepNext: true }));
-    out.push({ t: 'table', borders: gridBorders(t.colors.border, 4), widths: [16, 14, 14, 14, 14, 14, 14], cellMargins: { left: 60, right: 60, top: 30, bottom: 30 }, rows: [{ cells: row1 }, { cells: row2 }] });
+    out.push({ t: 'table', borders: gridBorders(t.colors.border, t.borderSize || 4), widths: [16, 14, 14, 14, 14, 14, 14], cellMargins: { left: 60, right: 60, top: 30, bottom: 30 }, rows: [{ cells: row1 }, { cells: row2 }] });
     out.push(spacerAfterTable());
     return out;
   };

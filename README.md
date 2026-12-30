@@ -15,6 +15,10 @@ boxes, page breaks and **music staves** (ABC notation, rendered as printable ima
   picks the theme; fonts, sizes, colours and spacing come from it. Title with subject and grade, name/class/date line,
   **task headers** with a number badge, work-form/activity symbols, difficulty stars and points, **info boxes** in
   seven variants (Merke, Tipp, Achtung, Beispiel, Definition, Lösung, Info) with icons.
+- **Your own design stays** – sheets that have looked the same for years go on looking like that. When the open document
+  has its own header, footer, page border or way of writing tasks ("**Aufgabe 1:**" bold and underlined), new tasks,
+  headings and tables are written the same way – without any setting, also in an empty template. Header, footer, border
+  and margins are only changed when you ask for it. See [Your own design](#your-own-design-and-pictures-of-the-pages).
 - **Task types that look right** – cloze texts with an automatic word bank, multiple choice, true/false tables,
   matching (dots to connect or letters), **crosswords and word searches** (generated, always valid), reading texts
   with **line numbers**, **Silbenfärbung** (syllables alternately blue/red), self-assessment with smileys, cut-out
@@ -49,8 +53,12 @@ boxes, page breaks and **music staves** (ABC notation, rendered as printable ima
   (from the settings) and footer with page numbers (tool `setup_page`).
 - **Quality check** – after creating a worksheet the AI runs `check_worksheet`: task numbering, instructions, space
   for answers, points, solutions, leftover markup, readability for the grade (LIX) and the page layout (tasks split
-  across pages, nearly empty last page) – and fixes what it finds. Headings and task headers are kept with the
-  following content, so no task starts at the bottom of a page.
+  across pages, nearly empty last page) and faulty formatting (a task that looks different from the others, mixed fonts
+  and sizes, tables and pictures wider than the text) – and fixes what it finds. Headings and task headers are kept with
+  the following content, so no task starts at the bottom of a page.
+- **The AI sees the pages** – AI programs connected over MCP get pictures of the pages as they are printed (tool
+  `view_pages`): they notice gaps, cut-off content and tasks that do not match, and on *"Schau dir das Blatt an"* they
+  suggest what could be better.
 - **Edit existing content** – *"Ändere die Anweisung in Aufgabe 1 für Klasse 3"*, *"Füge am Ende eine Lösungsseite
   hinzu"*, *"Lösche Aufgabe 3"* (`get_elements`, `replace_elements`, `delete_elements`; deletions are confirmed).
 - **AI chat in the side panel** – e.g. *"Füge unter Aufgabe 2 eine Notenzeile mit c – f – g im Violinschlüssel ein
@@ -97,7 +105,7 @@ service, the proxy.
 
 | Component | What it is | Where it runs | Needed for | Resources |
 |-----------|-----------|---------------|------------|-----------|
-| **Plugin** (`worksheet-assistant/`) | Static files (HTML, JavaScript, icons, abcjs, qrcode-generator, dagre) | Served from the Document Server's `sdkjs-plugins` folder; **executed in the browser** inside the editor | Everything: inserting and editing worksheet content, rendering staves, lyrics, manual mode | ≈ 2 MB of files, no process |
+| **Plugin** (`worksheet-assistant/`) | Static files (HTML, JavaScript, icons, abcjs, qrcode-generator, dagre, pdf.js) | Served from the Document Server's `sdkjs-plugins` folder; **executed in the browser** inside the editor | Everything: inserting and editing worksheet content, rendering staves, lyrics, manual mode | ≈ 4 MB of files, no process |
 | **Proxy** (`apps/server/`) | Small Node.js server (Docker image) | Any host with Docker that browsers reach via **HTTPS** – e.g. the Nextcloud AIO host behind its reverse proxy. With the desktop editors: inside the desktop app on the user's computer (installation D) | **Only the AI chat and MCP** | Image ≈ 255 MB, ≈ 30 MB RAM, ≈ 0 % CPU when idle (measured locally) |
 | **Language model** | Mistral / OpenAI-compatible / Anthropic API, or a local model via Ollama | At the provider (or your Ollama host) | Only the AI chat (MCP clients bring their own; the desktop app has no chat) | Billed by the provider / your hardware |
 
@@ -113,7 +121,11 @@ service, the proxy.
 - The proxy keeps no conversations or documents; its log contains request metadata (time, path, status, client IP)
   and errors. With each chat request the plugin sends the chat history and the document outline (paragraph texts,
   staff ABC); the proxy forwards them to the configured model provider – choose the provider accordingly (e.g. an EU
-  provider such as Mistral, or a local model via Ollama).
+  provider such as Mistral, or a local model via Ollama). The outline contains the text of the document's header and
+  footer.
+- AI programs connected over MCP get the same, and pictures of the pages when they look at the worksheet
+  (`view_pages`). Everything that is on the page is in the picture – also a name that somebody has filled in. The
+  pictures are made on your computer, pass through the proxy and are not stored there.
 
 **Website:** https://felixwochnick.github.io/euro-office-worksheet-assistant/ – nine example worksheets to look at and
 download, how the app works, and a page for schools with Nextcloud, in German, English, French, Spanish, Italian, Dutch
@@ -141,10 +153,11 @@ packages are named `@worksheet-assistant/<name>`.
 | ↳ `worksheet-diagrams.js` | Computer science diagrams: UML class, object, sequence, state, activity and use case diagrams, finite automata, structograms, flowcharts (PAP), ER diagrams (layout with dagre; fill-in and solution versions) |
 | ↳ `worksheet-3d.js` | 3D scenes of geometric bodies: placement, camera (perspective, isometric, oblique) and the line drawing – exact outlines, hidden lines removed, intersection curves (analytic, no dependencies) |
 | ↳ `worksheet-3d-fill.js` | Colours the bodies of a 3D scene at print resolution (depth buffer in plain JavaScript, no WebGL) |
+| ↳ `worksheet-own-design.js` | Recognises the design of the open document (header, footer, border, how tasks, headings and tables look), so that new blocks follow it |
 | ↳ `german-syllables.js`, `worksheet-check.js` | Syllables for Silbenfärbung; the worksheet quality check |
 | ↳ `worksheet-docx.js`, `latex-omml.js` | Document elements → Word's own format (WordprocessingML; formulas as Word equations), as a package for Word or as the files of a `.docx` |
 | ↳ `worksheet-docx-read.js` | Reads a Word document back: outline, contents, positions |
-| `vendor/` | Pinned third-party files: ONLYOFFICE `v1/plugins.js` + `plugins-ui.js`, `abcjs-basic-min.js`, `qrcode-generator`, `dagre` (see `vendor/SOURCES.md`) |
+| `vendor/` | Pinned third-party files: ONLYOFFICE `v1/plugins.js` + `plugins-ui.js`, `abcjs-basic-min.js`, `qrcode-generator`, `dagre`, `pdfjs` (see `vendor/SOURCES.md`) |
 | `scripts/build.sh` | Builds the plugin (`index.html` for Euro-Office and, made from it, `word.html` for Word): `dist/worksheet-assistant/`, `.plugin`, `.tar.gz` and `.zip` |
 | `scripts/install-aio.sh` | Installs the plugin into Nextcloud AIO's Euro-Office container (optionally with auto re-install) |
 | `scripts/build-desktop.mjs`, `scripts/collect-desktop.mjs`, `scripts/updater-json.mjs` | Build the desktop app; copy its installers under the release names to `dist/desktop/`; write `latest.json` for the app's updater |
@@ -160,7 +173,7 @@ Root scripts:
 | `pnpm test` | Unit tests of `packages/shared` and `apps/server` |
 | `pnpm build` | Plugin (`scripts/build.sh`) and server (`tsc`) |
 | `pnpm build:companion` / `build:desktop` / `build:website` | The desktop app's server program / the desktop app / the website |
-| `pnpm e2e` / `pnpm e2e:ai` / `pnpm e2e:sign-in` / `pnpm e2e:word` | End-to-end test of the plugin in the harness (see [Local test harness](#local-test-harness-no-euro-office-needed)) with the chat / with the tab *KI* / the sign-in / in a simulated Microsoft Word |
+| `pnpm e2e` / `pnpm e2e:ai` / `pnpm e2e:sign-in` / `pnpm e2e:word` / `pnpm e2e:look` | End-to-end test of the plugin in the harness (see [Local test harness](#local-test-harness-no-euro-office-needed)) with the chat / with the tab *KI* / the sign-in / in a simulated Microsoft Word / the document's own design and the pictures of the pages |
 | `pnpm e2e:desktop` | End-to-end test in the installed Euro-Office desktop app (see [Testing in the installed desktop app](#testing-in-the-installed-desktop-app-linux)) |
 | `pnpm dev:server` / `dev:desktop` / `dev:website` | Server with `apps/server/.env` / the desktop app (`tauri dev`) / the website |
 
@@ -434,7 +447,8 @@ tablet or phone; there is no Word for Linux). Under *Office-Programme → Micros
 
 What is different from Euro-Office: formulas become Word equations. Page size, margins and columns can only be changed in
 current versions of Microsoft 365, otherwise the assistant says what to set under *Layout*; the same goes for the page
-numbers in the worksheet check. With *Änderungen nachverfolgen* switched on, replaced and deleted text stays in the
+numbers in the worksheet check. For the pictures of the pages Word makes a PDF, which the panel draws on your computer;
+Word in the browser cannot do that. With *Änderungen nachverfolgen* switched on, replaced and deleted text stays in the
 document, marked as deleted, until you accept the changes. The assistant does not change tables of contents, cover pages
 and form fields; it says so.
 
@@ -592,7 +606,8 @@ that is open in Euro-Office:
 
 The assistant gets the same tools as the chat (`get_document_outline`, `get_elements`, `insert_blocks`,
 `replace_elements`, `delete_elements`, `insert_staff`, `insert_empty_staves`, `replace_staff`,
-`convert_german_notes`, `add_lyrics`) plus `list_open_documents` (several open documents: pass `document_id`),
+`convert_german_notes`, `add_lyrics`) plus `list_open_documents` (several open documents: pass `document_id`) and
+`view_pages` (pictures of the pages, see [below](#your-own-design-and-pictures-of-the-pages)),
 and the worksheet/ABC guidelines as server instructions. Arguments are validated by the proxy before they reach
 the editor. Changes are applied **without preview** (MCP clients ask before calling tools); every change appears in
 the panel and can be undone in the editor (Ctrl+Z, one step per change).
@@ -653,6 +668,33 @@ Claude, ChatGPT and Le Chat):
 - **Desktop app (installation D):** one click on the app's page *KI verbinden* connects Claude, ChatGPT/Codex,
   Antigravity, Cursor, VS Code or LM Studio; other clients use `http://127.0.0.1:8787/mcp` without sign-in.
 
+## Your own design and pictures of the pages
+
+**Your own design.** Open a worksheet of yours, or an empty template with your letterhead, and ask for what you need. The
+assistant recognises the design by the header, footer or page border, or by the way the tasks are written, and says so in
+the outline it gives to the AI:
+
+- New **tasks** copy the most common look in the document: the words and punctuation around the number ("Aufgabe 1:",
+  "Übung 2)", "3."), bold, underlined, font, size, colour, spacing, border and shading.
+- **Headings** and **tables** look like the ones that are there. Boxes take the colour of the headings, tasks or border,
+  otherwise black and grey.
+- An **empty template** has no tasks to copy: its border, header, footer, margins and font stay, the tasks are laid out by
+  the assistant in the template's colour.
+- There is no second line for the name when the header already has one.
+- *„Mach daraus ein Arbeitsblatt zum Thema Igel“* replaces the content; the letterhead and the look stay.
+- **Header, footer, border, margins and design** are only changed when you ask for exactly that: *„Mach es modern“*, *„Nimm
+  eine andere Kopfzeile“*. Everything can be undone with Ctrl+Z.
+
+Text boxes and floating shapes are kept but not copied. Tasks that the editor numbers automatically are recognised; new
+ones get their number as text.
+
+**Pictures of the pages** (`view_pages`, only over MCP). After creating or changing a worksheet the AI program looks at the
+pages once and fixes clear defects in what it made. Mistakes in what you wrote are only reported. On *„Schau dir das Blatt
+an: Was kann man verbessern?“* it makes suggestions and changes nothing until you agree. Up to three pages per call,
+as JPEG (about 1000 × 1414 pixels). In Euro-Office the pictures come from the editor's print preview – an internal
+function, so another version may not have it; the AI then says so and goes on with `check_worksheet`. The AI program must
+be able to understand pictures and show those of tools to its model.
+
 ## Example prompts for teachers
 
 Worksheets (any subject):
@@ -669,6 +711,9 @@ Worksheets (any subject):
 - „Richte die Seite im Querformat ein, mit unserem Schullogo in der Kopfzeile und Seitenzahlen.“
 - „Füge die Lösungen auf einer neuen Seite hinzu.“
 - „Prüfe das Arbeitsblatt.“
+- „Schau dir die Seiten an: Was kann man verbessern?“ (AI programs over MCP)
+- „Ergänze zwei Aufgaben, die genauso aussehen wie die anderen.“
+- „Mach aus diesem Blatt eines zum Thema Igel. Kopfzeile und Rahmen bleiben.“
 - „Erstelle ein Arbeitsblatt zu Haustieren für die Förderschule (Lernen), Klasse 2 – mit Piktogrammen zu jedem Wort.“
 - „Setze neben Aufgabe 1 ein Bild von einem Fuchs.“
 - „Nimm für das Latein-Arbeitsblatt Bilder aus meinem Asterix-Ordner.“ (own pictures, see [Pictures](#pictures))
@@ -864,7 +909,7 @@ note names in the message), a task heading ("Aufgabe 2") and "leere Zeile". Use 
 
 `pnpm e2e` drives the harness with Playwright (needs a Chromium binary, `CHROMIUM_PATH`, default
 `/usr/bin/chromium`). `pnpm e2e:ai` tests the panel without a chat (tab *KI*), `pnpm e2e:sign-in` the sign-in with a
-stand-in for Nextcloud, `pnpm e2e:word` the panel in Word: they start the file server and their own servers on free ports,
+stand-in for Nextcloud, `pnpm e2e:word` the panel in Word, `pnpm e2e:look` the document's own design and the pictures of the pages in both: they start the file server and their own servers on free ports,
 so nothing has to run (only `bash scripts/build.sh` and `pnpm build:server` before).
 
 The simulated Word (`apps/plugin/harness/word-mock.js`, in place of Office.js) keeps a real document and behaves as Microsoft
@@ -1074,7 +1119,8 @@ Other versions may differ. Every call that is not guaranteed has a **primary pat
 - **Saving.** Co-editing changes reach the Document Server asynchronously; a save triggered within a second of the
   last change may not contain it yet (normal editor behaviour, relevant for scripted tests).
 - **"Current page".** The builder API exposes no reliable page numbers. The AI gets the document outline (up to 300
-  top-level elements around the cursor, text truncated), not a page view.
+  top-level elements around the cursor, text truncated); only AI programs over MCP see the pages (`view_pages`).
+- **Pictures of the pages in Word** were tested with a simulated Word and real PDF files, not in a real Word yet.
 - **"unter Aufgabe 2".** `after_heading` inserts directly after the matching paragraph. Whether the staff should go
   after the task's instruction text is decided by the model from the outline.
 - **Replace selected image** deletes the old drawing and appends the new one to the same paragraph; images that
@@ -1131,6 +1177,8 @@ Other versions may differ. Every call that is not guaranteed has a **primary pat
   © Kazuhiko Arase, **MIT** (`vendor/qrcode-generator/LICENSE`) – QR codes on worksheets.
 - `vendor/dagre/dagre.min.js`: [dagre](https://github.com/dagrejs/dagre) with graphlib © Chris Pettitt, **MIT**
   (`vendor/dagre/LICENSE`) – layout of the computer science diagrams.
+- `vendor/pdfjs/`: [pdf.js](https://github.com/mozilla/pdf.js) © Mozilla Foundation, **Apache-2.0** (`vendor/pdfjs/LICENSE`) –
+  draws the pages of Word's PDF for the AI program; only loaded in Microsoft Word.
 
 Exact versions and checksums: `vendor/SOURCES.md`.
 
