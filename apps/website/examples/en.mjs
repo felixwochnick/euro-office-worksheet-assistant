@@ -282,7 +282,7 @@ export default [
         ],
       },
       { type: 'task', number: '4', title: 'Compose', instruction: 'Make up four bars that go with the melody. Use only the notes D, E, F♯, G and A.', icons: ['single', 'write', 'music'], level: 3 },
-      { type: 'empty_staves', clef: 'treble', count: 2, measures: 4 },
+      { type: 'empty_staves', clef: 'treble', count: 2, measures: 2 },
     ],
   },
 ];

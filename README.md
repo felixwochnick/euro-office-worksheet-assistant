@@ -84,7 +84,7 @@ boxes, page breaks and **music staves** (ABC notation, rendered as printable ima
   tool-calling agent loop and serves the MCP endpoint. Providers: **Mistral** (default), any **OpenAI-compatible**
   API (e.g. Ollama), **Anthropic**, a deterministic **mock** for tests and demos – or **none** (MCP only).
 
-The UI language is German (i18n-ready, English included).
+The panel is in German or English, by default like the office program; the desktop app is in German.
 
 ```
 ┌──────────── Euro-Office editor (browser) ─────────────┐        ┌───── apps/server/ ─────┐
@@ -127,9 +127,9 @@ service, the proxy.
   (`view_pages`). Everything that is on the page is in the picture – also a name that somebody has filled in. The
   pictures are made on your computer, pass through the proxy and are not stored there.
 
-**Website:** https://felixwochnick.github.io/euro-office-worksheet-assistant/ – all features with screenshots from the
-real editor, example requests and the installation guide in German, English, French, Spanish, Italian, Dutch and
-Polish.
+**Website:** https://felixwochnick.github.io/euro-office-worksheet-assistant/ – nine example worksheets to look at and
+download, how the app works, and a page for schools with Nextcloud, in German, English, French, Spanish, Italian, Dutch
+and Polish.
 
 ## Repository layout
 
@@ -214,7 +214,7 @@ checks that the server program starts on a minimal Ubuntu.
 Working on the window's UI:
 
 - without Rust: `pnpm --filter @worksheet-assistant/desktop dev` opens the UI in the browser with a simulated backend
-  (URL parameter `?scenario=fresh|ready|no-ai|error|update|starting`);
+  (URL parameter `?scenario=fresh`, `ready`, `connected`, `word` … – all of them in `apps/desktop/app/utils/mock-backend.ts`);
 - with Rust: `node scripts/build-desktop.mjs --stub` (placeholders for the server program), then
   `pnpm dev:desktop` (`tauri dev`).
 
@@ -873,7 +873,9 @@ NUXT_APP_BASE_URL=/euro-office-worksheet-assistant/ pnpm build:website   # stati
 The site is deployed by `.github/workflows/pages.yml` on pushes to `main` (one-time setup: *Settings → Pages → Source: GitHub
 Actions*). Texts live in `apps/website/app/content/<language>.ts` (typed by `types.ts`, so a missing text fails the build);
 German is served at `/`, the other languages at `/en/`, `/fr/`, `/es/`, `/it/`, `/nl/`, `/pl/` (`@nuxtjs/i18n`, with
-hreflang links). The download buttons link to the release of the version in `apps/desktop/package.json`.
+hreflang links). The download buttons link to the installers of the latest published release: the workflow passes its
+version as `APP_RELEASE` and also runs after a release. Without `APP_RELEASE`, it is the version in
+`apps/desktop/package.json`.
 
 The example worksheets (`apps/website/public/examples/<language>/`) are real: `dev/eurooffice/website-examples.mjs`
 inserts the blocks of `apps/website/examples/<language>.mjs` over MCP into a real Euro-Office 9.3.8, as an AI program does

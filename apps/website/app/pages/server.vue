@@ -14,7 +14,7 @@ const parts = computed<{ id: string, title: string, text: string, steps: Step[],
       `mkdir worksheet-server && cd worksheet-server
 curl -fsSLO ${RAW}/apps/server/compose.release.yml
 curl -fsSL ${RAW}/apps/server/.env.example -o .env
-nano .env   # AUTH_MODE=nextcloud, NEXTCLOUD_URL, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY
+nano .env   # AUTH_MODE=nextcloud, NEXTCLOUD_URL, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY (or LLM_PROVIDER=none)
 docker compose -f compose.release.yml up -d`,
       `curl -fsSL ${RAW}/scripts/install-aio.sh \\
   | sudo bash -s -- --watch --server https://worksheets.example.org`
@@ -27,14 +27,15 @@ docker compose -f compose.release.yml up -d`,
       `git clone ${REPO}.git && cd euro-office-worksheet-assistant
 bash scripts/build.sh --server https://worksheets.example.org   # -> dist/worksheet-assistant/`,
       `cd deploy && cp .env.example .env
-nano .env   # JWT_SECRET, AUTH_MODE, NEXTCLOUD_URL, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY
+nano .env   # JWT_SECRET, PUBLIC_URL, CORS_ORIGINS, LLM_API_KEY (or LLM_PROVIDER=none)
+            # Nextcloud: AUTH_MODE=nextcloud, NEXTCLOUD_URL / token: PROXY_TOKEN
 docker compose up -d`
     ]
   },
   {
     id: 'assistants',
     ...c.value.server.assistants,
-    code: [undefined, 'claude mcp add --transport http worksheet-assistant https://worksheets.example.org/mcp']
+    code: [undefined, undefined, 'claude mcp add --transport http worksheet-assistant https://worksheets.example.org/mcp']
   }
 ])
 </script>

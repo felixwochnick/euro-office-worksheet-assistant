@@ -87,11 +87,11 @@ export async function call(s, name, args) {
   return data ?? text;
 }
 
-/** Append worksheet blocks at the end of the document. */
-export async function insert(s, blocks, theme) {
-  const r = await call(s, 'insert_blocks', { position: 'end', theme, blocks });
-  console.log(`  insert_blocks: ${r.count} elements`);
-  return r;
+/** The language of the text for the spelling check: 'de' or 'en' (the test document is a German one). */
+export async function setLanguage(s, lang) {
+  await s.plugin.evaluate((code) => window.MusicEditor.callCommand(function () {
+    Api.GetDocument().GetDefaultTextPr().SetLanguage(Asc.scope.code);
+  }, { code }, false), { de: 'de-DE', en: 'en-US' }[lang]);
 }
 
 /** image_id of the first picture found. */

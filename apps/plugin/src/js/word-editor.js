@@ -668,7 +668,7 @@
     try { url = String(window.Office.context.document.url || ''); } catch (e) {}
     var name = url.split(/[\\/]/).pop().split('?')[0];
     try { name = decodeURIComponent(name); } catch (e) {}
-    return name || 'Word-Dokument';
+    return name || window.MusicI18n.t('word.untitled');
   }
 
   var plugin = { info: {}, theme: null, executeCommand: function () {} };
@@ -691,6 +691,7 @@
   function refuse(reason) {
     var I18n = window.MusicI18n;
     I18n.setLanguage('auto');
+    I18n.apply();
     var box = document.createElement('div');
     box.className = 'view active';
     box.id = 'word-problem';
