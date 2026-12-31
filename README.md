@@ -517,7 +517,7 @@ handles that. Without Docker: `pnpm install` in the repository root, then `pnpm 
 | `LLM_BASE_URL` | provider default | e.g. `http://ollama:11434/v1` for Ollama |
 | `LLM_TEMPERATURE`, `LLM_MAX_TOKENS`, `LLM_TIMEOUT_MS` | `0.2`, `8192`, `120000` | Model parameters. Reasoning models (current `mistral-large-latest`) spend part of `LLM_MAX_TOKENS` on "thinking" – values that are too low end in empty answers |
 | `LLM_REASONING_EFFORT` | `medium` for Mistral, otherwise not sent | `reasoning_effort` for reasoning models (`low`/`medium`/`high`, `off` = not sent). Without it `mistral-large-latest` can "think" for minutes and run out of tokens. Models that reject it are retried automatically without the parameter |
-| `MAX_ITERATIONS` | `6` | Max. tool rounds per user message; afterwards the model must answer in text |
+| `MAX_ITERATIONS` | `6` | Max. tool rounds per user message; afterwards the model must answer in text. Rounds that only add sheets to a template do not count (up to 20 sheets) |
 | `IMAGE_SOURCES` | `arasaac,commons,own` | Picture sources for worksheets (see [Pictures](#pictures)); `none` switches pictures off |
 | `IMAGE_FOLDER` | `Arbeitsblatt-Bilder` with `AUTH_MODE=nextcloud`, otherwise – | Own pictures: folder in each user's Nextcloud; in `token`/`local` mode an absolute local path (e.g. `/pictures`, mounted into the container) |
 | `BODY_LIMIT_BYTES`, `PORT`, `HOST`, `LOG_LEVEL` | `1000000`, `8787`, `0.0.0.0`, `info` | Server settings |
@@ -698,8 +698,10 @@ assistant writes into this frame and takes over the font and size of the line ab
 - *„Ändere Aufgabe 2 auf Blatt 3“*, *„Lösche Blatt 5“*: every sheet is a frame with a number of its own.
 - After every change the free space is measured. When something does not fit, the rest goes to another sheet; the font
   does not get smaller.
-- As a frame counts a cell with borders, a text box or a shape that takes at least a third of the height and half of the width
-  of the page and *stays* that large – by a fixed row height or by empty paragraphs. An ordinary table is none.
+- As a frame counts a cell with borders, a text box or a shape with an outline that takes at least a third of the height and
+  half of the width of the page and *stays* that large – by a fixed row height or by empty paragraphs. An ordinary table is
+  none, nor is the box to draw or write in that belongs to a task: when tasks stand beside it on its page, the page is an
+  ordinary worksheet.
 - Only in Euro-Office / Nextcloud Office. In Word the assistant recognises the frame, says that it cannot write into it yet and
   puts nothing below it.
 

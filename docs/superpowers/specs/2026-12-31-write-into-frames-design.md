@@ -38,7 +38,9 @@ Failure would be: content under the frame again, a frame that collapses, a templ
 ## Behaviour
 
 **What a frame is.** A cell of a table of the teacher, or a text box or shape, at least a third of the page high and half of
-the text wide, with a visible border. Tables of the assistant are none. Frames are numbered in document order.
+the text wide, with a visible border. Tables of the assistant are none. Neither is the room for the answer of a task: when a
+task ("Aufgabe 2: …", "3) …") stands beside it on its page, the page is an ordinary worksheet. Frames are numbered in
+document order.
 
 **Outline.** Below the element that holds it: `FRAME 1 (175 × 264 mm, EMPTY)` or `FRAME 2 (175 × 264 mm, 52 mm free)` with its
 content, numbered from 0 in every frame. OWN DESIGN counts a template with a frame, and names the top line: no name line, no

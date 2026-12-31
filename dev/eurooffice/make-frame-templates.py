@@ -7,6 +7,9 @@ assistant has to fill, one for every way such a frame is built:
   frame-textbox  a text box
   frame-shape    a shape that has no text yet
 
+and frame-sheets, a document that is already in use: three sheets that follow each other without a page break, with lines to
+write on in their frames, and a page with a task whose box to draw in is not a frame.
+
 Uses only the Python standard library."""
 import os
 import zipfile
@@ -90,6 +93,16 @@ def shape(content=""):
             '</a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:p>')
 
 
+def writing_line():
+    return ('<w:p><w:pPr><w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="8500"/></w:tabs></w:pPr>'
+            '<w:r><w:tab/></w:r></w:p>')
+
+
+def sheet(title):
+    content = para(title) + writing_line() * 5 + EMPTY * 48
+    return table(3, row([cell(para(text, 28), columns=3) for text in FIELDS]), row([cell(content, 3, 3)])) + EMPTY
+
+
 FIELDS = ("Name: ____________", "Mathematik", "Datum: __________")
 TOP = row([cell(para(text), columns=3) for text in FIELDS])
 TOP_LINE = table(3, TOP)
@@ -99,6 +112,9 @@ TEMPLATES = {
     "frame-table": TOP_LINE + EMPTY + table(1, row([cell(EMPTY)], 11500)) + para("Viel Erfolg!"),
     "frame-textbox": TOP_LINE + shape(EMPTY),
     "frame-shape": TOP_LINE + shape(),
+    "frame-sheets": "".join(sheet(f"Blatt {letter}") for letter in "ABC")
+                    + para("Aufgabe 1: Zeichne ein Haus.").replace("<w:p>", "<w:p><w:pPr><w:pageBreakBefore/></w:pPr>", 1)
+                    + table(1, row([cell(EMPTY)], 6000)) + EMPTY,
 }
 
 for name, body in TEMPLATES.items():

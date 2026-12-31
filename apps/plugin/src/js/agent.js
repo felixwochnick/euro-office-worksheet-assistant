@@ -9,7 +9,7 @@
 (function (window) {
   'use strict';
 
-  var MAX_CLIENT_ROUNDS = 12;
+  var MAX_CLIENT_ROUNDS = 40; // only a safety net, the server counts the steps (MAX_ITERATIONS)
   // One proxy request can include several model calls (server-side tools); reasoning models are slow.
   var REQUEST_TIMEOUT_MS = 300000;
   // History sent to the proxy is compacted to stay well below its limits
@@ -294,6 +294,7 @@
           heightMm: rendered.heightMm,
           abc: abc,
           position: args.position,
+          frame: args.frame,
           method: settings.insertMethod
         }).then(function (r) {
           if (!r.ok) return { ok: false, inserted: false, error: r.error };

@@ -432,7 +432,8 @@
         if (frame && to < box.GetElementsCount()) to = Math.min(to, count - 1); // only empty paragraphs come after the content
         if (!(from >= 0 && to >= from && to < count)) return fail('range ' + from + '..' + to + ' is out of range (0..' + (count - 1) + ')' + (frame ? ' in frame ' + frame.number : ''));
         var sheets = frame ? [] : Frames.list();
-        if (req.op === 'delete') {
+        var wholeSheet = req.op === 'delete' && sheets.some(function (f) { return f.index >= from && f.index <= to; });
+        if (wholeSheet) {
           // Without its frame, the line above it would be left on a page of its own.
           sheets.filter(function (f) { return f.index >= from && f.index <= to; }).map(Frames.sheetOf).forEach(function (s) { from = Math.min(from, s.from); to = Math.max(to, s.to); });
         }
@@ -448,7 +449,7 @@
         if (frame) box = Frames.open(frame);
         for (var a = 0; a < els.length; a++) box.AddElement(to + 1 + a, els[a]);
         for (var d = to; d >= from; d--) box.RemoveElement(d);
-        if (req.op === 'delete' && !frame) Frames.closeGap(from);
+        if (wholeSheet) Frames.closeGap(from);
         var mathInfo = convertMath();
         if (req.op === 'replace') rememberTheme();
         return done({ ok: true, op: req.op, first_index: els.length ? from : null, last_index: els.length ? from + els.length - 1 : null, count: els.length, removed: removed, math: mathInfo, warnings: warnings });
@@ -460,12 +461,13 @@
       var pos = req.position;
       var insertAt;
       var dropEmpty = -1;
+      if (frame && !count && pos && typeof pos === 'object') return fail((where.isNew ? 'A new sheet' : 'Frame ' + frame.number) + ' is empty: use position "end".');
       if (pos && typeof pos === 'object' && pos.after_paragraph_index != null) {
         var target = Number(pos.after_paragraph_index);
         if (!(target >= 0 && target < count)) return fail('after_paragraph_index ' + target + ' is out of range (0..' + (count - 1) + ')');
         insertAt = target + 1;
       } else if (pos && typeof pos === 'object' && pos.after_heading) {
-        var best = where.isNew ? null : Frames.find(box, pos.after_heading);
+        var best = Frames.find(box, pos.after_heading);
         if (!best) return fail('No paragraph matching "' + pos.after_heading + '" found' + (frame ? ' in frame ' + frame.number : ''));
         insertAt = best.index + 1;
       } else if (pos === 'start') {

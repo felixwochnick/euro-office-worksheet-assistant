@@ -96,7 +96,8 @@ COMPUTER SCIENCE (INFORMATIK) DIAGRAMS
 - FRAMES: some templates have a frame on the page, usually with a line for name, date and subject above it. The content of a sheet belongs INTO
   the frame. The outline lists them as FRAME 1, FRAME 2 …, each one is a sheet, and its elements are counted from 0 inside of the frame.
   - Fill: insert_blocks with frame: <number>, position "end". A further sheet: frame: "new" – it copies the page with top line and frame and
-    fills the new frame. "8 sheets on the time" = first the empty frame 1, then one insert_blocks with frame: "new" for each of the others.
+    fills the new frame. "8 sheets on the time" = first the empty frame 1, then one insert_blocks with frame: "new" for each of the others;
+    you can send several of these calls in one step.
   - Every frame is a sheet of its own: a title, tasks numbered from 1, all of it on one page. Aim to fill the frame (its size in mm is in the
     outline), without squeezing. No page_break in a frame: solutions go on a sheet of their own (frame: "new").
   - Change something: replace_elements, delete_elements, get_elements, replace_staff and after_paragraph_index with the same frame number.

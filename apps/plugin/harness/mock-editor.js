@@ -61,7 +61,7 @@
   /**
    * Another document: elements and header are paragraphs from HarnessMock.para or tables from HarnessMock.table. margins:
    * [left, top, right, bottom] in twips. A cell can have width (twips) and paras, a row height (twips), a drawing
-   * { shape: true, wMm, hMm, wrap, behindDoc, paras (its text, null: none) }.
+   * { shape: true, wMm, hMm, wrap, behindDoc, outline (false: none), paras (its text, null: none) }.
    */
   function openDocument(d) {
     resetDocument();
@@ -130,7 +130,7 @@
   // ---------------------------------------------------------------------------
   var LINE = 4.73;
   var CHARACTER = 2;
-  var laid = new WeakMap(); // paragraph or table -> [{ page, top, bottom }]; row -> { H, Y }; cell or shape -> { page, top, height … }
+  var laid = new WeakMap(); // paragraph or table -> [{ page, top, bottom, empty }]; row -> { H, Y }; cell or shape -> { page, top, height … }
 
   function pageMargins() {
     var m = state.page.margins;
@@ -152,14 +152,16 @@
   }
   function isInline(d) { return !d.wrap || d.wrap === 'inline'; }
   function nextPage(at) { at.page++; at.y = at.top; }
+  /** As in the editor: what does not fit below the element before it begins there with a page that is empty. */
+  function leftEmpty(at) { var page = { page: at.page, top: at.y, bottom: at.y, empty: true }; nextPage(at); return page; }
 
   /** Puts the elements below each other; at: { page, y, top, bottom (of the page) } moves on. Returns their height. */
   function flow(list, at, width) {
     return list.reduce(function (sum, el) {
       if (el.type === 'table') return sum + flowTable(el, at, width);
       var h = paragraphHeight(el, width);
-      if (at.y > at.top && ((el.pr || {}).SetPageBreakBefore || at.y + h > at.bottom)) nextPage(at);
-      laid.set(el, [{ page: at.page, top: at.y, bottom: at.y + h }]);
+      var before = at.y > at.top && ((el.pr || {}).SetPageBreakBefore || at.y + h > at.bottom) ? [leftEmpty(at)] : [];
+      laid.set(el, before.concat({ page: at.page, top: at.y, bottom: at.y + h }));
       el.drawings.forEach(function (d) {
         if (!d.shape) return;
         var p = paddings(d);
@@ -177,7 +179,9 @@
     var sum = 0;
     table.rows.forEach(function (row) {
       var least = (row.height || 0) / TWIPS;
-      if (at.y > at.top && at.y + Math.max(least, LINE) > at.bottom) nextPage(at);
+      if (at.y > at.top && at.y + Math.max(least, LINE) > at.bottom) {
+        if (first === null) { first = at.page; pages.push(leftEmpty(at)); } else nextPage(at);
+      }
       if (first === null) first = at.page;
       var start = { page: at.page, y: at.y };
       var x = 0;
@@ -239,6 +243,7 @@
   function onPages(o, el) {
     Object.defineProperty(o, 'Pages', { get: function () { return (laid.get(el) || []).map(function () { return { FirstLine: 0, EndLine: 0 }; }); } });
     o.GetAbsolutePage = function (i) { return laid.get(el)[i].page; };
+    o.IsEmptyPage = function (i) { return !!laid.get(el)[i].empty; };
     o.GetPageBounds = function (i) { var p = laid.get(el)[i]; return { Top: p.top, Bottom: p.bottom }; };
     return o;
   }
@@ -275,6 +280,7 @@
   });
   var innerShape = once(function (d) {
     return {
+      pen: d.outline === false ? null : { Fill: { fill: { type: 3 } } }, // solid
       getDocContent: function () { return d.paras ? innerContent(d) : null; },
       getBodyPr: function () { var p = paddings(d); return { lIns: p.left, tIns: p.top, rIns: p.right, bIns: p.bottom }; },
       getTextRect: function () { return { l: 0, t: 0, r: d.wMm, b: d.hMm }; }

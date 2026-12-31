@@ -315,7 +315,7 @@
       var para = Api.CreateParagraph();
       para.AddDrawing(img);
 
-      var at = target === null ? Frames.cursor() : null;
+      var at = target === null && req.frame !== 0 ? Frames.cursor() : null;
       if (at) {
         // The cursor is in the frame of a template.
         var end = Frames.end(at.frame);
@@ -653,7 +653,8 @@
       hEmu: Math.round(img.heightMm * EMU_PER_MM),
       alt: img.abc,
       title: 'ABC-Notation',
-      position: isCursor(img.position) ? 'cursor' : img.position
+      position: isCursor(img.position) ? 'cursor' : img.position,
+      frame: img.frame
     };
     var firstError = null;
     var chain = Promise.resolve(null);

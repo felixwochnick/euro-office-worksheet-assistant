@@ -47,6 +47,12 @@ function openTemplate(kind) {
     borderless: () => [Object.assign(table(row(200, cell(193, ...blank(10)))), { borders: { Top: 'none', Left: 'none', Bottom: 'none', Right: 'none' } }), text('')],
     small: () => [text('Der Igel'), holding(shape(60, 40, { paras: [text('Tipp')] })), text('')],
     border: () => [holding(shape(190, 270, { paras: null, behindDoc: true })), text('')],
+    unframed: () => [text('Lesetext'), holding(shape(180, 150, { paras: [text('Es war einmal ein Igel.')], outline: false })), text('')],
+    // the room for the answer of a task, in a worksheet of the teacher
+    answer: () => [text('Mathe'), text('Aufgabe 1: Rechne.'), text('Aufgabe 2: Zeichne ein Haus.'), table(row(105, cell(193, text('')))), text('Aufgabe 3: Schreibe.'), text('')],
+    // sheets that follow each other without a page break
+    flowing: () => ['Igel', 'Fuchs', 'Dachs'].flatMap((t) => [table(topLine(), row(0, cell(193, text(t), ...blank(53)))), text('')]),
+    topic: () => [text('Name: ____ Thema: Der Igel Datum: ____'), table(row(200, cell(193, text('')))), text('')],
     plain: () => [text('Der Igel'), text('')],
   };
   M.openDocument({ elements: documents[kind](), margins: [1417, 426, 1417, 568], layout: true });
@@ -294,6 +300,13 @@ await withHarness(async ({ startServer, open }) => {
     const frames = cellFrames(await read());
     assert.deepEqual(written(frames[2]).slice(0, 3), ['Dachs', 'Nur hier.', 'Beim Cursor.']);
     assert.equal(stavesOf(frames[0])[1], 'E F G A |]');
+    // outside of the frames, although the cursor is in one
+    const inFirst = cellFrames(await read())[0];
+    await ok('insert_staff', { frame: 0, position: 'cursor', abc: ABC('c B A G') });
+    const outside = await read();
+    assert.equal(outside.elements[1].drawings[0]?.descr.split('\n').at(-1), 'c B A G |]', 'below the frame');
+    assert.deepEqual(cellFrames(outside)[0], inFirst);
+    await ok('delete_elements', { frame: 0, from: 1, to: 1 });
     // in the line above the frame: not in it
     await page.evaluate(() => { const M = window.HarnessMock; M.cursorIn(M.state.elements[4].rows[0][0], 0); });
     await refused('insert_blocks', { position: 'cursor', blocks }, howTo);
@@ -326,7 +339,7 @@ await withHarness(async ({ startServer, open }) => {
 
   /** 6) deleting sheets, 7) other templates */
   async function otherTemplates() {
-    const { page, start, ok, read, outline, issues, screenshot, finish } = await connect();
+    const { page, start, ok, read, outline, refused, issues, screenshot, finish } = await connect();
     const add = async (count) => { for (const topic of TOPICS.slice(0, count)) await ok('insert_blocks', { frame: topic === 'Igel' ? 1 : 'new', blocks: sheet(topic) }); };
 
     // --- 6) one table for each sheet ---
@@ -343,6 +356,21 @@ await withHarness(async ({ startServer, open }) => {
     await ok('delete_elements', { frame: 0, from: 0, to: 0 });
     doc = await read();
     assert.deepEqual([await titles(), doc.pages, doc.elements.length], [['Dachs'], 1, 2], 'the first one: no page break at the beginning');
+
+    // without page breaks between them: only the sheet that was meant, and the others stay where they are
+    await start('flowing');
+    assert.deepEqual([await titles(), (await read()).pages], [['Igel', 'Fuchs', 'Dachs'], 3]);
+    await ok('delete_elements', { frame: 0, from: 0, to: 0 });
+    assert.deepEqual([await titles(), (await read()).pages], [['Fuchs', 'Dachs'], 2]);
+    await ok('insert_blocks', { frame: 'new', after_frame: 1, blocks: sheet('Biber') });
+    assert.deepEqual([await titles(), (await read()).pages], [['Fuchs', 'Biber', 'Dachs'], 3]);
+
+    // the top line names the topic as well: the heading in the frame is meant
+    await start('topic');
+    await ok('insert_blocks', { frame: 1, blocks: [{ type: 'heading', text: 'Der Igel', level: 1 }] });
+    await refused('insert_blocks', { frame: 'new', position: { after_heading: 'Der Igel' }, blocks: sheet('Fuchs') }, /A new sheet is empty: use position "end"/);
+    const under = await ok('insert_blocks', { position: { after_heading: 'Der Igel' }, blocks: [{ type: 'paragraph', text: 'Lies den Text.' }] });
+    assert.deepEqual([under.frame, under.first_index], [1, 1]);
 
     // --- 7) the top line is a table of its own ---
     await start('apart');
@@ -458,7 +486,7 @@ await withHarness(async ({ startServer, open }) => {
       assert.equal(after.elements.at(-2).text, 'Am Ende.', kind);
       assert.deepEqual([...after.elements.slice(0, -2), after.elements.at(-1)], before.elements, `${kind}: the rest stays`);
     };
-    for (const kind of ['timetable', 'long', 'borderless', 'small', 'border']) { await start(kind); await plain(kind); }
+    for (const kind of ['timetable', 'long', 'borderless', 'small', 'border', 'unframed', 'answer']) { await start(kind); await plain(kind); }
 
     // our own block, also when somebody has given it borders
     await start('plain');
