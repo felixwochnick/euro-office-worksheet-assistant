@@ -321,12 +321,13 @@ const TEMPLATE = tbl(THIRDS, [TOP, tr([tc(blank(40), { span: 3 })])]);
 const DRAWING = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
   'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:v="urn:schemas-microsoft-com:vml"';
 const emu = (mm) => Math.round(mm * 36000);
-const textBox = (width, height, content, { behind = 0, text = '' } = {}) => `<w:p ${DRAWING}><w:r><w:t>${text}</w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>
-  <wp:anchor behindDoc="${behind}"><wp:extent cx="${emu(width)}" cy="${emu(height)}"/><wp:docPr id="1" name="Textfeld 1"/><a:graphic><a:graphicData><wps:wsp>${
+const OUTLINE = '<wps:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="336699"/></a:solidFill></a:ln></wps:spPr>';
+const textBox = (width, height, content, { behind = 0, text = '', look = OUTLINE } = {}) => `<w:p ${DRAWING}><w:r><w:t>${text}</w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>
+  <wp:anchor behindDoc="${behind}"><wp:extent cx="${emu(width)}" cy="${emu(height)}"/><wp:docPr id="1" name="Textfeld 1"/><a:graphic><a:graphicData><wps:wsp>${look}${
   content === null ? '' : `<wps:txbx><w:txbxContent>${content}</w:txbxContent></wps:txbx>`}</wps:wsp></a:graphicData></a:graphic></wp:anchor>
   </w:drawing></mc:Choice><mc:Fallback><w:pict/></mc:Fallback></mc:AlternateContent></w:r></w:p>`;
 const picture = (width, height) => `<w:p ${DRAWING}><w:r><w:drawing><wp:inline><wp:extent cx="${emu(width)}" cy="${emu(height)}"/><wp:docPr id="2" name="Bild"/><a:graphic><a:graphicData><pic:pic xmlns:pic="p"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
-const oldTextBox = (style, content) => `<w:p ${DRAWING}><w:r><w:pict><v:shapetype id="t"/><v:shape style="position:absolute;${style}"><v:textbox><w:txbxContent>${content}</w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>`;
+const oldTextBox = (style, content, more = '') => `<w:p ${DRAWING}><w:r><w:pict><v:shapetype id="t"/><v:shape style="position:absolute;${style}" ${more}><v:textbox><w:txbxContent>${content}</w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>`;
 const framesIn = (body) => reader.outline(wordDocument(body), {}).elements.map((e) => (e.frames || []).map((f) => f.number));
 
 test('frame: a merged cell kept open by empty paragraphs', () => {
@@ -369,6 +370,50 @@ test('frame: a text box or a shape', () => {
   // as Word 2007 and converted documents have it
   assert.deepEqual(framesIn(oldTextBox('width:481.9pt;height:680.3pt;z-index:1', blank(2))), [[1]]);
   assert.deepEqual(framesIn(oldTextBox('width:481.9pt;height:680.3pt;z-index:-1', blank(2)) + oldTextBox('width:200pt;height:680pt', blank(2))), [[], []]);
+  // the outline comes from the style of the shape, too
+  const style = (idx) => `<wps:spPr/><wps:style><a:lnRef idx="${idx}"/></wps:style>`;
+  assert.deepEqual([1, 0].map((idx) => framesIn(textBox(170, 240, blank(2), { look: style(idx) })).flat().length), [1, 0]);
+});
+
+test('no frame: a text box without a visible outline', () => {
+  for (const look of ['', '<wps:spPr/>', '<wps:spPr><a:ln><a:noFill/></a:ln></wps:spPr><wps:style><a:lnRef idx="2"/></wps:style>']) {
+    assert.deepEqual(framesIn(textBox(170, 240, blank(2), { look })), [[]], look);
+  }
+  const old = (more) => framesIn(oldTextBox('width:481.9pt;height:680.3pt', blank(2), more)).flat().length;
+  assert.deepEqual([old(''), old('stroked="t"'), old('stroked="f"'), old('stroked="false"')], [1, 1, 0, 0]);
+});
+
+test('no frame: the room for the answer of a task', () => {
+  const box = (h = 6000) => tbl([9639], [tr([tc('<w:p/>')], `w:val="${h}"`)]);
+  const task = (t) => wp([[t]]);
+  const none = {
+    'to draw in': task('Mathe') + task('Aufgabe 1: Rechne.') + task('Aufgabe 2: Zeichne ein Haus.') + box() + task('Aufgabe 3: Schreibe.'),
+    'the instruction on a line of its own': task('Aufgabe 2:') + task('Zeichne ein Haus.') + '<w:p/>' + box(),
+    'the first task is below it': task('Lies den Text.') + box() + '<w:p/>' + task('1. Wer kommt im Text vor?'),
+    'a whole page of lines': task('2) Schreibe einen Brief.') + tbl([9639], [tr([tc(blank(60))])]),
+    'in the table itself': tbl(THIRDS, [tr([tc(task('Aufgabe 4: Male.'), { span: 3 })]), tr([tc(blank(30), { span: 3 })])]),
+    'a text box': task('Aufgabe 1: Zeichne.') + textBox(170, 110, blank(2)),
+  };
+  for (const [name, xml] of Object.entries(none)) assert.deepEqual(framesIn(xml).flat(), [], name);
+  // tasks in the frame or on another page do not count, nor does the line for the class
+  const filled = tbl(THIRDS, [TOP, tr([tc(task('Aufgabe 1: Lies.') + blank(30), { span: 3 })])]);
+  const newPage = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  const some = {
+    filled, 'several sheets': filled + '<w:p/>' + filled,
+    'page break above': task('Aufgabe 1: Lies.') + newPage + task('Name') + box(),
+    'page break below': box() + newPage + task('Aufgabe 1: Lies.'),
+    'no room below on the page': box(14450) + task('Aufgabe 1: Lies.'),
+    class: task('3. Klasse   Name: ____   Datum: ____') + box(),
+  };
+  for (const [name, xml] of Object.entries(some)) assert.deepEqual(framesIn(xml).flat(), name === 'several sheets' ? [1, 2] : [1], name);
+});
+
+test('frame: lines to write on are content', () => {
+  const tabs = (leader) => `<w:p><w:pPr><w:tabs><w:tab w:val="right" ${leader} w:pos="9000"/></w:tabs></w:pPr><w:r><w:tab/></w:r></w:p>`;
+  const spaces = (u) => `<w:p><w:r><w:rPr><w:u w:val="${u}"/></w:rPr><w:t xml:space="preserve">          </w:t></w:r></w:p>`;
+  const isEmpty = (line) => reader.frames(wordDocument(tbl([9639], [tr([tc(line.repeat(5))], 'w:val="11339"')])))[0].empty;
+  assert.deepEqual([tabs('w:leader="underscore"'), tabs(''), tabs('w:leader="none"'), spaces('single'), spaces('none')].map(isEmpty), [false, true, true, false, true]);
+  assert.deepEqual(framesIn(tbl([9639], [tr([tc(tabs('w:leader="underscore"').repeat(40))])])), [[]], 'they do not keep it open');
 });
 
 test('no frame: timetable, own blocks, long text, small boxes, tables without borders, pictures', () => {

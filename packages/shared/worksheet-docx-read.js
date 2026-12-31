@@ -147,13 +147,24 @@
       list: numPr ? val(numPr, 'numId') !== '0' : !!inherit(ctx.styles, styleId, function (s) { return s.list; }),
       drawings: info.drawings, math: !!info.math, pageBreak: !!info.pageBreak, sectionBreak: !!(pPr && child(pPr, 'sectPr')),
       deleted: !!(pPr && child(child(pPr, 'rPr'), 'del')),
-      line: !!(brd && attr(brd, 'val') && !/^(nil|none)$/.test(attr(brd, 'val'))),
+      line: !!(brd && attr(brd, 'val') && !/^(nil|none)$/.test(attr(brd, 'val'))) || (!info.text.trim() && drawnLine(p, pPr)),
       format: {
         font: direct.font || inherit(ctx.styles, styleId, function (s) { return s.format.font; }) || undefined,
         size: direct.size || inherit(ctx.styles, styleId, function (s) { return s.format.size; }) || undefined,
         bold: direct.bold !== undefined ? direct.bold : !!inherit(ctx.styles, styleId, function (s) { return s.format.bold; })
       }
     };
+  }
+  /** A line to write on that is made of tabs with a leader, or of underlined tabs and spaces. */
+  function drawnLine(p, pPr) {
+    var leader = kids(child(pPr, 'tabs')).some(function (t) { return !/^(none)?$/.test(attr(t, 'leader') || ''); });
+    return (function inside(node) {
+      return kids(node).some(function (c) {
+        if (c.localName !== 'r') return !SKIP[c.localName] && inside(c);
+        var underlined = on(child(c, 'rPr'), 'u');
+        return kids(c).some(function (x) { return x.localName === 'tab' ? leader || underlined : underlined && x.localName === 't' && !!x.textContent; });
+      });
+    })(p);
   }
   function table(t, ctx) {
     var pr = child(t, 'tblPr');
@@ -462,19 +473,27 @@
         return b ? lineOf(b) : all[side[2] || side[0]];
       }).filter(Boolean);
   }
-  /** A text box or shape: { widthMm, heightMm, behind (the text), empty }; null for pictures, groups and others. */
+  /** A visible outline: of its own, or of its style (idx 0: none). */
+  function hasOutline(shape) {
+    var line = child(child(shape, 'spPr'), 'ln');
+    if (child(line, 'noFill')) return false;
+    if (kids(line).some(function (n) { return /Fill$/.test(n.localName); })) return true;
+    return Number(attr(child(child(shape, 'style'), 'lnRef'), 'idx')) > 0;
+  }
+  function isOff(v) { return /^(f|false|0)$/i.test(v || ''); }
+  /** A text box or shape with an outline: { widthMm, heightMm, behind (the text), empty }; null for pictures, groups and others. */
   function shapeIn(drawing) {
     var node = drawing.node;
     var res = { widthMm: drawing.wEmu / 36000, heightMm: drawing.hEmu / 36000 };
     var box;
     if (node.localName === 'inline' || node.localName === 'anchor') {
       var shape = child(child(child(node, 'graphic'), 'graphicData'), 'wsp');
-      if (!shape) return null;
+      if (!shape || !hasOutline(shape)) return null;
       res.behind = /^(1|true)$/.test(attr(node, 'behindDoc') || '');
       box = child(shape, 'txbx');
     } else { // VML: documents of Word 2007 and converted ones
       var old = kids(node).filter(function (n) { return /^(shape|rect|roundrect)$/.test(n.localName); })[0];
-      if (!old || child(old, 'imagedata')) return null;
+      if (!old || child(old, 'imagedata') || isOff(attr(old, 'stroked')) || isOff(attr(child(old, 'stroke'), 'on'))) return null;
       var style = {};
       (attr(old, 'style') || '').split(';').forEach(function (s) { var k = s.indexOf(':'); style[s.slice(0, k).trim()] = s.slice(k + 1).trim(); });
       var length = function (v) { var m = /^([\d.]+)(pt|mm|cm|in)$/.exec(v || ''); return m ? m[1] * { pt: 25.4 / 72, mm: 1, cm: 10, in: 25.4 }[m[2]] : 0; };
@@ -483,7 +502,7 @@
       res.behind = Number(style['z-index']) < 0;
       box = child(old, 'textbox');
     }
-    res.empty = blocks(child(box, 'txbxContent'), { styles: {}, paragraphs: 0 }).every(isBlank);
+    res.empty = blocks(child(box, 'txbxContent'), { styles: {}, paragraphs: 0 }).every(isRoom);
     return res;
   }
 
@@ -495,8 +514,10 @@
     var s = model.section;
     var found = [];
     var look = null;
-    function isLarge(width, height) { return height >= s.pageHeightMm / 3 && width >= (s.pageWidthMm - s.leftMm - s.rightMm) / 2; }
-    function add(f) { f.number = found.length + 1; found.push(f); }
+    var textWidth = s.pageWidthMm - s.leftMm - s.rightMm;
+    var textHeight = s.pageHeightMm - s.topMm - s.bottomMm;
+    function isLarge(width, height) { return height >= s.pageHeightMm / 3 && width >= textWidth / 2; }
+    function add(f) { found.push(f); }
     model.elements.forEach(function (e, i) {
       if (e.deleted) return;
       if (e.type === 'paragraph') {
@@ -511,7 +532,7 @@
           var set = rowHeight(row);
           var fixed = set && set.mm >= s.pageHeightMm / 3;
           // A cell that is only large because of its text is not a frame.
-          function staysLarge(cell) { return fixed || cell.filter(isBlank).length >= 5; }
+          function staysLarge(cell) { return fixed || cell.filter(isRoom).length >= 5; }
           if (child(child(row.node, 'trPr'), 'del') || !e.rows[r].some(staysLarge)) return;
           look = look || lookReader(model);
           var widths = cellWidths(e, row);
@@ -521,38 +542,78 @@
             var lines = cellBorders(look, e, r, c);
             if (lines.length < 3) return;
             add({
-              index: i, row: r, cell: c, widthMm: widths[c], heightMm: fixed ? set.mm : Math.min(height, s.pageHeightMm - s.topMm - s.bottomMm),
-              empty: cell.every(isBlank), border: { color: lines[0].color, size: lines[0].size }
+              index: i, row: r, cell: c, widthMm: widths[c], heightMm: fixed ? set.mm : Math.min(height, textHeight),
+              empty: cell.every(isRoom), border: { color: lines[0].color, size: lines[0].size }
             });
           });
         });
       }
     });
-    return found;
+    /**
+     * Large, but part of a worksheet that is written around it: when a task stands beside it on its page, it is the room for
+     * the answer. Without the layout, the page is what fits on it, up to a page break or the next large cell or box.
+     */
+    function isAnswerBox(f) {
+      var els = model.elements;
+      function hasTask(i) {
+        var held = framesAt(found, i);
+        return (els[i].type === 'paragraph' && !held.length && els[i].drawings.some(function (d) { return marker(d.descr, 'WSTASK '); })) || textsBeside(els[i], held).some(isTask);
+      }
+      if (hasTask(f.index)) return true;
+      look = look || lookReader(model);
+      var height = function (i) { return contentHeight(look, [els[i]], textWidth); };
+      var room = textHeight - (f.drawing ? f.heightMm : height(f.index));
+      var near = true; // the estimate must not hide what is directly above
+      for (var i = f.index - 1; i >= 0 && !breaksPage(els[i + 1]) && !els[i].pageBreak && !els[i].sectionBreak && !framesAt(found, i).length; i--) {
+        if (els[i].deleted) continue;
+        room -= height(i);
+        if (room < 0 && !near) break;
+        if (hasTask(i)) return true;
+        if (!isEmpty(els[i])) near = false;
+      }
+      for (var k = f.index + 1; k < els.length && !breaksPage(els[k]) && !els[k - 1].pageBreak && !els[k - 1].sectionBreak && !framesAt(found, k).length; k++) {
+        if (els[k].deleted) continue;
+        room -= height(k);
+        if (room < 0) break;
+        if (hasTask(k)) return true;
+      }
+      return false;
+    }
+    var all = found.filter(function (f) { return !isAnswerBox(f); });
+    all.forEach(function (f, i) { f.number = i + 1; });
+    return all;
   }
+  /** "Aufgabe 2: …", "3) Rechne …"; not "3. Klasse" in the line for the name. */
+  function isTask(text) {
+    return /^\s*(aufgabe|übung|exercise|task)\s*(nr\.?\s*)?\d/i.test(text) ||
+      (/^\s*\d{1,2}\s*[.):]\s+\S+\s+\S/.test(text) && !/^\s*\d{1,2}\s*\.\s*(klasse|jahrgang|schuljahr|halbjahr|stunde|woche|lern|jan|feb|m[aä]rz|apr|mai|jun|jul|aug|sep|okt|nov|dez)/i.test(text));
+  }
+  /** An empty paragraph that leaves room: not a line to write on, not an item of a list. */
+  function isRoom(e) { return isBlank(e) && !e.list; }
+  function breaksPage(e) { return e.type === 'paragraph' && !!on(child(e.node, 'pPr'), 'pageBreakBefore'); }
   function framesAt(list, index) { return list.filter(function (f) { return f.index === index; }); }
   /** The pictures of a paragraph that are not its frames. */
   function picturesOf(e, held) { return e.drawings.filter(function (d) { return !held.some(function (f) { return f.drawing === d; }); }); }
   function oneLine(text) { return text.replace(/\s+/g, ' ').trim(); }
   /** Text of an element beside its frames. */
-  function beside(e, held) {
-    if (e.type !== 'table') return oneLine(plain(e));
+  function beside(e, held) { return textsBeside(e, held).join(' | '); }
+  function textsBeside(e, held) {
+    if (e.type !== 'table') return [oneLine(plain(e))];
     var texts = [];
     e.rows.forEach(function (row, r) {
       row.forEach(function (cell, c) { if (!held.some(function (f) { return f.row === r && f.cell === c; })) texts.push(oneLine(cellText(cell))); });
     });
-    return texts.filter(Boolean).join(' | ');
+    return texts.filter(Boolean);
   }
   /** The line for name, date and subject: what is beside and close above a frame, at most from the last page break on. */
   function headOf(model, frame, all) {
     var els = model.elements;
     var out = [];
-    function startsPage(e) { return e.type === 'paragraph' && !!on(child(e.node, 'pPr'), 'pageBreakBefore'); }
     for (var i = frame.index; i >= 0 && out.length < MAX_HEAD; i--) {
       if (i < frame.index && (els[i].pageBreak || els[i].sectionBreak)) break;
       var text = els[i].deleted ? '' : beside(els[i], framesAt(all, i));
       if (text) out.unshift(text);
-      if (startsPage(els[i])) break;
+      if (breaksPage(els[i])) break;
     }
     return out.join(' | ');
   }
