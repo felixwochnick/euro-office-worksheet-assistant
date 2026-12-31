@@ -385,6 +385,23 @@ test('agent: iteration limit forces a final text answer', async () => {
   assert.equal(countToolRounds([...r.messages]), 3);
 });
 
+test('agent: adding the sheets of a template does not use up the steps', () => {
+  const step = (id: string, name: string, args: Record<string, unknown>, result: unknown): ChatMessage[] => [
+    { role: 'assistant', content: '', tool_calls: [{ id, name, arguments: args }] },
+    { role: 'tool', tool_call_id: id, name, content: JSON.stringify(result) },
+  ];
+  const sheets = (n: number, result: unknown = { ok: true }) =>
+    Array.from({ length: n }, (_, i) => step('s' + i, 'insert_blocks', { frame: 'new', position: 'end' }, result)).flat();
+  const user: ChatMessage = { role: 'user', content: '10 Blätter zur Uhrzeit' };
+  assert.equal(countToolRounds([user, ...step('a', 'insert_blocks', { frame: 1, position: 'end' }, { ok: true }), ...sheets(9)]), 1);
+  assert.equal(countToolRounds([user, ...sheets(3, { ok: false, error: 'x' })]), 3, 'failed insertions count');
+  assert.equal(countToolRounds([user, ...sheets(23)]), 3, 'never without end');
+  assert.equal(countToolRounds([user, ...sheets(5), user]), 0);
+  // One step with several sheets, and one that does something else as well.
+  const both = [{ id: 'b1', name: 'insert_blocks', arguments: { frame: 'new' } }, { id: 'b2', name: 'delete_blocks', arguments: { from: 0 } }];
+  assert.equal(countToolRounds([user, { role: 'assistant', content: '', tool_calls: both }]), 1);
+});
+
 test('providers: reasoning_effort is sent and dropped automatically if unsupported', async () => {
   const bodies: any[] = [];
   const realFetch = globalThis.fetch;
