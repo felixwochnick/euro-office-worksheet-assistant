@@ -729,6 +729,7 @@ Worksheets (any subject):
 - „Schau dir die Seiten an: Was kann man verbessern?“ (AI programs over MCP)
 - „Ergänze zwei Aufgaben, die genauso aussehen wie die anderen.“
 - „Mach aus diesem Blatt eines zum Thema Igel. Kopfzeile und Rahmen bleiben.“
+- „Mach mit meiner Vorlage 8 Blätter zur Uhrzeit für Klasse 2.“ (template with a frame, see [Your own design](#your-own-design-and-pictures-of-the-pages))
 - „Erstelle ein Arbeitsblatt zu Haustieren für die Förderschule (Lernen), Klasse 2 – mit Piktogrammen zu jedem Wort.“
 - „Setze neben Aufgabe 1 ein Bild von einem Fuchs.“
 - „Nimm für das Latein-Arbeitsblatt Bilder aus meinem Asterix-Ordner.“ (own pictures, see [Pictures](#pictures))
