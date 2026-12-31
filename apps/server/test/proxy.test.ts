@@ -655,6 +655,8 @@ test('prompt: the outline shows the frames of a template with their content', ()
   assert.equal(state({ width_mm: 170, height_mm: 200, free_mm: -33.2 }), '170 × 200 mm, TOO MUCH: 34 mm higher than the frame');
   assert.equal(state({ width_mm: 170, height_mm: 200, empty: true, unavailable: true }), '170 × 200 mm, EMPTY, cannot be filled in Word');
   assert.equal(state({}), 'size unknown');
+  const inWord = buildSystemPrompt({ elements: [{ index: 0, type: 'paragraph', text: '', frames: [{ number: 1, unavailable: true }] }] });
+  assert.match(inWord, /1 FRAME of a template: cannot be filled in Word; cursor/);
 });
 
 test('prompt: all sheets of a long series stay in the outline, with shorter texts', () => {

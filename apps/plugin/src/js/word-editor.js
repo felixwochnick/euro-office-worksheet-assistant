@@ -5,6 +5,7 @@
  * agent, the MCP tools and the worksheet check expect. Writing: worksheet-docx.js writes the layout elements as Word's own
  * XML, which goes into an empty paragraph (insertOoxml). Word's commands work with paragraphs, the assistant with elements
  * (paragraph or table): WorksheetDocxRead.locate connects both and refuses when they do not fit together.
+ * Nothing can be written into the frame of a teacher's template here: WorksheetDocxRead.refusal says when a request needs that.
  *
  * Needs WordApi 1.3 and a current browser engine (Word 2021 and later, Microsoft 365). Page setup and page numbers need
  * newer versions; without them the assistant is told what the user has to do by hand.
@@ -161,12 +162,22 @@
     });
   }
 
-  function docInfo() {
-    return word(function (ctx) {
+  /**
+   * target: the edit that new content is laid out for (see cmdDocInfo), or null. Its answer decides whether anything is drawn
+   * and inserted, so with a target a document that cannot be read is an error, too.
+   */
+  function docInfo(target) {
+    var answer = word(function (ctx) {
       return readDocument(ctx).then(function (doc) {
-        return readProperties(ctx).then(function (props) { return Read.docInfo(doc.model, props); });
+        return readProperties(ctx).then(function (props) {
+          var info = Read.docInfo(doc.model, props);
+          var refused = target && Read.refusal(doc.model, target);
+          if (refused) info.error = refused;
+          return info;
+        });
       });
     });
+    return target ? answer.catch(function (e) { return { error: e.message }; }) : answer;
   }
 
   /** Header or footer texts of all sections: { text, media }. A run of its own, as they are not needed to go on. */
@@ -419,6 +430,8 @@
   function insertBlocks(req, cursor, until) {
     return word(function (ctx) {
       return readDocument(ctx).then(function (doc) {
+        var refused = Read.refusal(doc.model, req);
+        if (refused) return { ok: false, fatal: true, error: refused };
         needPlaces(doc);
         var place = Read.place(doc.model, req.position, elementAt(doc, cursor.paragraph));
         if (place.error) return { ok: false, fatal: true, error: place.error };
@@ -440,6 +453,8 @@
   function replaceBlocks(req, until) {
     return word(function (ctx) {
       return readDocument(ctx).then(function (doc) {
+        var refused = Read.refusal(doc.model, req);
+        if (refused) return { ok: false, fatal: true, error: refused };
         needPlaces(doc);
         var count = doc.model.elements.length;
         var from = Number(req.from);
@@ -559,7 +574,7 @@
   /** The commands of blocks.js. Errors come back as an answer, as from Euro-Office. */
   function run(name, scope) {
     var req = (scope && scope.req) || {};
-    if (name === 'docInfo') return docInfo();
+    if (name === 'docInfo') return docInfo(scope && scope.req);
     if (name === 'getElements') return getElements(req);
     if (name === 'sample') return sample();
     if (name === 'pages') return pages(req);
@@ -576,7 +591,8 @@
       wEmu: Math.round(img.widthMm * EMU_PER_MM), hEmu: Math.round(img.heightMm * EMU_PER_MM)
     };
     var position = img.position && typeof img.position === 'object' && img.position.type === 'cursor' ? 'cursor' : img.position;
-    return build({ op: 'insert', position: position, token: 'staff' + Date.now().toString(36), elements: [{ t: 'p', runs: [{ image: image }] }] }).then(function (r) {
+    // frame 0: for the AI, docInfo has already refused what belongs into a frame; a person with the button has chosen the place.
+    return build({ op: 'insert', position: position, frame: 0, token: 'staff' + Date.now().toString(36), elements: [{ t: 'p', runs: [{ image: image }] }] }).then(function (r) {
       if (!r.ok) return { ok: false, fatal: r.fatal, method: 'api', error: r.error, warnings: [] };
       return { ok: true, method: 'api', alt_text: 'api', index: r.first_index, warnings: [] };
     }, function (e) { return { ok: false, method: 'api', error: e.message, warnings: [] }; });
@@ -614,27 +630,29 @@
     }).catch(function (e) { return { ok: false, error: e.message }; });
   }
 
-  function staffAt(doc, index) {
+  function staffAt(doc, index, frame) {
+    var refused = frame ? Read.refusal(doc.model, { op: 'replace', frame: frame }) : null;
+    if (refused) return { error: refused };
     var count = doc.model.elements.length;
     if (!(index >= 0 && index < count)) return { error: 'index ' + index + ' is out of range (0..' + (count - 1) + ')' };
     return Read.staffIn(doc.model.elements[index]) || { error: 'element ' + index + ' contains no staff (image with ABC alt text)' };
   }
 
-  function getStaffAt(index) {
+  function getStaffAt(index, frame) {
     return word(function (ctx) {
       return readDocument(ctx).then(function (doc) {
-        var staff = staffAt(doc, index);
+        var staff = staffAt(doc, index, frame);
         if (staff.error) return { found: false, error: staff.error };
         return { found: true, drawing: staff.index, abc: staff.drawing.descr, width_mm: staff.drawing.wEmu ? staff.drawing.wEmu / EMU_PER_MM : null };
       });
     }).catch(function (e) { return { found: false, error: e.message }; });
   }
 
-  function replaceStaffAt(index, drawing, img) {
+  function replaceStaffAt(index, drawing, img, frame) {
     return word(function (ctx) {
       return readDocument(ctx).then(function (doc) {
         needPlaces(doc);
-        var staff = staffAt(doc, index);
+        var staff = staffAt(doc, index, frame);
         if (staff.error) return { ok: false, fatal: true, error: staff.error };
         // Word lists the pictures that stand in the text, without floating ones.
         if (!staff.drawing.inline) return { ok: false, fatal: true, error: 'the staff floats over the text: ask the user to set its layout to "in line with text"' };

@@ -103,10 +103,11 @@ COMPUTER SCIENCE (INFORMATIK) DIAGRAMS
     frame: 0 means the elements outside of the frames; leave those alone (top line, the frame itself). delete_elements with frame: 0 on the
     element that holds a frame deletes that whole sheet.
   - The result tells free_mm. With "overflow" correct it at once: a few mm too much – smaller pictures or writing lines; more – move the last
-    tasks to a new sheet (frame: "new", after_frame). Never make the font smaller without being asked, and never write below the frame instead.
+    tasks to a new sheet (frame: "new", after_frame). Never make the font smaller without being asked, and never write below the frame on your own.
   - You work in the open document. NEVER ask the user to save or close it, or to upload it so that you can edit the file: closing it
     disconnects you, and there is no need for it.
-  - "(cannot be filled in Word)": in Microsoft Word you cannot write into frames. Say so, and that it works in Nextcloud Office (Euro-Office).
+  - "cannot be filled in Word": in Microsoft Word you can neither write into frames nor copy or delete their sheets. Say so BEFORE you write
+    anything, and that it works in Nextcloud Office (Euro-Office). Only when the user then wants the content below the frame: frame: 0.
 - If the request is vague (no topic, or a whole worksheet without any hint at the grade), ask ONE short question first. If the document
   already has content, add to it in the same style instead of starting a new worksheet; place new content where the user wants it.
 - Do not reproduce copyrighted texts (e.g. lyrics of modern songs, textbook passages) – write your own material or
@@ -246,7 +247,8 @@ function frameState(f: DocumentFrame): string {
 /** Render the document context as compact text for the system prompt. */
 export function renderDocumentContext(ctx: DocumentContext | undefined): string {
   if (!ctx || !Array.isArray(ctx.elements)) return 'DOCUMENT OUTLINE: (not available – call get_document_outline)';
-  const frames = ctx.elements.reduce((n, el) => n + (Array.isArray(el.frames) ? el.frames.length : 0), 0);
+  const allFrames = ctx.elements.flatMap((el) => (Array.isArray(el.frames) ? el.frames : []));
+  const frames = allFrames.length;
   const cursorElement = ctx.cursor_frame ? null : ctx.cursor_index;
   const empty = ctx.elements.every((el) => !(el.text ?? '').trim() && !el.has_image && el.type !== 'table' && !el.frames);
   if (empty) {
@@ -260,7 +262,8 @@ export function renderDocumentContext(ctx: DocumentContext | undefined): string 
     ? `FRAME ${ctx.cursor_frame.frame}${ctx.cursor_frame.index == null ? '' : `, element ${ctx.cursor_frame.index}`}`
     : `element ${ctx.cursor_index ?? 'unknown'}`;
   const truncated = ctx.truncated ? ' (only a part of the document is shown)' : '';
-  const sheets = frames ? `, ${frames} ${frames === 1 ? 'FRAME' : 'FRAMES'} of a template: write into ${frames === 1 ? 'it' : 'them'}` : '';
+  const use = allFrames.some((f) => f.unavailable) ? 'cannot be filled in Word' : `write into ${frames === 1 ? 'it' : 'them'}`;
+  const sheets = frames ? `, ${frames} ${frames === 1 ? 'FRAME' : 'FRAMES'} of a template: ${use}` : '';
   return `${renderStyleInfo(ctx)}DOCUMENT OUTLINE (${ctx.total_elements ?? ctx.elements.length} top-level elements${truncated}${sheets}; cursor in ${cursor}):\n${body}`;
 }
 

@@ -463,7 +463,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     name: 'delete_elements',
     description:
       'Delete the elements from..to (inclusive) of the document or of a frame. The user is asked to confirm. Only delete what the user asked for. ' +
-      'With frame: 0, an element that holds a frame goes with its whole sheet.',
+      'With frame: 0, an element that holds a frame goes with its whole sheet (not in Microsoft Word).',
     parameters: {
       type: 'object',
       properties: { frame: frameSchema, from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
