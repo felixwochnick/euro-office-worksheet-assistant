@@ -1,6 +1,6 @@
 {
   "name": "euro-office-worksheet-assistant",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "description": "Euro-Office (ONLYOFFICE) worksheet assistant: panel plugin with AI chat, MCP endpoint and a desktop app.",
   "license": "MIT",
@@ -20,8 +20,10 @@
     "e2e:sign-in": "node apps/plugin/harness/e2e-sign-in.mjs",
     "e2e:word": "node apps/plugin/harness/e2e-word.mjs",
     "e2e:look": "node apps/plugin/harness/e2e-look.mjs",
+    "e2e:frames": "node apps/plugin/harness/e2e-frames.mjs",
     "e2e:desktop": "node dev/desktop/e2e-desktop-editor.mjs",
     "e2e:real": "node dev/eurooffice/e2e-real-editor.mjs",
+    "e2e:real-frames": "node dev/eurooffice/e2e-real-frames.mjs",
     "dev:server": "pnpm --filter @worksheet-assistant/server dev",
     "dev:desktop": "pnpm --filter @worksheet-assistant/desktop tauri dev",
     "dev:website": "pnpm --filter @worksheet-assistant/website dev"

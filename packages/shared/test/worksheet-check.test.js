@@ -523,3 +523,64 @@ test('the field for the name can be in the header', () => {
 test('robust against an incomplete sample', () => {
   for (const sample of [null, {}, { paragraphs: [{}], tables: [{}] }, { paragraphs: 'x' }]) assert.equal(wc.check({ elements: [], sample }).ok, true);
 });
+
+// ---------------------------------------------------------------------------
+// Sheets with a frame for their content
+// ---------------------------------------------------------------------------
+
+/** A sheet in a frame: a title and tasks 1 … n. */
+function framed(number, tasks, extra) {
+  const elements = [{ type: 'paragraph', text: 'Die Uhr', is_heading: true, heading_level: 1 }];
+  for (let n = 1; n <= tasks; n++) {
+    elements.push({ type: 'paragraph', text: `Aufgabe ${n}: Schreibe die Uhrzeit auf.`, is_heading: true, heading_level: 2 }, { type: 'paragraph', text: '', empty: true, line: true });
+  }
+  return { number, width_mm: 175, height_mm: 264, free_mm: 40, elements: elements.map((e, index) => ({ index, ...e })), ...extra };
+}
+const template = (frames, extra) => ({
+  elements: frames.map((f, i) => ({ index: 2 * i, type: 'table', text: 'Name: | Datum: | HSU', rows: [['Name:', 'Datum:', 'HSU'], []], frames: [f.number] })),
+  frames, layout: { pages: frames.length, last_page_fill: 1 },
+  sample: { header: null, footer: null, textWidthMm: 193, paragraphs: [], tables: [], frame: { head: 'Name: | Datum: | HSU', border: null } }, ...extra,
+});
+const found = (r) => r.issues.map((x) => [x.code, x.frame]);
+
+test('frames: every frame is a sheet of its own', () => {
+  const r = wc.check(template([framed(1, 2), framed(2, 3)]), { max_pages: 2 });
+  assert.deepEqual(found(r), []); // both start with task 1; the line above the frame has the name
+  assert.deepEqual([r.stats.tasks, r.stats.sheets, r.stats.pages], [5, 2, 2]);
+  assert.deepEqual(r.tasks.map((t) => `${t.frame}.${t.number}`), ['1.1', '1.2', '2.1', '2.2', '2.3']);
+});
+
+test('frames: issues name the frame', () => {
+  const wrong = framed(2, 2);
+  wrong.elements[3].text = 'Aufgabe 3: Schreibe die Uhrzeit auf.';
+  const r = wc.check(template([framed(1, 1), wrong]), {});
+  assert.deepEqual(found(r), [['task_numbering', 2]]);
+  assert.match(r.issues[0].message, /^Frame 2: Task 3 \(element 3\)/);
+  assert.equal(r.issues[0].element_index, 3);
+});
+
+test('frames: too much, empty, too many pages', () => {
+  const r = wc.check(template([framed(1, 2, { free_mm: -33.2 }), framed(2, 1), framed(3, 0, { elements: [] })]), { max_pages: 2 });
+  assert.equal(r.ok, false);
+  assert.deepEqual(found(r), [['frame_overflow', 1], ['frame_empty', 3], ['too_many_pages', null]]);
+  assert.match(r.issues[0].message, /34 mm higher than the frame/);
+  // up to 1 mm is the accuracy of the measurement, an unknown height is no mistake
+  assert.deepEqual(found(wc.check(template([framed(1, 1, { free_mm: -0.8 }), framed(2, 1, { free_mm: null })]), {})), []);
+});
+
+test('frames: tasks outside of them, a title that is only missing on one sheet', () => {
+  const doc = template([framed(1, 1), framed(2, 1)]);
+  doc.elements.push({ index: 4, type: 'paragraph', text: 'Aufgabe 2: Male eine Uhr.', is_heading: true, heading_level: 2 });
+  assert.deepEqual(found(wc.check(doc, {})), [['outside_frame', null]]);
+
+  const untitled = framed(2, 1);
+  untitled.elements = untitled.elements.slice(1).map((e, index) => ({ ...e, index }));
+  assert.deepEqual(found(wc.check(template([framed(1, 1), untitled]), {})), [['missing_title', 2]]);
+  assert.deepEqual(found(wc.check(template([{ ...untitled, number: 1 }, untitled]), {})), []);
+});
+
+test('frames: a sheet with solutions after them is no task outside', () => {
+  const doc = template([framed(1, 1)]);
+  doc.elements.push({ index: 2, type: 'paragraph', text: 'Lösungen', is_heading: true, heading_level: 1 }, { index: 3, type: 'paragraph', text: 'Aufgabe 1: 3 Uhr' });
+  assert.deepEqual(found(wc.check(doc, {})), []);
+});

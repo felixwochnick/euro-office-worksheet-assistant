@@ -2,7 +2,7 @@
  * System prompt for the worksheet assistant (all subjects; music staves are one feature).
  * Written in English for the model; the model answers in the user's language (default German).
  */
-import type { DocumentContext } from './types.js';
+import type { DocumentContext, DocumentElement, DocumentFrame } from './types.js';
 
 export const BASE_SYSTEM_PROMPT = `You are a worksheet assistant inside a word processor: Euro-Office (an ONLYOFFICE fork, used in Nextcloud) or Microsoft Word.
 Your users are teachers and student teachers of any subject who create worksheets, tests and handouts for school.
@@ -93,6 +93,22 @@ COMPUTER SCIENCE (INFORMATIK) DIAGRAMS
 - Afterwards ALWAYS call check_worksheet (with the grade) once and fix what it reports as error or warning in the blocks you made (e.g.
   replace_elements to add space or fix numbering); hints are optional. What was in the document before stays as it is: only tell the
   user about mistakes there and offer to fix them. Then tell the user in one or two sentences what you created, which design and what you assumed.
+- FRAMES: some templates have a frame on the page, usually with a line for name, date and subject above it. The content of a sheet belongs INTO
+  the frame. The outline lists them as FRAME 1, FRAME 2 …, each one is a sheet, and its elements are counted from 0 inside of the frame.
+  - Fill: insert_blocks with frame: <number>, position "end". A further sheet: frame: "new" – it copies the page with top line and frame and
+    fills the new frame. "8 sheets on the time" = first the empty frame 1, then one insert_blocks with frame: "new" for each of the others;
+    you can send several of these calls in one step.
+  - Every frame is a sheet of its own: a title, tasks numbered from 1, all of it on one page. Aim to fill the frame (its size in mm is in the
+    outline), without squeezing. No page_break in a frame: solutions go on a sheet of their own (frame: "new").
+  - Change something: replace_elements, delete_elements, get_elements, replace_staff and after_paragraph_index with the same frame number.
+    frame: 0 means the elements outside of the frames; leave those alone (top line, the frame itself). delete_elements with frame: 0 on the
+    element that holds a frame deletes that whole sheet.
+  - The result tells free_mm. With "overflow" correct it at once: a few mm too much – smaller pictures or writing lines; more – move the last
+    tasks to a new sheet (frame: "new", after_frame). Never make the font smaller without being asked, and never write below the frame on your own.
+  - You work in the open document. NEVER ask the user to save or close it, or to upload it so that you can edit the file: closing it
+    disconnects you, and there is no need for it.
+  - "cannot be filled in Word": in Microsoft Word you can neither write into frames nor copy or delete their sheets. Say so BEFORE you write
+    anything, and that it works in Nextcloud Office (Euro-Office). Only when the user then wants the content below the frame: frame: 0.
 - If the request is vague (no topic, or a whole worksheet without any hint at the grade), ask ONE short question first. If the document
   already has content, add to it in the same style instead of starting a new worksheet; place new content where the user wants it.
 - Do not reproduce copyrighted texts (e.g. lyrics of modern songs, textbook passages) – write your own material or
@@ -179,12 +195,13 @@ BEHAVIOUR
 - If the user declined an insertion or deletion (inserted/replaced/deleted = false), do not repeat it unless asked.`;
 
 const MAX_CONTEXT_CHARS = 12000;
+/** Several sheets with frames: all of them have to be in the outline. */
+const MAX_CONTEXT_CHARS_FRAMES = 24000;
 
-/** Render the document context as compact text for the system prompt. */
-export function renderDocumentContext(ctx: DocumentContext | undefined): string {
-  if (!ctx || !Array.isArray(ctx.elements)) return 'DOCUMENT OUTLINE: (not available – call get_document_outline)';
+/** One line for each element, and below it the frames in it. short: only the beginning of texts and sources. */
+function elementLines(elements: DocumentElement[], ctx: DocumentContext, cursor: number | null | undefined, short: boolean, indent = ''): string[] {
   const lines: string[] = [];
-  for (const el of ctx.elements) {
+  for (const el of elements) {
     const parts: string[] = [`[${el.index}]`];
     if (el.type === 'table') parts.push(`(table${el.rows ? ` ${el.rows}×${el.cols ?? '?'}` : ''})`);
     else if (el.type && el.type !== 'paragraph') parts.push(`(${el.type})`);
@@ -192,33 +209,63 @@ export function renderDocumentContext(ctx: DocumentContext | undefined): string 
     if (el.is_heading) parts.push(`HEADING${el.heading_level != null ? ' ' + el.heading_level : ''}:`);
     else if (el.style && !/^(normal|standard|default)/i.test(el.style)) parts.push(`{${el.style}}`);
     const text = (el.text ?? '').replace(/\s+/g, ' ').trim();
-    parts.push(text ? JSON.stringify(text.length > 200 ? text.slice(0, 200) + '…' : text) : '(empty)');
+    parts.push(text ? JSON.stringify(truncate(text, short ? 60 : 200)) : el.frames ? '' : '(empty)');
     if (el.task) parts.splice(1, 0, `TASK ${el.task.number ?? '?'}${el.task.points != null ? ` (${el.task.points} P.)` : ''}`);
     if (el.block) parts.splice(1, 0, `[${el.block}]`);
     if (el.deleted) parts.push('[deleted, but the user has not accepted this change yet]');
     if (el.section_break) parts.push('[SECTION BREAK: keep this element, the page layout before it depends on it]');
     if (el.has_image) {
       const graphic = el.graphic
-        ? `[GRAPHIC ${el.graphic.type ?? '?'}${el.selected ? ', SELECTED' : ''}: ${truncate(JSON.stringify(el.graphic), 600)}]`
+        ? `[GRAPHIC ${el.graphic.type ?? '?'}${el.selected ? ', SELECTED' : ''}: ${truncate(JSON.stringify(el.graphic), short ? 80 : 600)}]`
         : null;
       parts.push(
         el.abc
-          ? `[STAFF ${el.staff_number ?? '?'}${el.selected ? ', SELECTED' : ''}, abc: ${JSON.stringify(el.abc.length > 1200 ? el.abc.slice(0, 1200) + '…' : el.abc)}]`
+          ? `[STAFF ${el.staff_number ?? '?'}${el.selected ? ', SELECTED' : ''}, abc: ${JSON.stringify(truncate(el.abc, short ? 200 : 1200))}]`
           : graphic ?? (el.task ? '' : `[image${el.selected ? ', SELECTED' : ''}]`),
       );
     }
-    if (el.index === ctx.cursor_index) parts.push('<-- CURSOR');
-    lines.push(parts.join(' '));
+    if (el.index === cursor) parts.push('<-- CURSOR');
+    lines.push(indent + parts.filter(Boolean).join(' '));
+    for (const f of Array.isArray(el.frames) ? el.frames : []) {
+      const inside = Array.isArray(f.elements) ? f.elements : [];
+      lines.push(`${indent}  FRAME ${f.number} (${frameState(f)})${inside.length ? ':' : ''}`);
+      lines.push(...elementLines(inside, ctx, ctx.cursor_frame?.frame === f.number ? ctx.cursor_frame.index : null, short, `${indent}    `));
+      if ((f.total_elements ?? 0) > inside.length) lines.push(`${indent}    … (${f.total_elements} elements, see get_elements with frame: ${f.number})`);
+    }
   }
-  const empty = ctx.elements.every((el) => !(el.text ?? '').trim() && !el.has_image && el.type !== 'table');
+  return lines;
+}
+
+function frameState(f: DocumentFrame): string {
+  const parts: string[] = [];
+  if (f.width_mm && f.height_mm) parts.push(`${Math.round(f.width_mm)} × ${Math.round(f.height_mm)} mm`);
+  if (f.empty) parts.push('EMPTY');
+  else if (f.free_mm != null) parts.push(f.free_mm < -1 ? `TOO MUCH: ${Math.ceil(-f.free_mm)} mm higher than the frame` : `${Math.max(0, Math.floor(f.free_mm))} mm free`);
+  if (f.unavailable) parts.push('cannot be filled in Word');
+  return parts.join(', ') || 'size unknown';
+}
+
+/** Render the document context as compact text for the system prompt. */
+export function renderDocumentContext(ctx: DocumentContext | undefined): string {
+  if (!ctx || !Array.isArray(ctx.elements)) return 'DOCUMENT OUTLINE: (not available – call get_document_outline)';
+  const allFrames = ctx.elements.flatMap((el) => (Array.isArray(el.frames) ? el.frames : []));
+  const frames = allFrames.length;
+  const cursorElement = ctx.cursor_frame ? null : ctx.cursor_index;
+  const empty = ctx.elements.every((el) => !(el.text ?? '').trim() && !el.has_image && el.type !== 'table' && !el.frames);
   if (empty) {
     return `${renderStyleInfo(ctx)}DOCUMENT OUTLINE: the document is EMPTY (${ctx.elements.length} empty paragraph${ctx.elements.length === 1 ? '' : 's'}). There is no existing content – do not mention any.`;
   }
-  let body = lines.join('\n').replace(/ +$/gm, '');
-  if (body.length > MAX_CONTEXT_CHARS) body = body.slice(0, MAX_CONTEXT_CHARS) + '\n… (truncated)';
-  const cursor = ctx.cursor_index == null ? 'unknown' : String(ctx.cursor_index);
+  const limit = frames ? MAX_CONTEXT_CHARS_FRAMES : MAX_CONTEXT_CHARS;
+  let body = elementLines(ctx.elements, ctx, cursorElement, false).join('\n');
+  if (frames && body.length > limit) body = elementLines(ctx.elements, ctx, cursorElement, true).join('\n');
+  if (body.length > limit) body = body.slice(0, limit) + '\n… (truncated)';
+  const cursor = ctx.cursor_frame
+    ? `FRAME ${ctx.cursor_frame.frame}${ctx.cursor_frame.index == null ? '' : `, element ${ctx.cursor_frame.index}`}`
+    : `element ${ctx.cursor_index ?? 'unknown'}`;
   const truncated = ctx.truncated ? ' (only a part of the document is shown)' : '';
-  return `${renderStyleInfo(ctx)}DOCUMENT OUTLINE (${ctx.total_elements ?? ctx.elements.length} top-level elements${truncated}; cursor in element ${cursor}):\n${body}`;
+  const use = allFrames.some((f) => f.unavailable) ? 'cannot be filled in Word' : `write into ${frames === 1 ? 'it' : 'them'}`;
+  const sheets = frames ? `, ${frames} ${frames === 1 ? 'FRAME' : 'FRAMES'} of a template: ${use}` : '';
+  return `${renderStyleInfo(ctx)}DOCUMENT OUTLINE (${ctx.total_elements ?? ctx.elements.length} top-level elements${truncated}${sheets}; cursor in ${cursor}):\n${body}`;
 }
 
 function truncate(s: string, max: number): string {

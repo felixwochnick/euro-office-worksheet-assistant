@@ -304,3 +304,195 @@ test('the formatting checks find nothing in what the assistant makes itself', ()
     assert.deepEqual(issues, [], theme);
   }
 });
+
+// --- the frame of a template: Word can only recognise it ---
+const LINE = 'w:val="single" w:sz="8" w:color="336699"';
+const borders = (tag, sides) => `<w:${tag}>${sides.split(' ').filter(Boolean).map((s) => `<w:${s} ${LINE}/>`).join('')}</w:${tag}>`;
+const ALL = 'top left bottom right insideH insideV';
+const blank = (n) => '<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:rPr><w:sz w:val="22"/></w:rPr></w:pPr></w:p>'.repeat(n);
+const tc = (content, { span, sides } = {}) => `<w:tc><w:tcPr>${span ? `<w:gridSpan w:val="${span}"/>` : ''}${sides === undefined ? '' : borders('tcBorders', sides)}</w:tcPr>${content}</w:tc>`;
+const tr = (cells, height) => `<w:tr>${height ? `<w:trPr><w:trHeight ${height}/></w:trPr>` : ''}${cells.join('')}</w:tr>`;
+const tbl = (widths, rows, { sides = ALL, description, style } = {}) => `<w:tbl><w:tblPr>${style ? `<w:tblStyle w:val="${style}"/>` : ''}${sides === null ? '' : borders('tblBorders', sides)}${
+  description ? `<w:tblDescription w:val="${description}"/>` : ''}</w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`;
+const TOP = tr(['Name:', 'Datum:', 'Deutsch'].map((t) => tc(wp([[t]]))));
+const THIRDS = [3213, 3213, 3213]; // 170 mm, the width of the text
+/** Like the template of a teacher: name, date and subject, below them one merged cell that empty paragraphs keep open. */
+const TEMPLATE = tbl(THIRDS, [TOP, tr([tc(blank(40), { span: 3 })])]);
+const DRAWING = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
+  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:v="urn:schemas-microsoft-com:vml"';
+const emu = (mm) => Math.round(mm * 36000);
+const OUTLINE = '<wps:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="336699"/></a:solidFill></a:ln></wps:spPr>';
+const textBox = (width, height, content, { behind = 0, text = '', look = OUTLINE } = {}) => `<w:p ${DRAWING}><w:r><w:t>${text}</w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>
+  <wp:anchor behindDoc="${behind}"><wp:extent cx="${emu(width)}" cy="${emu(height)}"/><wp:docPr id="1" name="Textfeld 1"/><a:graphic><a:graphicData><wps:wsp>${look}${
+  content === null ? '' : `<wps:txbx><w:txbxContent>${content}</w:txbxContent></wps:txbx>`}</wps:wsp></a:graphicData></a:graphic></wp:anchor>
+  </w:drawing></mc:Choice><mc:Fallback><w:pict/></mc:Fallback></mc:AlternateContent></w:r></w:p>`;
+const picture = (width, height) => `<w:p ${DRAWING}><w:r><w:drawing><wp:inline><wp:extent cx="${emu(width)}" cy="${emu(height)}"/><wp:docPr id="2" name="Bild"/><a:graphic><a:graphicData><pic:pic xmlns:pic="p"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+const oldTextBox = (style, content, more = '') => `<w:p ${DRAWING}><w:r><w:pict><v:shapetype id="t"/><v:shape style="position:absolute;${style}" ${more}><v:textbox><w:txbxContent>${content}</w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>`;
+const framesIn = (body) => reader.outline(wordDocument(body), {}).elements.map((e) => (e.frames || []).map((f) => f.number));
+
+test('frame: a merged cell kept open by empty paragraphs', () => {
+  const [table, after] = reader.outline(wordDocument(TEMPLATE + '<w:p/>'), {}).elements;
+  const [frame, ...others] = table.frames;
+  assert.deepEqual(others, []);
+  // 40 lines of 11 pt: about 186 mm, Word does not tell how high the row is
+  assert.ok(frame.height_mm > 170 && frame.height_mm < 200, `height ${frame.height_mm}`);
+  assert.deepEqual({ ...frame, height_mm: 0 }, { number: 1, width_mm: 170, height_mm: 0, free_mm: null, empty: true, total_elements: 0, elements: [], unavailable: true });
+  assert.equal(table.text, 'Name: | Datum: | Deutsch');
+  assert.equal(after.frames, undefined);
+  // never higher than the page
+  assert.equal(reader.outline(wordDocument(tbl(THIRDS, [TOP, tr([tc(blank(90), { span: 3 })])])), {}).elements[0].frames[0].height_mm, 257);
+  // the teacher has written something at the top of it
+  assert.equal(reader.outline(wordDocument(tbl(THIRDS, [TOP, tr([tc(wp([['Merke!']]) + blank(30), { span: 3 })])])), {}).elements[0].frames[0].empty, false);
+});
+
+test('frame: a row with a height of its own, a table of its own, several sheets', () => {
+  const high = tbl([9639], [tr([tc('<w:p/>')], 'w:val="11339"')]);
+  const frame = reader.outline(wordDocument(high), {}).elements[0].frames[0];
+  assert.deepEqual([frame.width_mm, frame.height_mm, frame.empty], [170, 200, true]);
+  assert.deepEqual(framesIn(wp([['Name: ____']]) + TEMPLATE + '<w:p/>' + high), [[], [1], [], [2]]);
+  // borders: of the cell, of the table, of the style of the table; three sides are enough
+  assert.deepEqual(framesIn(tbl([9639], [tr([tc(blank(40), { sides: 'start bottom end' })])], { sides: null })), [[1]]);
+  assert.deepEqual(framesIn(tbl([9639], [tr([tc(blank(40))])], { sides: 'left bottom right' })), [[1]]);
+  const styled = (sides) => reader.frames(wordDocument(tbl([9639], [tr([tc(blank(40))])], { sides: null, style: 'Rahmen' }),
+    { styles: `<w:style w:type="table" w:styleId="Rahmen"><w:name w:val="Rahmen"/><w:tblPr>${borders('tblBorders', sides)}</w:tblPr></w:style>` })).length;
+  assert.deepEqual([styled('top left bottom right'), styled('top bottom')], [1, 0]);
+});
+
+test('frame: a text box or a shape', () => {
+  const [line, box] = reader.outline(wordDocument(wp([['Name:']]) + textBox(170, 240, blank(3), { text: 'Datum:' })), {}).elements;
+  assert.equal(line.frames, undefined);
+  assert.deepEqual(box.frames, [{ number: 1, width_mm: 170, height_mm: 240, free_mm: null, empty: true, total_elements: 0, elements: [], unavailable: true }]);
+  assert.deepEqual([box.text, box.has_image], ['Datum:', undefined]);
+  assert.equal(reader.elements(wordDocument(textBox(170, 240, blank(1))), { from: 0 }).elements[0].empty, undefined);
+  assert.deepEqual(framesIn(textBox(170, 240, null)), [[1]]);
+  // drawn behind the text of the document: that is where the content is, unless the shape has a text of its own
+  assert.deepEqual(framesIn(textBox(170, 240, null, { behind: 1 }) + textBox(170, 240, blank(2), { behind: 1 }) + textBox(170, 240, wp([['Text']]), { behind: 1 })), [[], [], [1]]);
+  // as Word 2007 and converted documents have it
+  assert.deepEqual(framesIn(oldTextBox('width:481.9pt;height:680.3pt;z-index:1', blank(2))), [[1]]);
+  assert.deepEqual(framesIn(oldTextBox('width:481.9pt;height:680.3pt;z-index:-1', blank(2)) + oldTextBox('width:200pt;height:680pt', blank(2))), [[], []]);
+  // the outline comes from the style of the shape, too
+  const style = (idx) => `<wps:spPr/><wps:style><a:lnRef idx="${idx}"/></wps:style>`;
+  assert.deepEqual([1, 0].map((idx) => framesIn(textBox(170, 240, blank(2), { look: style(idx) })).flat().length), [1, 0]);
+});
+
+test('no frame: a text box without a visible outline', () => {
+  for (const look of ['', '<wps:spPr/>', '<wps:spPr><a:ln><a:noFill/></a:ln></wps:spPr><wps:style><a:lnRef idx="2"/></wps:style>']) {
+    assert.deepEqual(framesIn(textBox(170, 240, blank(2), { look })), [[]], look);
+  }
+  const old = (more) => framesIn(oldTextBox('width:481.9pt;height:680.3pt', blank(2), more)).flat().length;
+  assert.deepEqual([old(''), old('stroked="t"'), old('stroked="f"'), old('stroked="false"')], [1, 1, 0, 0]);
+});
+
+test('no frame: the room for the answer of a task', () => {
+  const box = (h = 6000) => tbl([9639], [tr([tc('<w:p/>')], `w:val="${h}"`)]);
+  const task = (t) => wp([[t]]);
+  const none = {
+    'to draw in': task('Mathe') + task('Aufgabe 1: Rechne.') + task('Aufgabe 2: Zeichne ein Haus.') + box() + task('Aufgabe 3: Schreibe.'),
+    'the instruction on a line of its own': task('Aufgabe 2:') + task('Zeichne ein Haus.') + '<w:p/>' + box(),
+    'the first task is below it': task('Lies den Text.') + box() + '<w:p/>' + task('1. Wer kommt im Text vor?'),
+    'a whole page of lines': task('2) Schreibe einen Brief.') + tbl([9639], [tr([tc(blank(60))])]),
+    'in the table itself': tbl(THIRDS, [tr([tc(task('Aufgabe 4: Male.'), { span: 3 })]), tr([tc(blank(30), { span: 3 })])]),
+    'a text box': task('Aufgabe 1: Zeichne.') + textBox(170, 110, blank(2)),
+  };
+  for (const [name, xml] of Object.entries(none)) assert.deepEqual(framesIn(xml).flat(), [], name);
+  // tasks in the frame or on another page do not count, nor does the line for the class
+  const filled = tbl(THIRDS, [TOP, tr([tc(task('Aufgabe 1: Lies.') + blank(30), { span: 3 })])]);
+  const newPage = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  const some = {
+    filled, 'several sheets': filled + '<w:p/>' + filled,
+    'page break above': task('Aufgabe 1: Lies.') + newPage + task('Name') + box(),
+    'page break below': box() + newPage + task('Aufgabe 1: Lies.'),
+    'no room below on the page': box(14450) + task('Aufgabe 1: Lies.'),
+    class: task('3. Klasse   Name: ____   Datum: ____') + box(),
+  };
+  for (const [name, xml] of Object.entries(some)) assert.deepEqual(framesIn(xml).flat(), name === 'several sheets' ? [1, 2] : [1], name);
+});
+
+test('frame: lines to write on are content', () => {
+  const tabs = (leader) => `<w:p><w:pPr><w:tabs><w:tab w:val="right" ${leader} w:pos="9000"/></w:tabs></w:pPr><w:r><w:tab/></w:r></w:p>`;
+  const spaces = (u) => `<w:p><w:r><w:rPr><w:u w:val="${u}"/></w:rPr><w:t xml:space="preserve">          </w:t></w:r></w:p>`;
+  const isEmpty = (line) => reader.frames(wordDocument(tbl([9639], [tr([tc(line.repeat(5))], 'w:val="11339"')])))[0].empty;
+  assert.deepEqual([tabs('w:leader="underscore"'), tabs(''), tabs('w:leader="none"'), spaces('single'), spaces('none')].map(isEmpty), [false, true, true, false, true]);
+  assert.deepEqual(framesIn(tbl([9639], [tr([tc(tabs('w:leader="underscore"').repeat(40))])])), [[]], 'they do not keep it open');
+});
+
+test('no frame: timetable, own blocks, long text, small boxes, tables without borders, pictures', () => {
+  const rows = (n, text) => Array.from({ length: n }, () => tr([tc(wp([[text]])), tc('<w:p/>'), tc('<w:p/>')], 'w:val="900"'));
+  const long = wp([['Der Igel lebt im Garten und frisst Schnecken. '.repeat(60)]]);
+  const none = {
+    timetable: tbl(THIRDS, rows(12, 'Mathe')),
+    'long text': tbl([9639], [tr([tc(long)])]),
+    'our block': tbl([9639], [tr([tc(blank(40))])], { description: 'Spalten WSBLOCK {&quot;type&quot;:&quot;columns&quot;}' }),
+    'a few lines': tbl([9639], [tr([tc(blank(8))])]),
+    'our block, description cut off': tbl([9639], [tr([tc(blank(40))])], { description: 'Spalten WSBLOCK {&quot;type' }),
+    narrow: tbl([3000, 6639], [tr([tc(blank(40)), tc(long, { sides: '' })])]),
+    'without borders': tbl([9639], [tr([tc(blank(40))])], { sides: null }),
+    'borders switched off': tbl([9639], [tr([tc(blank(40)).replace('</w:tcPr>', '<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/></w:tcBorders></w:tcPr>')])]),
+    'lines above and below': tbl([9639], [tr([tc(blank(40))])], { sides: 'top bottom' }),
+    'height by the content': tbl([9639], [tr([tc('<w:p/>')], 'w:val="11339" w:hRule="auto"')]),
+    'small text box': textBox(170, 60, blank(2)),
+    'narrow text box': textBox(60, 240, blank(2)),
+    picture: picture(170, 240),
+  };
+  for (const [name, xml] of Object.entries(none)) assert.deepEqual(framesIn(xml).flat(), [], name);
+  for (const theme of themes.THEME_IDS) {
+    assert.deepEqual(reader.frames(read(docx.build(drawn(ALL_BLOCKS, theme), { token: theme, textWidth: 9638 }))), [], theme);
+  }
+});
+
+test('frame: refused in Word, unless the AI says that it means the outside', () => {
+  const framed = wordDocument(wp([['Name:']]) + TEMPLATE + '<w:p/>' + wp([['unten']]));
+  const without = wordDocument(wp([['A']]) + wp([['B']]));
+  const insert = (model, more) => reader.refusal(model, { op: 'insert', ...more });
+  // no "call again without frame": the same indexes would then mean other elements
+  const INSIDE = /^Nothing was changed: in Microsoft Word this assistant cannot read or edit single elements in the frame .* change it by hand\. To read .* get_elements with from: 1, without "frame"/;
+  const INSERT = /^Nothing was inserted: in Microsoft Word .*frame: 0\)\. Only do the second when the user agrees\.$/;
+  for (const more of [{}, { position: 'cursor' }, { position: 'end' }, { position: { after_paragraph_index: 3 } }, { position: { after_heading: 'unten' } }, { frame: 1 }, { frame: 2 }, { frame: 'new', after_frame: 1 }]) {
+    assert.match(insert(framed, more), INSERT, JSON.stringify(more));
+  }
+  assert.equal(insert(framed, { frame: 0, position: 'end' }), null);
+  for (const more of [{}, { frame: 0 }, { frame: null }]) assert.equal(insert(without, more), null);
+  for (const frame of [1, 'new']) assert.equal(insert(without, { frame }), 'This document has no frame. Call again without "frame".');
+
+  for (const op of ['replace', 'delete']) {
+    const change = (from, to, frame) => reader.refusal(framed, { op, from, to, frame });
+    for (const frame of [undefined, null, 0]) {
+      assert.deepEqual([change(0, 0, frame), change(0, undefined, frame), change(2, 3, frame)], [null, null, null]);
+      for (const [from, to] of [[1, 1], [1, undefined], [0, 3], [0, 99]]) {
+        assert.equal(change(from, to, frame), 'Nothing was changed: element 1 holds the frame of the teacher\'s template, which cannot be edited in Microsoft Word.');
+      }
+    }
+    assert.match(change(0, 0, 1), INSIDE);
+    assert.equal(reader.refusal(without, { op, from: 0, to: 0 }), null);
+    assert.match(reader.refusal(without, { op, from: 0, to: 0, frame: 1 }), /has no frame/);
+  }
+
+  assert.match(reader.elements(framed, { from: 0, to: 0, frame: 1 }).error, INSIDE);
+  assert.doesNotMatch(reader.refusal(wordDocument(textBox(170, 240, blank(2))), { op: 'replace', from: 0, frame: 1 }), /To read/); // its text is not in the element
+  assert.match(reader.elements(without, { from: 0, to: 0, frame: 1 }).error, /has no frame/);
+  const all = reader.elements(framed, { from: 0, to: 3 });
+  assert.deepEqual([all.error, all.elements.map((e) => e.frames)], [undefined, [undefined, [1], undefined, undefined]]);
+  // the worksheet check looks at the whole document: what is in the frame is not listed on its own
+  assert.equal(reader.elements(framed, { check: true }).frames, undefined);
+});
+
+test('sample: the frame and the line above it belong to the design of the teacher', () => {
+  const head = (body) => { const f = reader.sample(wordDocument(body)).frame; return f && f.head; };
+  const s = reader.sample(wordDocument(TEMPLATE + '<w:p/>'));
+  assert.deepEqual(s.frame, { head: 'Name: | Datum: | Deutsch', border: { color: '#336699', size: 8 } });
+  assert.deepEqual(s.tables, []); // not a table whose look new tables take over
+  assert.equal(own.derive(s).nameIn, 'header');
+  assert.match(own.describe(own.derive(s)), /a frame for the content of each sheet, above it the line "Name: \| Datum: \| Deutsch".*no name_line/);
+  assert.equal('frame' in reader.sample(wordDocument(wp([['A']]))), false);
+  // above a frame of its own: everything on this page
+  const box = tbl([9639], [tr([tc(blank(40))])]);
+  assert.equal(head(wp([['Grundschule\tKlasse 3']]) + '<w:p/>' + tbl(THIRDS, [TOP], { sides: null }) + '<w:p/>' + box), 'Grundschule Klasse 3 | Name: | Datum: | Deutsch');
+  assert.equal(head(wp([['Hinweise']]) + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + wp([['Name:']]) + box), 'Name:');
+  assert.equal(head(wp([['Hinweise']]) + wp([['Name:']], '<w:pageBreakBefore/>') + box), 'Name:');
+  assert.equal(head(wp([['Hinweise']], '<w:sectPr/>') + wp([['Name:']]) + box), 'Name:');
+  // a long text without page breaks before it: only what is close to the frame
+  assert.equal(head(Array.from({ length: 30 }, (_, i) => wp([[`Absatz ${i + 1}`]]) + '<w:p/>').join('') + box), 'Absatz 26 | Absatz 27 | Absatz 28 | Absatz 29 | Absatz 30');
+  const shape = reader.sample(wordDocument(wp([['Name:']]) + textBox(170, 240, blank(2), { text: 'Datum:' })));
+  assert.deepEqual(shape.frame, { head: 'Name: | Datum:', border: null });
+  assert.deepEqual(shape.paragraphs.map((p) => [p.text, p.media]), [['Name:', undefined], ['Datum:', undefined]]);
+});

@@ -42,6 +42,15 @@ const blockPositionSchema = {
   anyOf: [{ type: 'string', enum: ['cursor', 'start', 'end'] }, ...positionSchema.anyOf.slice(1)],
 };
 
+const FRAME_DOC =
+  'Only for documents with FRAMES (see the outline). The number of the frame; indexes and positions then count inside of it. 0 = the elements outside of the frames.';
+const frameSchema = { type: 'integer', minimum: 0, description: FRAME_DOC };
+const insertFrameSchema = {
+  anyOf: [{ type: 'integer', minimum: 0 }, { type: 'string', enum: ['new'] }],
+  description: `${FRAME_DOC} "new" = another sheet: copies the page with its top line and frame and writes into the new, empty frame.`,
+};
+const afterFrameSchema = { type: 'integer', minimum: 1, description: 'With frame: "new": the sheet of this frame comes before the new one. Default: the last frame.' };
+
 const textSchema = (desc: string) => ({ type: 'string', maxLength: 4000, description: desc });
 
 const strArray = (maxItems: number, maxLength = 500) => ({ type: 'array', items: { type: 'string', maxLength }, maxItems });
@@ -353,6 +362,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         },
         width_cm: widthSchema,
         position: positionSchema,
+        frame: insertFrameSchema,
+        after_frame: afterFrameSchema,
       },
       required: ['abc', 'position'],
       additionalProperties: false,
@@ -375,6 +386,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         },
         width_cm: widthSchema,
         position: positionSchema,
+        frame: insertFrameSchema,
+        after_frame: afterFrameSchema,
       },
       required: ['clef', 'count', 'position'],
       additionalProperties: false,
@@ -393,8 +406,9 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         index: {
           type: 'integer',
           minimum: 0,
-          description: 'Top-level element index of the staff (from the outline; staves are listed with staff_number = "Notenzeile N").',
+          description: 'Element index of the staff (from the outline; staves are listed with staff_number = "Notenzeile N").',
         },
+        frame: frameSchema,
         abc: { type: 'string', description: 'Complete new ABC tune (X:, M:, L:, K: with clef=…).' },
         width_cm: widthSchema,
       },
@@ -416,6 +430,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       type: 'object',
       properties: {
         position: blockPositionSchema,
+        frame: insertFrameSchema,
+        after_frame: afterFrameSchema,
         blocks: { type: 'array', items: blockSchema, minItems: 1, maxItems: 80 },
         theme: themeSchema,
         lang: langSchema,
@@ -427,11 +443,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: 'replace_elements',
     description:
-      'Replace the top-level elements from..to (indices from the outline, inclusive) with new blocks – to rewrite a task, ' +
+      'Replace the elements from..to (indices from the outline, inclusive) of the document or of a frame with new blocks – to rewrite a task, ' +
       'fix a text, change a table. Read the current content with get_elements first. Keep everything the user did not ask to change.',
     parameters: {
       type: 'object',
       properties: {
+        frame: frameSchema,
         from: { type: 'integer', minimum: 0 },
         to: { type: 'integer', minimum: 0 },
         blocks: { type: 'array', items: blockSchema, minItems: 1, maxItems: 80 },
@@ -444,10 +461,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: 'delete_elements',
-    description: 'Delete the top-level elements from..to (inclusive). The user is asked to confirm. Only delete what the user asked for.',
+    description:
+      'Delete the elements from..to (inclusive) of the document or of a frame. The user is asked to confirm. Only delete what the user asked for. ' +
+      'With frame: 0, an element that holds a frame goes with its whole sheet (not in Microsoft Word).',
     parameters: {
       type: 'object',
-      properties: { from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
+      properties: { frame: frameSchema, from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
       required: ['from', 'to'],
       additionalProperties: false,
     },
@@ -455,11 +474,11 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: 'get_elements',
     description:
-      'Return the full content of the top-level elements from..to (inclusive): complete paragraph texts, list flags, table cells, staff ABC. ' +
+      'Return the full content of the elements from..to (inclusive) of the document or of a frame: complete paragraph texts, list flags, table cells, staff ABC. ' +
       'Use it before replace_elements and whenever the outline (texts are shortened) is not enough.',
     parameters: {
       type: 'object',
-      properties: { from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
+      properties: { frame: frameSchema, from: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 } },
       required: ['from'],
       additionalProperties: false,
     },
@@ -871,6 +890,24 @@ function themeArgs(a: Record<string, unknown>): { theme?: string; lang?: string 
   return out;
 }
 
+/** "frame" and "after_frame" of a call ({} when there are none), or the error text. */
+function frameArgs(a: Record<string, unknown>, inserting = false): { frame?: number | 'new'; after_frame?: number } | string {
+  const number = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v.trim())) ? Number(v) : NaN);
+  const given = a.frame != null && a.frame !== '';
+  if (inserting && a.frame === 'new') {
+    if (a.after_frame == null) return { frame: 'new' };
+    const after = number(a.after_frame);
+    return Number.isInteger(after) && after >= 1 ? { frame: 'new', after_frame: after } : '"after_frame" must be the number of a frame from the outline (1, 2, …).';
+  }
+  if (inserting && a.after_frame != null) return '"after_frame" only goes with frame: "new" (another sheet after that one).';
+  if (!given) return {};
+  const frame = number(a.frame);
+  if (!Number.isInteger(frame) || frame < 0) {
+    return `"frame" must be the number of a frame from the outline (1, 2, …) or 0 for the elements outside of the frames${inserting ? ', or "new" for another sheet' : ''}.`;
+  }
+  return { frame };
+}
+
 function checkRange(a: Record<string, unknown>, needTo: boolean): { from: number; to: number } | string {
   const from = Number(a.from);
   const to = a.to == null ? (needTo ? NaN : from) : Number(a.to);
@@ -1015,6 +1052,12 @@ export function normalizePosition(pos: unknown, allowStartEnd = false): ToolChec
   return null;
 }
 
+/** The position of an insertion. In a frame "start" and "end" always work, and without a position it is the end. */
+function insertPosition(a: Record<string, unknown>, fr: { frame?: number | 'new' }, allowStartEnd = false) {
+  const inFrame = fr.frame !== undefined && fr.frame !== 0;
+  return inFrame && (a.position == null || a.position === '') ? 'end' : normalizePosition(a.position, allowStartEnd || inFrame);
+}
+
 /** undefined = not given (the plugin then uses the user's default width), null = invalid. */
 function normalizeWidth(w: unknown): number | null | undefined {
   if (w == null || w === '') return undefined;
@@ -1038,23 +1081,27 @@ export function checkClientToolCall(call: ToolCall): ToolCheck {
       return { ok: true, args: {} };
 
     case 'insert_blocks': {
-      const position = normalizePosition(a.position, true);
+      const fr = frameArgs(a, true);
+      if (typeof fr === 'string') return { ok: false, args: a, error: `Nothing was inserted. ${fr}` };
+      const position = insertPosition(a, fr, true);
       if (!position) return { ok: false, args: a, error: 'Invalid "position". Use "cursor", "start", "end", {"after_heading": "..."} or {"after_paragraph_index": n}.' };
       const th = themeArgs(a);
       if (typeof th === 'string') return { ok: false, args: a, error: `Nothing was inserted. ${th}` };
       const r = checkBlocks(a.blocks);
       if (r.error) return { ok: false, args: a, error: `Nothing was inserted. ${r.error}` };
-      return { ok: true, args: { position, blocks: r.blocks, ...th } };
+      return { ok: true, args: { position, ...fr, blocks: r.blocks, ...th } };
     }
 
     case 'replace_elements': {
       const range = checkRange(a, true);
       if (typeof range === 'string') return { ok: false, args: a, error: range };
+      const fr = frameArgs(a);
+      if (typeof fr === 'string') return { ok: false, args: a, error: `Nothing was changed. ${fr}` };
       const th = themeArgs(a);
       if (typeof th === 'string') return { ok: false, args: a, error: `Nothing was changed. ${th}` };
       const r = checkBlocks(a.blocks);
       if (r.error) return { ok: false, args: a, error: `Nothing was changed. ${r.error}` };
-      return { ok: true, args: { ...range, blocks: r.blocks, ...th } };
+      return { ok: true, args: { ...fr, ...range, blocks: r.blocks, ...th } };
     }
 
     case 'setup_page': {
@@ -1128,18 +1175,24 @@ export function checkClientToolCall(call: ToolCall): ToolCheck {
     case 'delete_elements': {
       const range = checkRange(a, true);
       if (typeof range === 'string') return { ok: false, args: a, error: range };
-      return { ok: true, args: range };
+      const fr = frameArgs(a);
+      if (typeof fr === 'string') return { ok: false, args: a, error: `Nothing was deleted. ${fr}` };
+      return { ok: true, args: { ...fr, ...range } };
     }
 
     case 'get_elements': {
       const range = checkRange(a, false);
       if (typeof range === 'string') return { ok: false, args: a, error: range };
       if (range.to - range.from > 59) range.to = range.from + 59;
-      return { ok: true, args: range };
+      const fr = frameArgs(a);
+      if (typeof fr === 'string') return { ok: false, args: a, error: fr };
+      return { ok: true, args: { ...fr, ...range } };
     }
 
     case 'insert_staff': {
-      const position = normalizePosition(a.position);
+      const fr = frameArgs(a, true);
+      if (typeof fr === 'string') return { ok: false, args: a, error: `Nothing was inserted. ${fr}` };
+      const position = insertPosition(a, fr);
       if (!position) return { ok: false, args: a, error: 'Invalid "position". Use "cursor", {"after_heading": "..."} or {"after_paragraph_index": n}.' };
       const width = normalizeWidth(a.width_cm);
       if (width === null) return { ok: false, args: a, error: '"width_cm" must be a number.' };
@@ -1153,12 +1206,14 @@ export function checkClientToolCall(call: ToolCall): ToolCheck {
       }
       const lyr = lyricsProblem(v);
       if (lyr) return { ok: false, args: a, error: `Lyrics do not fit the notes – nothing was inserted. ${lyr}` };
-      return { ok: true, args: withWidth({ abc: v.normalized, position }, width) };
+      return { ok: true, args: withWidth({ abc: v.normalized, position, ...fr }, width) };
     }
 
     case 'replace_staff': {
       const index = Number(a.index);
       if (!Number.isInteger(index) || index < 0) return { ok: false, args: a, error: '"index" must be the element index (integer >= 0) of the staff from the outline.' };
+      const fr = frameArgs(a);
+      if (typeof fr === 'string') return { ok: false, args: a, error: `Nothing was changed. ${fr}` };
       const width = normalizeWidth(a.width_cm);
       if (width === null) return { ok: false, args: a, error: '"width_cm" must be a number.' };
       const v = abcTools.validateAbc(a.abc, { requireClef: true });
@@ -1171,11 +1226,13 @@ export function checkClientToolCall(call: ToolCall): ToolCheck {
       }
       const lyr = lyricsProblem(v);
       if (lyr) return { ok: false, args: a, error: `Lyrics do not fit the notes – nothing was changed. ${lyr}` };
-      return { ok: true, args: withWidth({ index, abc: v.normalized }, width) };
+      return { ok: true, args: withWidth({ index, abc: v.normalized, ...fr }, width) };
     }
 
     case 'insert_empty_staves': {
-      const position = normalizePosition(a.position);
+      const fr = frameArgs(a, true);
+      if (typeof fr === 'string') return { ok: false, args: a, error: `Nothing was inserted. ${fr}` };
+      const position = insertPosition(a, fr);
       if (!position) return { ok: false, args: a, error: 'Invalid "position". Use "cursor", {"after_heading": "..."} or {"after_paragraph_index": n}.' };
       const width = normalizeWidth(a.width_cm);
       if (width === null) return { ok: false, args: a, error: '"width_cm" must be a number.' };
@@ -1185,7 +1242,7 @@ export function checkClientToolCall(call: ToolCall): ToolCheck {
       if (!Number.isFinite(count) || count < 1 || count > 12) return { ok: false, args: a, error: '"count" must be an integer between 1 and 12.' };
       const measures = a.measures == null ? 4 : Math.round(Number(a.measures));
       if (!Number.isFinite(measures) || measures < 0 || measures > 8) return { ok: false, args: a, error: '"measures" must be between 0 and 8.' };
-      return { ok: true, args: withWidth({ clef, count, measures, position }, width) };
+      return { ok: true, args: withWidth({ clef, count, measures, position, ...fr }, width) };
     }
 
     default:

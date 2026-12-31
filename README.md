@@ -174,6 +174,8 @@ Root scripts:
 | `pnpm build` | Plugin (`scripts/build.sh`) and server (`tsc`) |
 | `pnpm build:companion` / `build:desktop` / `build:website` | The desktop app's server program / the desktop app / the website |
 | `pnpm e2e` / `pnpm e2e:ai` / `pnpm e2e:sign-in` / `pnpm e2e:word` / `pnpm e2e:look` | End-to-end test of the plugin in the harness (see [Local test harness](#local-test-harness-no-euro-office-needed)) with the chat / with the tab *KI* / the sign-in / in a simulated Microsoft Word / the document's own design and the pictures of the pages |
+| `pnpm e2e:frames` | The same for templates with a frame: series of sheets, changes, cursor, too much content |
+| `pnpm e2e:real-frames` | Templates with a frame in a real Euro-Office editor (see [below](#testing-in-a-real-euro-office-editor-without-nextcloud)) |
 | `pnpm e2e:desktop` | End-to-end test in the installed Euro-Office desktop app (see [Testing in the installed desktop app](#testing-in-the-installed-desktop-app-linux)) |
 | `pnpm dev:server` / `dev:desktop` / `dev:website` | Server with `apps/server/.env` / the desktop app (`tauri dev`) / the website |
 
@@ -515,7 +517,7 @@ handles that. Without Docker: `pnpm install` in the repository root, then `pnpm 
 | `LLM_BASE_URL` | provider default | e.g. `http://ollama:11434/v1` for Ollama |
 | `LLM_TEMPERATURE`, `LLM_MAX_TOKENS`, `LLM_TIMEOUT_MS` | `0.2`, `8192`, `120000` | Model parameters. Reasoning models (current `mistral-large-latest`) spend part of `LLM_MAX_TOKENS` on "thinking" – values that are too low end in empty answers |
 | `LLM_REASONING_EFFORT` | `medium` for Mistral, otherwise not sent | `reasoning_effort` for reasoning models (`low`/`medium`/`high`, `off` = not sent). Without it `mistral-large-latest` can "think" for minutes and run out of tokens. Models that reject it are retried automatically without the parameter |
-| `MAX_ITERATIONS` | `6` | Max. tool rounds per user message; afterwards the model must answer in text |
+| `MAX_ITERATIONS` | `6` | Max. tool rounds per user message; afterwards the model must answer in text. Rounds that only add sheets to a template do not count (up to 20 sheets) |
 | `IMAGE_SOURCES` | `arasaac,commons,own` | Picture sources for worksheets (see [Pictures](#pictures)); `none` switches pictures off |
 | `IMAGE_FOLDER` | `Arbeitsblatt-Bilder` with `AUTH_MODE=nextcloud`, otherwise – | Own pictures: folder in each user's Nextcloud; in `token`/`local` mode an absolute local path (e.g. `/pictures`, mounted into the container) |
 | `BODY_LIMIT_BYTES`, `PORT`, `HOST`, `LOG_LEVEL` | `1000000`, `8787`, `0.0.0.0`, `info` | Server settings |
@@ -685,8 +687,23 @@ the outline it gives to the AI:
 - **Header, footer, border, margins and design** are only changed when you ask for exactly that: *„Mach es modern“*, *„Nimm
   eine andere Kopfzeile“*. Everything can be undone with Ctrl+Z.
 
-Text boxes and floating shapes are kept but not copied. Tasks that the editor numbers automatically are recognised; new
+Small text boxes and floating shapes are kept but not copied. Tasks that the editor numbers automatically are recognised; new
 ones get their number as text.
+
+**Templates with a frame.** Many templates have a line for name and date and below it one large frame for the content. The
+assistant writes into this frame and takes over the font and size of the line above it:
+
+- *„Mach 8 Blätter zur Uhrzeit“*: the template becomes the first sheet. For every further one its page is copied with name line
+  and frame, and filled.
+- *„Ändere Aufgabe 2 auf Blatt 3“*, *„Lösche Blatt 5“*: every sheet is a frame with a number of its own.
+- After every change the free space is measured. When something does not fit, the rest goes to another sheet; the font
+  does not get smaller.
+- As a frame counts a cell with borders, a text box or a shape with an outline that takes at least a third of the height and
+  half of the width of the page and *stays* that large – by a fixed row height or by empty paragraphs. An ordinary table is
+  none, nor is the box to draw or write in that belongs to a task: when tasks stand beside it on its page, the page is an
+  ordinary worksheet.
+- Only in Euro-Office / Nextcloud Office. In Word the assistant recognises the frame, says that it cannot write into it yet and
+  puts nothing below it.
 
 **Pictures of the pages** (`view_pages`, only over MCP). After creating or changing a worksheet the AI program looks at the
 pages once and fixes clear defects in what it made. Mistakes in what you wrote are only reported. On *„Schau dir das Blatt
@@ -714,6 +731,7 @@ Worksheets (any subject):
 - „Schau dir die Seiten an: Was kann man verbessern?“ (AI programs over MCP)
 - „Ergänze zwei Aufgaben, die genauso aussehen wie die anderen.“
 - „Mach aus diesem Blatt eines zum Thema Igel. Kopfzeile und Rahmen bleiben.“
+- „Mach mit meiner Vorlage 8 Blätter zur Uhrzeit für Klasse 2.“ (template with a frame, see [Your own design](#your-own-design-and-pictures-of-the-pages))
 - „Erstelle ein Arbeitsblatt zu Haustieren für die Förderschule (Lernen), Klasse 2 – mit Piktogrammen zu jedem Wort.“
 - „Setze neben Aufgabe 1 ein Bild von einem Fuchs.“
 - „Nimm für das Latein-Arbeitsblatt Bilder aus meinem Asterix-Ordner.“ (own pictures, see [Pictures](#pictures))
@@ -909,8 +927,8 @@ note names in the message), a task heading ("Aufgabe 2") and "leere Zeile". Use 
 
 `pnpm e2e` drives the harness with Playwright (needs a Chromium binary, `CHROMIUM_PATH`, default
 `/usr/bin/chromium`). `pnpm e2e:ai` tests the panel without a chat (tab *KI*), `pnpm e2e:sign-in` the sign-in with a
-stand-in for Nextcloud, `pnpm e2e:word` the panel in Word, `pnpm e2e:look` the document's own design and the pictures of the pages in both: they start the file server and their own servers on free ports,
-so nothing has to run (only `bash scripts/build.sh` and `pnpm build:server` before).
+stand-in for Nextcloud, `pnpm e2e:word` the panel in Word, `pnpm e2e:look` the document's own design and the pictures of the pages in both, `pnpm e2e:frames` templates with a frame: they start the file
+server and their own servers on free ports, so nothing has to run (only `bash scripts/build.sh` and `pnpm build:server` before).
 
 The simulated Word (`apps/plugin/harness/word-mock.js`, in place of Office.js) keeps a real document and behaves as Microsoft
 documents it, inconvenient parts included: empty paragraphs left behind by `insertOoxml`, a last paragraph that cannot be
@@ -955,10 +973,12 @@ bash scripts/build.sh
 open http://localhost:8099/                   # Plugins → Arbeitsblatt-Assistent
 # for the chat: proxy with CORS_ORIGINS=http://localhost:8090 (origin of the plugin iframe)
 node dev/eurooffice/e2e-real-editor.mjs       # automated test incl. saving and inspecting the .docx
+pnpm e2e:real-frames                          # templates with a frame, about a minute; needs no proxy
 ```
 
 After a rebuild the mounted plugin is updated in place; just reload the editor page. `GET /reset` on the storage
-starts again from the original worksheet with a new document key; `/?title=Name.docx` sets the file name shown in the
+starts again from the original worksheet with a new document key, `/reset?file=frame-cell.docx` from another file (the
+templates with a frame are generated by `make-frame-templates.py`); `/?title=Name.docx` sets the file name shown in the
 editor and `/?spellcheck=0` switches spell checking off (both used for the website screenshots).
 
 ## Pictures
@@ -1143,7 +1163,8 @@ Other versions may differ. Every call that is not guaranteed has a **primary pat
   numbering (`1.` or bullets) – the builder API cannot continue an existing list. Images other than staves (photos,
   diagrams) and formulas are not generated.
 - **Editing by element index.** `replace_elements` / `delete_elements` work on top-level elements (paragraphs and
-  whole tables); a single table cell or part of a paragraph cannot be changed. Indices come from the outline sent with
+  whole tables) of the document or of a [frame](#your-own-design-and-pictures-of-the-pages) (`frame`); any other single table
+  cell or a part of a paragraph cannot be changed. Indices come from the outline sent with
   each message – if the document is edited meanwhile, the AI may hit the wrong element. Deletions are therefore
   shown for confirmation.
 - **Nextcloud sign-in (tested with Nextcloud 34.0.6).** Nextcloud's OAuth consent cannot be remembered: every

@@ -60,38 +60,60 @@ export interface LLMProvider {
   complete(request: CompletionRequest): Promise<CompletionResult>;
 }
 
+/** A frame of a teacher's template: a large table cell or text box that holds the content of a sheet. */
+export interface DocumentFrame {
+  /** 1, 2, … in document order. */
+  number: number;
+  width_mm?: number | null;
+  height_mm?: number | null;
+  /** Negative: the content is higher than the frame. */
+  free_mm?: number | null;
+  empty?: boolean;
+  total_elements?: number;
+  /** What is in it; the index counts inside of the frame. */
+  elements?: DocumentElement[];
+  /** This program cannot write into it (Word). */
+  unavailable?: boolean;
+}
+
+export interface DocumentElement {
+  index: number;
+  type?: string;
+  text?: string;
+  style?: string;
+  is_heading?: boolean;
+  heading_level?: number | null;
+  has_image?: boolean;
+  abc?: string | null;
+  /** Number of the staff in document order ("Notenzeile 1" = first staff). */
+  staff_number?: number;
+  /** The staff image in this element is currently selected. */
+  selected?: boolean;
+  /** Paragraph is a list item (numbered or bullet). */
+  list_item?: boolean;
+  /** A section of the document ends here (Word). */
+  section_break?: boolean;
+  /** Deleted with "Track changes" on: the user can still bring it back (Word). */
+  deleted?: boolean;
+  /** Table size. */
+  rows?: number;
+  cols?: number;
+  /** Task header inserted by the assistant (task block). */
+  task?: { number?: string; title?: string; points?: number | null; level?: number | null };
+  /** Source of a generated graphic or puzzle (alt text of the image). */
+  graphic?: { type?: string; [key: string]: unknown };
+  /** Block type of a table inserted by the assistant (e.g. "box:rule", "true_false"). */
+  block?: string;
+  /** The frames in this table or paragraph; `text` is then what stands beside them. */
+  frames?: DocumentFrame[];
+}
+
 /** Document information sent by the plugin with every request. */
 export interface DocumentContext {
-  elements?: Array<{
-    index: number;
-    type?: string;
-    text?: string;
-    style?: string;
-    is_heading?: boolean;
-    heading_level?: number | null;
-    has_image?: boolean;
-    abc?: string | null;
-    /** Number of the staff in document order ("Notenzeile 1" = first staff). */
-    staff_number?: number;
-    /** The staff image in this element is currently selected. */
-    selected?: boolean;
-    /** Paragraph is a list item (numbered or bullet). */
-    list_item?: boolean;
-    /** A section of the document ends here (Word). */
-    section_break?: boolean;
-    /** Deleted with "Track changes" on: the user can still bring it back (Word). */
-    deleted?: boolean;
-    /** Table size. */
-    rows?: number;
-    cols?: number;
-    /** Task header inserted by the assistant (task block). */
-    task?: { number?: string; title?: string; points?: number | null; level?: number | null };
-    /** Source of a generated graphic or puzzle (alt text of the image). */
-    graphic?: { type?: string; [key: string]: unknown };
-    /** Block type of a table inserted by the assistant (e.g. "box:rule", "true_false"). */
-    block?: string;
-  }>;
+  elements?: DocumentElement[];
   cursor_index?: number | null;
+  /** The cursor is in a frame, at this element of it. */
+  cursor_frame?: { frame: number; index?: number | null } | null;
   total_elements?: number;
   truncated?: boolean;
   /** Design stored in the document (custom properties). */

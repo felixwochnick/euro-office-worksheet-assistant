@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.0 – into the frame of your template
+
+- **The assistant writes into the frame.** Many templates have a line for name and date and one large frame below it. The
+  content now goes into this frame instead of under it, whether it is a table, a cell, a text box or a shape. Name line, frame,
+  pictures and what is already in the frame stay.
+- **A whole series from one template:** *"Mach 8 Blätter zur Uhrzeit"* fills the template and copies its page with name line
+  and frame for every further sheet. Nothing has to be saved or closed for it.
+- **Changes later** ("Ändere Aufgabe 2 auf Blatt 3") work inside of the frames, a sheet that is not needed is deleted with its
+  page, Ctrl+Z takes back one step as usual.
+- **Nothing runs over the frame unnoticed.** After every change the assistant measures how much space is left. What does not
+  fit goes to another sheet; the font never gets smaller for it. The worksheet check looks into every frame, too.
+- **In Word** the assistant recognises such a frame and says that it cannot write into it yet, instead of putting the content
+  below it.
+- **Tests:** `pnpm e2e:frames`, and `pnpm e2e:real-frames` in the real editor.
+
 ## 0.13.0 – your own design
 
 - **New worksheets look like yours.** When the open document has its own header, footer, page border or way of writing

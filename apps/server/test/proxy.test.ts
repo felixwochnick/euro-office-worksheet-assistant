@@ -385,6 +385,23 @@ test('agent: iteration limit forces a final text answer', async () => {
   assert.equal(countToolRounds([...r.messages]), 3);
 });
 
+test('agent: adding the sheets of a template does not use up the steps', () => {
+  const step = (id: string, name: string, args: Record<string, unknown>, result: unknown): ChatMessage[] => [
+    { role: 'assistant', content: '', tool_calls: [{ id, name, arguments: args }] },
+    { role: 'tool', tool_call_id: id, name, content: JSON.stringify(result) },
+  ];
+  const sheets = (n: number, result: unknown = { ok: true }) =>
+    Array.from({ length: n }, (_, i) => step('s' + i, 'insert_blocks', { frame: 'new', position: 'end' }, result)).flat();
+  const user: ChatMessage = { role: 'user', content: '10 Blätter zur Uhrzeit' };
+  assert.equal(countToolRounds([user, ...step('a', 'insert_blocks', { frame: 1, position: 'end' }, { ok: true }), ...sheets(9)]), 1);
+  assert.equal(countToolRounds([user, ...sheets(3, { ok: false, error: 'x' })]), 3, 'failed insertions count');
+  assert.equal(countToolRounds([user, ...sheets(23)]), 3, 'never without end');
+  assert.equal(countToolRounds([user, ...sheets(5), user]), 0);
+  // One step with several sheets, and one that does something else as well.
+  const both = [{ id: 'b1', name: 'insert_blocks', arguments: { frame: 'new' } }, { id: 'b2', name: 'delete_blocks', arguments: { from: 0 } }];
+  assert.equal(countToolRounds([user, { role: 'assistant', content: '', tool_calls: both }]), 1);
+});
+
 test('providers: reasoning_effort is sent and dropped automatically if unsupported', async () => {
   const bodies: any[] = [];
   const realFetch = globalThis.fetch;
@@ -590,4 +607,81 @@ test('tools: the proxy validates 3D scenes without drawing them (big overlapping
   const ok = checkClientToolCall({ id: 's3', name: 'insert_blocks', arguments: { position: 'end', blocks: Array.from({ length: 10 }, () => pile) } });
   assert.equal(ok.ok, true, ok.error);
   assert.ok(Date.now() - t < 1000, `validation took ${Date.now() - t} ms`);
+});
+
+// ---------------------------------------------------------------------------
+// Templates with a frame for the content of a sheet
+// ---------------------------------------------------------------------------
+
+test('tools: frame and after_frame', () => {
+  const check = (name: string, args: Record<string, unknown>) => checkClientToolCall({ id: '1', name, arguments: args });
+  const blocks = [{ type: 'paragraph', text: 'Hallo' }];
+  const placed = (args: Record<string, unknown>) => {
+    const r = check('insert_blocks', { blocks, ...args });
+    return r.ok ? [r.args.position, r.args.frame, r.args.after_frame] : r.error;
+  };
+  assert.deepEqual(placed({ position: 'end', frame: 2 }), ['end', 2, undefined]);
+  assert.deepEqual(placed({ position: 'end', frame: '2' }), ['end', 2, undefined]);
+  assert.deepEqual(placed({ frame: 'new', after_frame: 1 }), ['end', 'new', 1]); // a frame alone is enough
+  assert.deepEqual(placed({ position: 'cursor', frame: 0 }), ['cursor', 0, undefined]);
+  assert.deepEqual(placed({ frame: 0 }), ['cursor', 0, undefined]);
+  for (const frame of [1.5, -1, 'neu', true, [1], {}]) assert.match(String(placed({ position: 'end', frame })), /^Nothing was inserted\. "frame" must be/, JSON.stringify(frame));
+  assert.match(String(placed({ position: 'end', frame: 'new', after_frame: 0 })), /"after_frame" must be/);
+  assert.match(String(placed({ position: 'end', frame: 1, after_frame: 1 })), /only goes with frame: "new"/);
+
+  assert.deepEqual(check('replace_elements', { from: 0, to: 1, frame: 3, blocks }).args.frame, 3);
+  assert.deepEqual(check('delete_elements', { from: 0, to: 1, frame: 0 }).args, { frame: 0, from: 0, to: 1 });
+  assert.deepEqual(check('get_elements', { from: 2, frame: 1 }).args, { frame: 1, from: 2, to: 2 });
+  assert.equal(check('replace_staff', { index: 2, abc: VALID_ABC, frame: 1 }).args.frame, 1);
+  assert.deepEqual(check('insert_staff', { abc: VALID_ABC, frame: 1, position: 'end' }).args.position, 'end');
+  assert.equal(check('insert_staff', { abc: VALID_ABC, position: 'end' }).ok, false); // as before
+  assert.equal(check('insert_empty_staves', { clef: 'treble', count: 2, frame: 'new' }).args.frame, 'new');
+  for (const name of ['replace_elements', 'delete_elements', 'get_elements']) assert.equal(check(name, { from: 0, to: 0, frame: 'new', blocks }).ok, false, name);
+});
+
+test('prompt: the outline shows the frames of a template with their content', () => {
+  const inside = [
+    { index: 0, type: 'paragraph', text: 'Die Uhr', is_heading: true, heading_level: 1 },
+    { index: 1, type: 'paragraph', text: 'Lies die Uhrzeit ab.', has_image: true, task: { number: '1' } },
+  ];
+  const context = {
+    total_elements: 4, cursor_index: 0, cursor_frame: { frame: 1, index: 1 },
+    elements: [
+      { index: 0, type: 'table', text: 'Name: | Datum: | HSU', rows: 2, cols: 3, frames: [{ number: 1, width_mm: 174.6, height_mm: 264.4, free_mm: 52.7, empty: false, total_elements: 2, elements: inside }] },
+      { index: 1, type: 'paragraph', text: '' },
+      { index: 2, type: 'table', text: 'Name: | Datum: | HSU', rows: 2, cols: 3, frames: [{ number: 2, width_mm: 174.6, height_mm: 264.4, free_mm: 264.4, empty: true, total_elements: 0, elements: [] }] },
+      { index: 3, type: 'paragraph', text: '' },
+    ],
+  };
+  const prompt = buildSystemPrompt(context);
+  const outline = prompt.slice(prompt.indexOf('DOCUMENT OUTLINE ('));
+  assert.equal(outline, [
+    'DOCUMENT OUTLINE (4 top-level elements, 2 FRAMES of a template: write into them; cursor in FRAME 1, element 1):',
+    '[0] (table 2×3) "Name: | Datum: | HSU"',
+    '  FRAME 1 (175 × 264 mm, 52 mm free):',
+    '    [0] HEADING 1: "Die Uhr"',
+    '    [1] TASK 1 "Lies die Uhrzeit ab." <-- CURSOR',
+    '[1] (empty)',
+    '[2] (table 2×3) "Name: | Datum: | HSU"',
+    '  FRAME 2 (175 × 264 mm, EMPTY)',
+    '[3] (empty)',
+  ].join('\n'));
+  assert.match(prompt, /NEVER ask the user to save or close it/);
+
+  const state = (f: Record<string, unknown>) => /FRAME 1 \((.*?)\)/.exec(buildSystemPrompt({ elements: [{ index: 0, type: 'paragraph', text: '', frames: [{ number: 1, ...f }] }] }))?.[1];
+  assert.equal(state({ width_mm: 170, height_mm: 200, free_mm: -33.2 }), '170 × 200 mm, TOO MUCH: 34 mm higher than the frame');
+  assert.equal(state({ width_mm: 170, height_mm: 200, empty: true, unavailable: true }), '170 × 200 mm, EMPTY, cannot be filled in Word');
+  assert.equal(state({}), 'size unknown');
+  const inWord = buildSystemPrompt({ elements: [{ index: 0, type: 'paragraph', text: '', frames: [{ number: 1, unavailable: true }] }] });
+  assert.match(inWord, /1 FRAME of a template: cannot be filled in Word; cursor/);
+});
+
+test('prompt: all sheets of a long series stay in the outline, with shorter texts', () => {
+  const elements = Array.from({ length: 8 }, (_, i) => ({
+    index: i, type: 'table', text: 'Name:', frames: [{ number: i + 1, free_mm: 10, total_elements: 30, elements: Array.from({ length: 30 }, (_, k) => ({ index: k, type: 'paragraph', text: `Blatt ${i + 1} `.repeat(30) })) }],
+  }));
+  const prompt = buildSystemPrompt({ elements, total_elements: 8 });
+  assert.ok(prompt.includes('FRAME 8'), 'the last sheet is missing');
+  assert.ok(!prompt.includes('(truncated)'));
+  assert.ok(prompt.length - buildSystemPrompt(undefined).length < 25000);
 });

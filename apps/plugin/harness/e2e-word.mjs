@@ -281,6 +281,86 @@ await withHarness(async ({ origin, browser, startServer }) => {
     console.log('ok - changes are recorded');
   };
 
+  // ---- the frame of a template: Word cannot write into it, and nothing lands below it by accident ----
+  const frames = async () => {
+    const { context, page, errors, ok, call, list, outline, start, mock } = await connected();
+    const line = 'w:val="single" w:sz="8" w:color="336699"';
+    const cell = (content, span) => `<w:tc><w:tcPr>${span ? `<w:gridSpan w:val="${span}"/>` : ''}</w:tcPr>${content}</w:tc>`;
+    const template = `<w:tbl><w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((side) => `<w:${side} ${line}/>`).join('')}</w:tblBorders></w:tblPr>` +
+      `<w:tblGrid>${'<w:gridCol w:w="3024"/>'.repeat(3)}</w:tblGrid><w:tr>${['Name:', 'Datum:', 'Deutsch'].map((t) => cell(p(t))).join('')}</w:tr><w:tr>${cell(EMPTY.repeat(40), 3)}</w:tr></w:tbl>`;
+    await start(template + EMPTY + p('unten'));
+    const before = await mock('xml');
+    const read = await ok('get_document_outline');
+    assert.match(read.text, /"Name: \| Datum: \| Deutsch"/);
+    assert.match(read.text, /FRAME 1 \([^)]*EMPTY, cannot be filled in Word\)/);
+    assert.match(read.text, /a frame for the content of each sheet, above it the line "Name: \| Datum: \| Deutsch"/);
+
+    await page.evaluate(() => {
+      window.drawn = 0;
+      for (const name of ['renderPng', 'rasterizeSvg']) {
+        const draw = window.MusicRenderer[name];
+        window.MusicRenderer[name] = function (...args) { window.drawn++; return draw.apply(this, args); };
+      }
+    });
+    const blocks = [{ type: 'name_line' }, { type: 'paragraph', text: 'neu' }, { type: 'staff', abc: ABC }];
+    const refused = async (name, args, message) => {
+      const r = await call(name, args);
+      assert.equal(r.failed, true, `${name} ${JSON.stringify(args)}: ${JSON.stringify(r)}`);
+      assert.match(r.text, message, `${name} ${JSON.stringify(args)}`);
+    };
+    const insert = /Nothing was inserted: in Microsoft Word this assistant cannot write into the frame .*\(frame: 0\)\. Only do the second when the user agrees\./;
+    await refused('insert_blocks', { blocks, position: 'end' }, insert);
+    for (const where of [{}, { position: 'cursor' }, { position: { after_paragraph_index: 2 } }, { position: { after_heading: 'unten' } }, { frame: 1 }, { frame: 'new' }]) {
+      await refused('insert_blocks', { blocks, ...where }, insert);
+      await refused('insert_staff', { abc: ABC, ...where }, insert);
+    }
+    await refused('insert_empty_staves', { clef: 'treble', count: 2 }, insert);
+    const holds = /Nothing was changed: element 0 holds the frame of the teacher's template/;
+    await refused('replace_elements', { from: 0, to: 1, blocks }, holds);
+    await refused('delete_elements', { from: 0, to: 2 }, holds);
+    await refused('delete_elements', { from: 0, to: 0, frame: 0 }, holds);
+    const inside = /Nothing was changed: in Microsoft Word this assistant cannot read or edit single elements in the frame/;
+    await refused('replace_elements', { from: 0, to: 0, frame: 1, blocks }, inside);
+    await refused('replace_staff', { index: 0, frame: 1, abc: ABC }, inside);
+    for (const name of ['get_elements', 'delete_elements']) await refused(name, { from: 1, to: 1, frame: 1 }, inside);
+    // the last guard, when a request comes without the question before it
+    const raw = (req) => page.evaluate((x) => window.MusicEditor.run('build', { req: x }), { token: 't', elements: [{ t: 'p', runs: [{ text: 'neu' }] }], ...req });
+    assert.match((await raw({ op: 'insert', position: 'end' })).error, insert);
+    assert.match((await raw({ op: 'delete', from: 0, to: 0 })).error, holds);
+    assert.equal(await page.evaluate(() => window.drawn), 0, 'refused before anything was drawn');
+    assert.equal(await mock('xml'), before, 'nothing was changed');
+
+    // the user wants it below the frame
+    const r = await ok('insert_blocks', { blocks, frame: 0, position: { after_paragraph_index: 0 } });
+    assert.deepEqual([r.first_index, r.last_index, r.theme], [1, 2, 'document'], JSON.stringify(r));
+    assert.match(JSON.stringify(r.warnings), /name_line left out/);
+    assert.deepEqual(await list(), ['tbl:Name:', 'p:neu', 'p:', 'p:', 'p:unten']);
+    const table = (xml) => xml.slice(0, xml.indexOf('</w:tbl>'));
+    assert.equal(table(await mock('xml')), table(before), 'the template is unchanged');
+    // what is outside can be changed like everywhere else
+    await ok('replace_elements', { from: 1, to: 1, blocks: [{ type: 'paragraph', text: 'anders' }] });
+    await ok('insert_staff', { abc: ABC, frame: 0, position: { after_paragraph_index: 1 } });
+    await ok('delete_elements', { from: 3, to: 5, frame: 0 });
+    assert.deepEqual(await list(), ['tbl:Name:', 'p:anders', 'p:', 'p:']);
+    assert.deepEqual((await outline()).elements.map((e) => !!e.abc), [false, false, true, false]);
+    // a person with the music tab: next to where the cursor is, as before
+    await mock('setCursor', 0);
+    await page.locator('.tab[data-tab=manual]').click();
+    await page.locator('#m-abc').fill(ABC);
+    await page.locator('#m-insert').click();
+    await until(async () => (await outline()).elements.map((e) => !!e.abc).join() === 'false,true,false,true,false', 'the staff is below the frame');
+
+    await start(p('A'));
+    await refused('insert_blocks', { blocks, frame: 1 }, /This document has no frame\. Call again without/);
+    await refused('get_elements', { from: 0, to: 0, frame: 1 }, /This document has no frame/);
+    assert.deepEqual(await list(), ['p:A']);
+    await ok('insert_blocks', { blocks: [{ type: 'paragraph', text: 'neu' }], frame: 0, position: 'end' });
+    assert.deepEqual((await list()).slice(0, 2), ['p:A', 'p:neu']);
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log('ok - the frame of a template');
+  };
+
   // ---- a dialog is open in Word: nothing is done twice afterwards ----
   const blocked = async () => {
     const { context, page, errors } = await openWord({ clock: true });
@@ -319,6 +399,13 @@ await withHarness(async ({ origin, browser, startServer }) => {
     await insert('fünf');
     assert.equal((await answer('fünf')).ok, true);
     assert.deepEqual((await list()).filter((x) => x !== 'p:'), ['p:A', 'p:drei', 'p:vier', 'p:fünf']);
+
+    // the question whether something can be inserted: no answer is not a yes
+    await dialog(true);
+    await page.evaluate(() => { window.MusicEditor.run('docInfo', { req: { op: 'insert' } }).then((r) => { window.answers.info = r; }); });
+    await page.clock.fastForward(61000);
+    assert.match((await answer('info')).error, /Word did not answer/);
+    await dialog(false);
     assert.deepEqual(errors, []);
     await context.close();
     console.log('ok - an open dialog');
@@ -391,7 +478,7 @@ await withHarness(async ({ origin, browser, startServer }) => {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
 
-  const results = await Promise.allSettled([messages(), allBlocks('one', true, false)(), allBlocks('two', true, true)(), allBlocks('none', false, false)(), allBlocks('before', true, false)(), tracked(), blocked(), people()]);
+  const results = await Promise.allSettled([messages(), allBlocks('one', true, false)(), allBlocks('two', true, true)(), allBlocks('none', false, false)(), allBlocks('before', true, false)(), tracked(), frames(), blocked(), people()]);
   const failed = results.filter((r) => r.status === 'rejected');
   for (const f of failed) console.error(f.reason);
   assert.equal(failed.length, 0, `${failed.length} part(s) failed`);

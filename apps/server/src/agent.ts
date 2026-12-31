@@ -11,6 +11,8 @@
  * Iterations are counted as assistant messages with tool calls since the last
  * user message – across requests – so a misbehaving model or client cannot
  * loop forever: when the limit is reached the model is forced to answer in text.
+ * Steps that only add sheets to a template do not count (up to MAX_SHEETS): "10 sheets on
+ * the time" are ten insertions, and many models send one call at a time.
  */
 import { buildSystemPrompt } from './prompt.js';
 import type { ImageService } from './images.js';
@@ -27,14 +29,23 @@ export interface TurnResult {
   max_iterations: number;
 }
 
+/** Sheets per user message that do not count as a step. */
+const MAX_SHEETS = 20;
+
 export function countToolRounds(messages: ChatMessage[]): number {
-  let n = 0;
+  let rounds = 0;
+  let sheets = 0;
+  const failed = new Set<string>();
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (m.role === 'user') break;
-    if (m.role === 'assistant' && m.tool_calls?.length) n++;
+    if (m.role === 'tool' && /^\s*\{\s*"ok"\s*:\s*false/.test(m.content)) failed.add(m.tool_call_id);
+    if (m.role !== 'assistant' || !m.tool_calls?.length) continue;
+    const onlySheets = m.tool_calls.every((c) => c.name === 'insert_blocks' && c.arguments?.frame === 'new' && !failed.has(c.id));
+    if (onlySheets && sheets + m.tool_calls.length <= MAX_SHEETS) sheets += m.tool_calls.length;
+    else rounds++;
   }
-  return n;
+  return rounds;
 }
 
 function toolMessage(call: ToolCall, result: unknown): ToolMessage {

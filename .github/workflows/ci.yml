@@ -69,6 +69,11 @@ jobs:
           CHROMIUM_PATH: /usr/bin/google-chrome
         run: pnpm e2e:look
 
+      - name: End-to-end test (writing into the frames of a template, simulated Euro-Office)
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: pnpm e2e:frames
+
       - name: Server Docker image builds
         run: docker build -f apps/server/Dockerfile -t worksheet-assistant-server:ci .
 
