@@ -319,7 +319,7 @@
       if (at) {
         // The cursor is in the frame of a template.
         var end = Frames.end(at.frame);
-        var content = Frames.open(at.frame);
+        var content = Frames.open(at.frame, at.index >= end);
         if (at.index < end) content.AddElement(at.index + 1, para);
         else {
           content.AddElement(end, para);

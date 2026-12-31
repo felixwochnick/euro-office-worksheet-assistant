@@ -111,12 +111,20 @@
     }
     function isBlank(frame) { return elementsOf(frame.content).every(isBlankParagraph); }
     function textIn(frame) { return elementsOf(frame.content).map(textOf).join(' ').replace(/\s+/g, ' ').trim(); }
-    /** Empty paragraphs at the end: they keep a frame open that has no height of its own. */
+    /** A frame that only the empty paragraphs in it keep open. */
+    function heldOpen(frame) { return frame.kind === 'cell' && fixedHeight(frame.el, frame.row) < page().height / 3; }
+    /**
+     * Number of elements up to the end of the content. Empty paragraphs after it are not content: they keep the frame open, or
+     * somebody pressed Enter. Room that the assistant left (to draw in, below a table) is: its paragraphs have no distance after them.
+     */
     function endOf(frame) {
+      if (isBlank(frame)) return 0;
+      var held = heldOpen(frame);
       var els = elementsOf(frame.content);
-      while (els.length && isBlankParagraph(els[els.length - 1])) els.pop();
+      while (isBlankParagraph(els[els.length - 1]) && (held || !leftFree(els[els.length - 1]))) els.pop();
       return els.length;
     }
+    function leftFree(p) { return attempt(function () { return p.Paragraph.Pr.Spacing.After === 0; }, false); }
     /** Text of an element beside its frames. */
     function head(el) {
       if (typeOf(el) !== 'table') return textOf(el);
@@ -133,16 +141,41 @@
     }
 
     /**
+     * Room on the page below a table with frames, as it is while nothing is too much in them. null: nothing is, the pages
+     * of the elements below tell what belongs to the sheet.
+     */
+    function roomBelow(el) {
+      if (typeOf(el) !== 'table') return null;
+      var tooMuch = false;
+      var height = 0;
+      for (var r = 0; r < el.GetRowsCount(); r++) {
+        var fixed = fixedHeight(el, r);
+        var shown = rowHeight(el, r);
+        if (fixed >= page().height / 3 && shown > fixed + 1) { tooMuch = true; shown = fixed; }
+        height += shown;
+      }
+      return tooMuch ? page().bottom - topOfRow(el, 0) - height : null;
+    }
+    function heightOf(el) {
+      return attempt(function () { return inner(el).Pages.reduce(function (sum, _, n) { var b = inner(el).GetPageBounds(n); return sum + b.Bottom - b.Top; }, 0); }, Infinity);
+    }
+    /**
      * The elements of the sheet that a frame is on: { from, to, frames }. From the beginning of its page, with what the
      * teacher wrote below the frame on this page.
      */
     function sheetOf(frame) {
       var on = firstPage(frame.el);
       function here(n) { var el = doc.GetElement(n); return !!el && on !== null && firstPage(el) === on; }
+      var room = roomBelow(frame.el);
+      function below(n) {
+        if (room === null) return here(n);
+        if (doc.GetElement(n)) room -= heightOf(doc.GetElement(n));
+        return !!doc.GetElement(n) && room > -1;
+      }
       var from = frame.index;
       var to = frame.index;
       while (from > 0 && here(from - 1) && !startsPage(doc.GetElement(from)) && !startsPage(doc.GetElement(from - 1))) from--;
-      for (var n = to + 1; here(n) && !startsPage(doc.GetElement(n)); n++) if (!isBlankParagraph(doc.GetElement(n))) to = n;
+      for (var n = to + 1; below(n) && !startsPage(doc.GetElement(n)); n++) if (!isBlankParagraph(doc.GetElement(n))) to = n;
       return { from: from, to: to, frames: list().filter(function (f) { return f.index >= from && f.index <= to; }) };
     }
     /** Text of the sheet beside its frames: the line for name, date and subject. */
@@ -178,7 +211,7 @@
       var m = distances(frame, empty || isBlank(frame));
       return (frame.kind === 'shape' ? shapeArea(frame).width : cellWidth(frame.api)) - m[0] - m[2];
     }
-    function heightOf(frame) {
+    function heightFor(frame) {
       var m = distances(frame, isBlank(frame));
       return (frame.kind === 'shape' ? shapeArea(frame).height : heightToKeep(frame.el, frame.row)) - m[1] - m[3];
     }
@@ -194,7 +227,7 @@
     }
     /** { widthMm, heightMm, usedMm, freeMm, tooMuchFrom (first element that does not fit, or null) }; freeMm < 0: too much. */
     function space(frame) {
-      var res = { widthMm: round(widthOf(frame)), heightMm: round(heightOf(frame)), usedMm: 0, freeMm: null, tooMuchFrom: null };
+      var res = { widthMm: round(widthOf(frame)), heightMm: round(heightFor(frame)), usedMm: 0, freeMm: null, tooMuchFrom: null };
       var end = endOf(frame);
       if (end) {
         var used = bottomOf(frame, frame.content.GetElement(end - 1));
@@ -306,15 +339,20 @@
     function heightToKeep(table, r) {
       var fixed = fixedHeight(table, r);
       if (fixed >= page().height / 3) return fixed;
-      var top = attempt(function () { var y = table.Table.RowsInfo[r].Y; return y[Object.keys(y)[0]]; }, null);
+      var top = topOfRow(table, r);
       return Math.min(rowHeight(table, r), top === null ? Infinity : page().bottom - top) - 1;
     }
+    function topOfRow(table, r) { return attempt(function () { var y = table.Table.RowsInfo[r].Y; return y[Object.keys(y)[0]]; }, null); }
     function keepHeight(table, r, height) { if (fixedHeight(table, r) !== height) setRowHeight(table, r, height); }
 
-    /** Prepares a frame for writing and returns its content. */
-    function open(frame) {
+    /**
+     * Prepares a frame for writing and returns its content. Empty paragraphs at the end go when they have kept the frame open,
+     * or when something is written in their place (atEnd).
+     */
+    function open(frame, atEnd) {
       var blank = isBlank(frame);
       var end = endOf(frame);
+      var held = heldOpen(frame);
       var m = distances(frame, blank);
       if (frame.kind === 'shape') {
         frame.content = frame.api.GetDocContent();
@@ -326,7 +364,7 @@
         keepHeight(frame.el, frame.row, heightToKeep(frame.el, frame.row));
         if (blank) attempt(function () { frame.api.SetCellMarginLeft(Math.round(m[0] * TWIPS)); frame.api.SetCellMarginRight(Math.round(m[2] * TWIPS)); });
       }
-      removeAfter(frame.content, end);
+      if (blank || held || atEnd) removeAfter(frame.content, end);
       return frame.content;
     }
 
@@ -344,7 +382,8 @@
         } else if (f.content) empty(shapesOf(el)[f.drawing].GetDocContent());
       });
       function empty(content) {
-        var kept = elementsOf(content).filter(isBlankParagraph)[0];
+        var blanks = elementsOf(content).filter(isBlankParagraph);
+        var kept = blanks.filter(function (p) { return !leftFree(p); })[0] || blanks[0];
         if (kept) { for (var k = content.GetElementsCount() - 1; k >= 0; k--) if (content.GetElement(k).Paragraph !== kept.Paragraph) content.RemoveElement(k); }
         else removeAfter(content, 0);
       }

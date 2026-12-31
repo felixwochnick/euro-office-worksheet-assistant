@@ -137,12 +137,26 @@ for (const template of TEMPLATES) {
     step('one undo takes back the whole new sheet');
 
     // Too much for the frame: reported, never hidden
+    const kinds = (outline) => outline.elements.map((e) => (e.frames ? 'frame' : e.type === 'table' ? 'top line' : e.text)).filter(Boolean);
     const much = await s.tool('insert_blocks', { frame: 2, position: 'end', blocks: Array.from({ length: 9 }, (_, i) => task(`Schreibe Satz ${i + 1} ab.`, 3)).flat() });
     assert.match(much.overflow || '', /TOO MUCH/);
-    const crowded = framesOf(await s.outline())[1];
-    await s.tool('delete_elements', { frame: 2, from: before.elements.flatMap((e) => e.frames || [])[1].total_elements, to: crowded.total_elements - 1 });
+    await s.tool('insert_blocks', { frame: 'new', after_frame: 2, position: 'end', blocks: task('Dazwischen.') });
+    const sheet = kinds(start);
+    assert.deepEqual(kinds(await s.outline()), Array(SHEETS + 1).fill(sheet).flat(), 'every sheet keeps what stands below its frame');
+    await s.tool('delete_elements', { frame: 0, from: (await s.outline()).elements.findIndex((e) => e.frames?.[0].number === 3) });
+    await s.tool('delete_elements', { frame: 2, from: framesOf(before)[1].total_elements, to: much.last_index });
+    assert.deepEqual(kinds(await s.outline()), Array(SHEETS).fill(sheet).flat());
     assert.equal(await s.pages(template + '-after'), SHEETS, 'back on one page');
     step('too much content is reported and can be taken out again');
+
+    // Room to draw in is content, not the empty rest of the frame
+    const room = await s.tool('insert_blocks', { frame: 4, position: 'end', blocks: [...task('Male eine Uhr.', 1), { type: 'spacer', lines: 5 }] });
+    const inFour = async () => framesOf(await s.outline())[3];
+    const full = await inFour();
+    assert.equal(full.total_elements, room.last_index + 1);
+    const again = await s.tool('replace_elements', { frame: 4, from: 0, to: 0, blocks: [{ type: 'title', text: 'Blatt 4' }] });
+    assert.deepEqual([(await inFour()).total_elements, again.free_mm], [full.total_elements, room.free_mm]);
+    step('room to draw in stays when something else is changed');
 
     // Changing and deleting
     const refused = await s.run('replace_elements', { from: 0, to: 0, blocks: task('Falsch.') });
@@ -168,11 +182,11 @@ for (const template of TEMPLATES) {
     }
     assert.ok(saved.length > count, 'the document was saved');
     await s.page.close();
-    const again = await open(path.basename(saved.at(-1).file));
-    const reopened = await again.outline();
+    const second = await open(path.basename(saved.at(-1).file));
+    const reopened = await second.outline();
     assert.deepEqual(framesOf(reopened).map(textOf), framesOf(last).map(textOf));
-    assert.equal(await again.pages(template + '-reopened'), SHEETS - 1);
-    await again.page.close();
+    assert.equal(await second.pages(template + '-reopened'), SHEETS - 1);
+    await second.page.close();
     step('saved and opened again: same sheets, same pages');
   } catch (err) {
     console.error(`FAILED - ${template}`, err);

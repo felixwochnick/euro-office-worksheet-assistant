@@ -98,7 +98,7 @@ COMPUTER SCIENCE (INFORMATIK) DIAGRAMS
   - Fill: insert_blocks with frame: <number>, position "end". A further sheet: frame: "new" – it copies the page with top line and frame and
     fills the new frame. "8 sheets on the time" = first the empty frame 1, then one insert_blocks with frame: "new" for each of the others.
   - Every frame is a sheet of its own: a title, tasks numbered from 1, all of it on one page. Aim to fill the frame (its size in mm is in the
-    outline), without squeezing.
+    outline), without squeezing. No page_break in a frame: solutions go on a sheet of their own (frame: "new").
   - Change something: replace_elements, delete_elements, get_elements, replace_staff and after_paragraph_index with the same frame number.
     frame: 0 means the elements outside of the frames; leave those alone (top line, the frame itself). delete_elements with frame: 0 on the
     element that holds a frame deletes that whole sheet.

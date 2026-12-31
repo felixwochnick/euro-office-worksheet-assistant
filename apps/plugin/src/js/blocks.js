@@ -429,6 +429,7 @@
         var from = Number(req.from);
         var to = req.to == null ? from : Number(req.to);
         if (frame && !count) return fail('Frame ' + frame.number + ' is empty.');
+        if (frame && to < box.GetElementsCount()) to = Math.min(to, count - 1); // only empty paragraphs come after the content
         if (!(from >= 0 && to >= from && to < count)) return fail('range ' + from + '..' + to + ' is out of range (0..' + (count - 1) + ')' + (frame ? ' in frame ' + frame.number : ''));
         var sheets = frame ? [] : Frames.list();
         if (req.op === 'delete') {
@@ -486,7 +487,7 @@
       }
       if (frame) {
         if (where.isNew) frame = Frames.newSheet(frame);
-        box = Frames.open(frame);
+        box = Frames.open(frame, insertAt === count);
         if (!count) dropEmpty = 0; // an empty frame has one empty paragraph
       }
       // Next to a table that is already there, see buildAll.
@@ -1204,6 +1205,9 @@
     return docInfo(opts.target).then(function (i) {
       info = i;
       if (info.error) return { error: info.error };
+      if (info.frame && blocks.some(function (b) { return b && b.type === 'page_break'; })) {
+        return { error: 'Nothing was changed: a page_break would tear the frame apart. Put what comes after it on another sheet: insert_blocks with frame: "new".' };
+      }
       return loadPictures(blocks, settings).then(function () { return isOurs(info.theme) ? null : design(); }).then(layOut);
     });
     function layOut(look) {
