@@ -338,11 +338,11 @@
     if (!frame) return out;
     out.frame = frame.number;
     out.frames = frame.frames;
-    if (frame.free_mm === null) return out;
+    if (frame.free_mm == null) return out;
     out.free_mm = frame.free_mm;
     if (frame.free_mm < -1) {
       out.overflow = 'TOO MUCH: the content is ' + Math.ceil(-frame.free_mm) + ' mm higher than frame ' + frame.number +
-        (frame.too_much_from === null ? '' : ', element ' + frame.too_much_from + ' of the frame and what follows do not fit') + '. Correct this now. Only a few mm: make ' +
+        (frame.too_much_from == null ? '' : ', element ' + frame.too_much_from + ' of the frame and what follows do not fit') + '. Correct this now. Only a few mm: make ' +
         'pictures, tables or writing lines a little smaller. More: delete the last tasks from this frame and insert them on a new sheet (frame: "new", ' +
         'after_frame: ' + frame.number + '). Never make the font smaller.';
     }

@@ -76,9 +76,11 @@ for (const template of TEMPLATES) {
     step(`one empty frame of ${frames[0].width_mm} × ${frames[0].height_mm} mm`);
 
     // The first sheet goes into the frame although nothing says so, the others are copies with their own top line
-    const first = await s.tool('insert_blocks', { position: 'end', blocks: [{ type: 'title', text: 'Blatt 1' }, ...task('Lies die Uhrzeit ab.')] });
+    const box = { type: 'box', title: 'Merke', text: 'Es gilt \\(\\frac{60}{2}=30\\).' };
+    const first = await s.tool('insert_blocks', { position: 'end', blocks: [{ type: 'title', text: 'Blatt 1' }, ...task('Lies die Uhrzeit ab.'), box] });
     assert.equal(first.frame, 1);
     assert.ok(!first.overflow, first.overflow);
+    assert.equal(first.free_mm, framesOf(await s.outline())[0].free_mm, 'measured with the fonts of the content');
     for (let n = 2; n <= SHEETS; n++) {
       const next = await s.tool('insert_blocks', {
         frame: 'new', position: 'end',
@@ -95,6 +97,16 @@ for (const template of TEMPLATES) {
       return Api.GetDocument().Search('Name: ____').length;
     });
     assert.equal(names, SHEETS, 'every sheet has the top line');
+    const outside = await s.command(function () {
+      var doc = Api.GetDocument();
+      var texts = [];
+      for (var i = 0; i < doc.GetElementsCount(); i++) {
+        var element = doc.GetElement(i);
+        if (element.GetClassType() === 'paragraph') texts.push(element.GetText().trim());
+      }
+      return texts.filter(function (t) { return t && t !== 'Viel Erfolg!'; });
+    });
+    assert.deepEqual(outside, [], 'nothing beside the frames, no equation either');
     step(`${SHEETS} sheets on ${SHEETS} pages, each with top line and frame`);
 
     const check = await s.tool('check_worksheet', { max_pages: SHEETS });
@@ -103,9 +115,7 @@ for (const template of TEMPLATES) {
 
     // The cursor in a frame
     await s.command(function () {
-      var body = Api.GetDocument().GetElement(0);
-      var hits = Api.GetDocument().Search('Blatt 3');
-      if (body) hits[0].Select();
+      Api.GetDocument().Search('Blatt 3')[0].Select();
       return true;
     });
     assert.equal((await s.outline()).cursor_frame?.frame, 3, 'the cursor is in frame 3');

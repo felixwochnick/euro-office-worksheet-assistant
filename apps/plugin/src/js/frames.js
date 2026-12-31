@@ -358,8 +358,8 @@
     }
 
     /**
-     * After writing: no empty page because of an empty paragraph below a frame that fills its page. Returns what the AI is told:
-     * { number, frames, free_mm, too_much_from }
+     * After writing: no empty page because of an empty paragraph below a frame that fills its page. Returns where the
+     * content is now: { number, frames }. The space is measured later, see cmdFrameSpace in blocks.js.
      */
     function finish(frame) {
       var count = frame.content.GetElementsCount();
@@ -372,8 +372,7 @@
       });
       doc.GetPageCount();
       var now = list().filter(function (f) { return f.index === frame.index && f.row === frame.row && f.cell === frame.cell && f.drawing === frame.drawing; })[0];
-      var s = now ? space(now) : {};
-      return { number: now ? now.number : frame.number, frames: frames.length, free_mm: s.freeMm === undefined ? null : s.freeMm, too_much_from: s.tooMuchFrom == null ? null : s.tooMuchFrom };
+      return { number: now ? now.number : frame.number, frames: frames.length };
     }
 
     /** After deleting a sheet: the page break before it is not needed any more. at = where it was. */

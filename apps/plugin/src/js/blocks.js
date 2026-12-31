@@ -321,13 +321,20 @@
         } catch (e) { warnings.push('math search: ' + String((e && e.message) || e)); }
       });
       var ok = 0;
+      var inner = doc.Document;
       for (var i = found.length - 1; i >= 0; i--) {
         try {
           found[i].range.Select();
+          // The editor drops the selection before it adds the equation. In a text box that also leaves the box, and
+          // the equation would end up in the paragraph that holds it.
+          var inBox = inner && inner.GetDocPosType && inner.GetDocPosType() === 3;
+          if (inBox) inner.RemoveSelection = function () {};
           if (doc.AddMathEquation(found[i].m.latex, 'latex')) ok++;
           else warnings.push('math: could not convert "' + found[i].m.latex + '"');
         } catch (e) {
           warnings.push('math: ' + String((e && e.message) || e));
+        } finally {
+          if (inBox) delete inner.RemoveSelection; // back to the method of the class
         }
       }
       try { doc.RemoveSelection(); } catch (e) {}
@@ -943,6 +950,16 @@
     walk(doc, null, false);
     return res;
   }
+
+  /**
+   * How full the frame Asc.scope.frame is. A command of its own after the one that writes: the editor loads new fonts
+   * (equations, school fonts) only when a command has ended, and until then it lays out with other ones.
+   */
+  function cmdFrameSpace() {
+    Api.GetDocument().GetPageCount(); // lays out the document
+    var frame = Frames.list()[Asc.scope.frame - 1];
+    return frame ? Frames.space(frame) : null;
+  }
   /* eslint-enable no-undef */
 
   // ---------------------------------------------------------------------------
@@ -1230,7 +1247,13 @@
     Object.keys(req).forEach(function (k) { copy[k] = req[k]; });
     copy.token = token();
     return command('build', cmdBuild, { req: copy }, true).then(function (r) {
-      return r || { ok: false, error: 'no answer from the editor' };
+      if (!r) return { ok: false, error: 'no answer from the editor' };
+      if (!r.ok || !r.frame) return r;
+      return command('frameSpace', cmdFrameSpace, { frame: r.frame.number }, false).catch(function () { return null; }).then(function (space) {
+        r.frame.free_mm = space ? space.freeMm : null;
+        r.frame.too_much_from = space ? space.tooMuchFrom : null;
+        return r;
+      });
     });
   }
 
@@ -1504,6 +1527,6 @@
     checkData: checkData,
     setupPage: setupPage,
     renderPreview: renderPreview,
-    _commands: { build: cmdBuild, getElements: cmdGetElements, docInfo: cmdDocInfo, sample: cmdSample }
+    _commands: { build: cmdBuild, getElements: cmdGetElements, docInfo: cmdDocInfo, sample: cmdSample, frameSpace: cmdFrameSpace }
   };
 })(window);
