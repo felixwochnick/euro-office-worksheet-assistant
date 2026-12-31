@@ -10,6 +10,7 @@
  *        ?lang=en          language of the editor (default de)
  *   GET  /files/current    the current version of the document (downloaded by the Document Server)
  *   GET  /reset            start again from files/worksheet.docx with a new document key
+ *        ?file=Name.docx   from another file of files/ or a saved one
  *   POST /callback         save callback; saved versions go to dev/eurooffice/out/
  *   GET  /forcesave        ask the Document Server to save now (CommandService)
  *   GET  /saved            JSON list of saved files
@@ -137,7 +138,10 @@ http
         });
         res.writeHead(200, { 'content-type': 'application/json' }).end(await r.text());
       } else if (req.method === 'GET' && url.pathname === '/reset') {
-        currentFile = original;
+        const name = path.basename(url.searchParams.get('file') || path.basename(original));
+        const file = [path.join(here, 'files', name), path.join(outDir, name)].find((f) => fs.existsSync(f));
+        if (!file) return res.writeHead(404).end();
+        currentFile = file;
         docKey = newKey();
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ key: docKey }));
       } else if (req.method === 'GET' && url.pathname === '/saved') {
