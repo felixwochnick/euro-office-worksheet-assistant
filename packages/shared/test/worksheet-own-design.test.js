@@ -346,3 +346,42 @@ test('the look stays known after the old content was deleted', () => {
   const letterhead = own.derive(sample([p('')], { header: 'Musterschule' }));
   assert.equal(own.merge(none, letterhead).own, false, 'the user wanted another header');
 });
+
+/** The template of a teacher: a line for the name above a large frame. head: its format, mark: the one of the empty frame. */
+function template({ head = { ...BODY, font: 'Arial', size: 16 }, mark = { ...BODY, font: 'Calibri', size: 11 }, inside = [], border = '#000000' } = {}) {
+  const cells = ['Name:', 'Datum:', 'HSU'].map((t) => p([run(t, head)], { inTable: true }));
+  const frame = inside.length ? inside : [p([], { mark })];
+  return sample([...cells, ...frame.map((x, i) => ({ ...x, index: i, frame: 1 }))], {
+    defaults: { font: 'Calibri', size: 11 }, frame: { head: 'Name: | Datum: | HSU', border: { color: border, size: 4 } },
+  });
+}
+
+test('frame: a template with a frame is an own design, the line above it has the field for the name', () => {
+  const d = own.derive(template());
+  assert.equal(d.own, true);
+  assert.equal(d.nameIn, 'header');
+  assert.equal(d.accent, null);
+  assert.equal(own.derive(template({ border: '#c00000' })).accent, '#c00000');
+  const text = own.describe(d);
+  assert.match(text, /a frame for the content of each sheet, above it the line "Name: \| Datum: \| HSU"/);
+  assert.match(text, /no name_line \(the top of the sheet has the field\)/);
+  assert.match(text, /text in Arial 16 pt/);
+});
+
+test('frame: font of the text – what is in the frame, else what was chosen for it, else the one of the line above', () => {
+  const font = (d) => [d.font, d.size];
+  assert.deepEqual(font(own.derive(template())), ['Arial', 16]);
+  assert.deepEqual(font(own.derive(template({ mark: { ...BODY, font: 'Verdana', size: 14 } }))), ['Verdana', 14]);
+  assert.deepEqual(font(own.derive(template({ inside: [p([run('Der Igel lebt im Garten.', { ...BODY, font: 'Verdana', size: 13 })])] }))), ['Verdana', 13]);
+  // small print or a huge line above the frame says nothing about the size of the text
+  assert.deepEqual(font(own.derive(template({ head: { ...BODY, font: 'Arial', size: 9 } }))), ['Arial', null]);
+  assert.deepEqual(font(own.derive(template({ head: { ...BODY, font: 'Arial', size: 28 } }))), ['Arial', null]);
+});
+
+test('frame: tasks in tables of different frames are told apart', () => {
+  // the same index in two frames: a table of points next to a table with the tasks
+  const points = ['Aufgabe 1', 'Aufgabe 2'].map((t) => ({ ...p([run(t)], { inTable: true }), index: 3, frame: 1 }));
+  const tasks = [1, 2].map((n) => ({ ...task(n, 'Schreibe einen Satz über den Igel.'), inTable: true, index: 3, frame: 2 }));
+  const s = sample([...points, ...tasks], { frame: { head: '', border: null } });
+  assert.deepEqual(own.outline(s).tasks.map((t) => t.paragraph.frame), [2, 2]);
+});

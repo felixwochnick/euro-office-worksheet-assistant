@@ -7,8 +7,8 @@
  *   cmdBuild (runs inside the editor, builder API) --> paragraphs, tables, images, equations
  *
  * All functions passed to callCommand are self-contained (they run inside the editor and
- * only see Asc.scope). Microsoft Word has no such commands: word-editor.js answers the same requests
- * (MusicEditor.run) with Word's own document format.
+ * only see Asc.scope and `Frames`, the frames of a template, see frames.js). Microsoft Word has no such commands:
+ * word-editor.js answers the same requests (MusicEditor.run) with Word's own document format.
  */
 (function (window) {
   'use strict';
@@ -22,6 +22,8 @@
    *   { op: 'replace', from, to, elements, theme?, lang?, token }
    *   { op: 'delete',  from, to }
    *   { op: 'setup_page', page: { width, height, portrait, margins, columns }, header?, footer?, theme?, lang?, mark? }
+   * insert, replace and delete can have frame: the number of a frame, then positions and indexes count inside of it; for
+   * insert also 'new' (another sheet, after the one of after_frame or the last one) and 0 (outside of the frames).
    * mark: how to recognise the header and footer of the assistant later (WorksheetOwnDesign.fingerprint).
    * Images in the elements arrive rasterised: run.image = { dataUrl, wEmu, hEmu, alt }.
    */
@@ -29,7 +31,9 @@
     // Runs inside the editor (callCommand serialises this function): no access to variables outside it.
     var req = Asc.scope.req;
     var doc = Api.GetDocument();
-    var count = doc.GetElementsCount();
+    var frame = null; // the content goes into this frame …
+    var box = doc;    // … or into the document
+    var count = 0;    // elements in there
     var token = String(req.token || '0').replace(/[^0-9a-z]/gi, '').slice(0, 12);
     var numberings = {};
     var maths = [];
@@ -42,35 +46,8 @@
       var n = parseInt(m[1], 16);
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
-    function norm(s) {
-      return String(s || '').toLowerCase().replace(/[\s\u00a0]+/g, ' ').replace(/[\s:.\-–—)]+$/, '').trim();
-    }
     function textOf(el) {
-      try { return String(el.GetText ? el.GetText() : '').replace(/[\r\n]+$/, ''); } catch (e) { return ''; }
-    }
-    function describe(drawing) {
-      try { if (drawing.GetDescription) { var d = drawing.GetDescription(); if (d) return String(d); } } catch (e) {}
-      try {
-        var pd = drawing.getParaDrawing ? drawing.getParaDrawing() : (drawing.Drawing && drawing.Drawing.parent);
-        if (pd && pd.docPr && pd.docPr.descr) return String(pd.docPr.descr);
-      } catch (e) {}
-      return null;
-    }
-    function taskNumberOf(el) {
-      try {
-        var ds = el.GetAllDrawingObjects ? el.GetAllDrawingObjects() : [];
-        for (var i = 0; i < ds.length; i++) {
-          var d = describe(ds[i]);
-          var k = d ? d.indexOf('WSTASK ') : -1;
-          if (k !== -1) return String(JSON.parse(d.slice(k + 7)).number);
-        }
-      } catch (e) {}
-      return null;
-    }
-    function isHeading(p) {
-      try { var st = p.GetStyle ? p.GetStyle() : null; if (st && /^(heading|überschrift|title|titel)/i.test(st.GetName())) return true; } catch (e) {}
-      try { if (p.GetOutlineLvl) { var o = p.GetOutlineLvl(); if (typeof o === 'number' && o >= 0 && o < 9) return true; } } catch (e) {}
-      return false;
+      try { return String(el.GetText ? el.GetText() : '').replace(/[\r\n\t]+$/, ''); } catch (e) { return ''; }
     }
     function isEmptyParagraph(el) {
       try {
@@ -213,7 +190,7 @@
     // content. So every table gets an absolute width in twips, a fixed layout and explicit cell and grid widths.
     var TEXT_WIDTH_FALLBACK = 9070; // 16 cm: A4 with common margins
     var DEFAULT_CELL_MARGIN = 108; // 0.19 cm, left and right, when the table sets none
-    var textWidthCache = null;
+    var textWidthCache = null; // set for a frame: its width
     function textWidth() {
       if (textWidthCache) return textWidthCache;
       var w = 0;
@@ -380,6 +357,24 @@
       return count - 1;
     }
 
+    /** After writing into a frame: what the AI needs to know about it. */
+    function done(res, isNew) {
+      if (!frame) return res;
+      res.frame = Frames.finish(frame);
+      var empty = isNew ? Frames.list().filter(Frames.isBlank).map(function (f) { return f.number; }) : [];
+      if (empty.length) warnings.push('Still empty: frame ' + empty.join(', ') + '. Fill it with replace or insert (frame: ' + empty[0] + ') or delete its sheet.');
+      return res;
+    }
+    /** Refused: the template of the teacher would be replaced, or nothing of it would be left to copy. */
+    function guard(from, to) {
+      var frames = Frames.list();
+      var hit = frames.filter(function (f) { return f.index >= from && f.index <= to; });
+      if (!hit.length || (req.op === 'delete' && hit[hit.length - 1].number - hit[0].number + 1 < frames.length)) return null;
+      var n = hit[0].number;
+      return 'Nothing was changed: element ' + hit[0].index + ' holds frame ' + n + ' of the teacher. To change what is in it, pass frame: ' + n +
+        ' (from and to then count inside of the frame).' + (req.op === 'delete' ? ' The last sheet of the template cannot be deleted.' : '');
+    }
+
     function setupPage() {
       var sections = [];
       try { sections = doc.GetSections ? doc.GetSections() : []; } catch (e) {}
@@ -414,19 +409,41 @@
     try {
       if (req.op === 'setup_page') return setupPage();
 
+      var where = Frames.target(req);
+      if (where.error) return fail(where.error);
+      frame = where.frame;
+      if (frame) {
+        box = frame.content; // null for a shape without text
+        textWidthCache = Math.round(Frames.width(frame, where.isNew) * 1440 / 25.4);
+      }
+      count = !frame ? doc.GetElementsCount() : where.isNew ? 0 : Frames.end(frame);
+
       if (req.op === 'delete' || req.op === 'replace') {
         var from = Number(req.from);
         var to = req.to == null ? from : Number(req.to);
-        if (!(from >= 0 && to >= from && to < count)) return fail('range ' + from + '..' + to + ' is out of range (0..' + (count - 1) + ')');
+        if (frame && !count) return fail('Frame ' + frame.number + ' is empty.');
+        if (!(from >= 0 && to >= from && to < count)) return fail('range ' + from + '..' + to + ' is out of range (0..' + (count - 1) + ')' + (frame ? ' in frame ' + frame.number : ''));
+        var sheets = frame ? [] : Frames.list();
+        if (req.op === 'delete') {
+          // Without its frame, the line above it would be left on a page of its own.
+          sheets.filter(function (f) { return f.index >= from && f.index <= to; }).map(Frames.sheetOf).forEach(function (s) { from = Math.min(from, s.from); to = Math.max(to, s.to); });
+        }
+        var refused = frame ? null : guard(from, to);
+        if (refused) return fail(refused);
         var removed = [];
-        for (var x = from; x <= to; x++) removed.push(textOf(doc.GetElement(x)).slice(0, 80));
+        for (var x = from; x <= to; x++) {
+          var content = sheets.filter(function (f) { return f.index === x; }).map(function (f) { return 'sheet with frame ' + f.number + ': ' + Frames.text(f); });
+          removed.push((content.join(' ') || textOf(box.GetElement(x))).slice(0, 80));
+        }
         var els = req.op === 'replace' ? buildAll(req.elements || []) : [];
         if (req.op === 'delete' && from === 0 && to === count - 1) els = [Api.CreateParagraph()]; // a document needs one element
-        for (var a = 0; a < els.length; a++) doc.AddElement(to + 1 + a, els[a]);
-        for (var d = to; d >= from; d--) doc.RemoveElement(d);
+        if (frame) box = Frames.open(frame);
+        for (var a = 0; a < els.length; a++) box.AddElement(to + 1 + a, els[a]);
+        for (var d = to; d >= from; d--) box.RemoveElement(d);
+        if (req.op === 'delete' && !frame) Frames.closeGap(from);
         var mathInfo = convertMath();
         if (req.op === 'replace') rememberTheme();
-        return { ok: true, op: req.op, first_index: els.length ? from : null, last_index: els.length ? from + els.length - 1 : null, count: els.length, removed: removed, math: mathInfo, warnings: warnings };
+        return done({ ok: true, op: req.op, first_index: els.length ? from : null, last_index: els.length ? from + els.length - 1 : null, count: els.length, removed: removed, math: mathInfo, warnings: warnings });
       }
 
       // insert
@@ -440,24 +457,16 @@
         if (!(target >= 0 && target < count)) return fail('after_paragraph_index ' + target + ' is out of range (0..' + (count - 1) + ')');
         insertAt = target + 1;
       } else if (pos && typeof pos === 'object' && pos.after_heading) {
-        var needle = norm(pos.after_heading);
-        var taskNeedle = /^(?:aufgabe|task|übung|exercise|nr\.?)\s*(\S+)$/i.exec(needle);
-        var best = null;
-        var bestScore = 0;
-        for (var i2 = 0; i2 < count; i2++) {
-          var el = doc.GetElement(i2);
-          if (!el || !el.GetClassType || el.GetClassType() !== 'paragraph') continue;
-          var tt = norm(textOf(el));
-          var score = 0;
-          if (taskNeedle) { var tn = taskNumberOf(el); if (tn !== null && norm(tn) === norm(taskNeedle[1])) score = 7; }
-          if (!score && tt && needle) score = tt === needle ? 3 : tt.indexOf(needle) === 0 ? 2 : tt.indexOf(needle) !== -1 ? 1 : 0;
-          if (score && score < 7 && isHeading(el)) score += 3;
-          if (score > bestScore) { best = i2; bestScore = score; }
-        }
-        if (best === null) return fail('No paragraph matching "' + pos.after_heading + '" found');
-        insertAt = best + 1;
+        var best = where.isNew ? null : Frames.find(box, pos.after_heading);
+        if (!best) return fail('No paragraph matching "' + pos.after_heading + '" found' + (frame ? ' in frame ' + frame.number : ''));
+        insertAt = best.index + 1;
       } else if (pos === 'start') {
         insertAt = 0;
+      } else if (frame) {
+        // at the cursor, or at the end: the empty paragraphs there are gone when the frame is open
+        var here = pos === 'end' || where.isNew ? null : Frames.cursor();
+        insertAt = here && here.frame.number === frame.number && here.index < count ? here.index : count;
+        if (insertAt < count) { if (isEmptyParagraph(box.GetElement(insertAt))) dropEmpty = insertAt; else insertAt++; }
       } else if (pos === 'end') {
         // before a trailing empty paragraph, if there is one
         insertAt = count > 0 && isEmptyParagraph(doc.GetElement(count - 1)) ? count - 1 : count;
@@ -468,19 +477,27 @@
         if (cur >= 0 && cur < count && isEmptyParagraph(doc.GetElement(cur))) { insertAt = cur; dropEmpty = cur; }
         else insertAt = Math.min(count, cur + 1);
       }
-      for (var k2 = 0; k2 < elements.length; k2++) doc.AddElement(insertAt + k2, elements[k2]);
-      if (dropEmpty >= 0) { try { doc.RemoveElement(dropEmpty + elements.length); } catch (e) {} }
+      if (frame) {
+        if (where.isNew) frame = Frames.newSheet(frame);
+        box = Frames.open(frame);
+        if (!count) dropEmpty = 0; // an empty frame has one empty paragraph
+      }
+      // Next to a table that is already there, see buildAll.
+      if (insertAt > 0 && box.GetElement(insertAt - 1).GetClassType() === 'table' && elements[0].GetClassType() === 'table') elements.unshift(Api.CreateParagraph());
+      for (var k2 = 0; k2 < elements.length; k2++) box.AddElement(insertAt + k2, elements[k2]);
+      if (dropEmpty >= 0) { try { box.RemoveElement(dropEmpty + elements.length); } catch (e) {} }
       var mi = convertMath();
       rememberTheme();
-      return { ok: true, op: 'insert', first_index: insertAt, last_index: insertAt + elements.length - 1, count: elements.length, math: mi, warnings: warnings };
+      return done({ ok: true, op: 'insert', first_index: insertAt, last_index: insertAt + elements.length - 1, count: elements.length, math: mi, warnings: warnings }, where.isNew);
     } catch (e) {
       return { ok: false, error: String((e && e.message) || e), warnings: warnings };
     }
   }
 
   /**
-   * Full content of top-level elements from..to (for editing), or – with Asc.scope.req.check –
-   * all elements with the information the worksheet check needs (pages, writing lines, tasks).
+   * Full content of the elements from..to of the document or of the frame Asc.scope.req.frame (for editing), or – with
+   * Asc.scope.req.check – all elements with the information the worksheet check needs (pages, writing lines, tasks) and
+   * frames: [{ number, width_mm, height_mm, free_mm, elements }]. An element that holds frames has their numbers in `frames`.
    */
   function cmdGetElements() {
     var req = Asc.scope.req || {};
@@ -496,7 +513,11 @@
         layout = { pages: pages, last_page_fill: null };
       } catch (e) {}
     }
-    var count = doc.GetElementsCount();
+    var frames = [];
+    try { frames = Frames.list(); } catch (e) {}
+    var frame = req.frame ? frames[Number(req.frame) - 1] : null;
+    if (req.frame && !frame) return { error: 'There is no frame ' + req.frame + ', ' + (frames.length ? 'the last one is ' + frames.length + '.' : 'this document has none.') };
+    var count = frame ? Frames.end(frame) : doc.GetElementsCount();
     var from = req.check ? 0 : Math.max(0, Number(req.from) || 0);
     var to = req.check ? count - 1 : Math.min(count - 1, req.to == null ? from : Number(req.to));
     var limit = req.check ? 600 : 60;
@@ -531,19 +552,20 @@
         return f;
       } catch (e) { return null; }
     }
-    for (var i = from; i <= to && out.length < limit; i++) {
-      var el = doc.GetElement(i);
-      if (!el) continue;
+    /** inside: the element is in a frame. */
+    function read(el, i, inside) {
       var type = el.GetClassType ? el.GetClassType() : 'unknown';
       var item = { index: i, type: type };
+      var held = inside ? [] : frames.filter(function (f) { return f.index === i; });
+      if (held.length) item.frames = held.map(function (f) { return f.number; });
       if (type === 'paragraph') {
-        item.text = textOf(el).slice(0, req.check ? 2000 : 4000);
+        item.text = held.length ? '' : textOf(el).slice(0, req.check ? 2000 : 4000);
         try { var st = el.GetStyle(); item.style = st ? st.GetName() : ''; } catch (e) {}
         var m = /^(heading|überschrift|title|titel)\s*(\d*)/i.exec(item.style || '');
         if (m) { item.is_heading = true; item.heading_level = m[2] ? parseInt(m[2], 10) : 1; }
         try { item.list_item = !!(el.GetNumbering && el.GetNumbering()); } catch (e) {}
         try {
-          var ds = el.GetAllDrawingObjects ? el.GetAllDrawingObjects() : [];
+          var ds = el.GetAllDrawingObjects && !held.length ? el.GetAllDrawingObjects() : []; // with the pictures in a text box
           if (ds.length) {
             item.has_image = true;
             for (var d = 0; d < ds.length; d++) {
@@ -559,6 +581,7 @@
         } catch (e) {}
         if (!item.text && !item.has_image) {
           item.empty = true;
+          if (item.frames) delete item.empty;
           try { var brd = el.Paragraph && el.Paragraph.Pr && el.Paragraph.Pr.Brd; if (brd && brd.Bottom && brd.Bottom.Value === 1) item.line = true; } catch (e) {}
         }
         if (!req.check) { var fmt = format(el); if (fmt) item.format = fmt; }
@@ -572,6 +595,7 @@
             var cells = [];
             var cc = row.GetCellsCount();
             for (var c = 0; c < cc && c < 12; c++) {
+              if (held.some(function (f) { return f.row === r && f.cell === c; })) continue; // read on its own
               var content = row.GetCell(c).GetContent();
               var parts = [];
               for (var e2 = 0; e2 < content.GetElementsCount(); e2++) {
@@ -595,7 +619,7 @@
       } else {
         item.text = textOf(el).slice(0, 4000);
       }
-      if (pageInfo) {
+      if (pageInfo && !inside) {
         try {
           var o = el.Paragraph || el.Table;
           var n = o.Pages ? o.Pages.length : 1;
@@ -615,7 +639,12 @@
           }
         } catch (e) {}
       }
-      out.push(item);
+      return item;
+    }
+    var box = frame ? frame.content : doc;
+    for (var i = from; i <= to && out.length < limit; i++) {
+      var one = box.GetElement(i);
+      if (one) out.push(read(one, i, !!frame));
     }
     if (layout && pageInfo) {
       var area = pageInfo.h - pageInfo.top - pageInfo.bottom;
@@ -623,10 +652,21 @@
     }
     var res = { total_elements: count, elements: out };
     if (layout) res.layout = layout;
+    if (req.check && frames.length) {
+      res.frames = frames.map(function (f) {
+        var space = Frames.space(f);
+        var inner = [];
+        for (var k = 0; k < Frames.end(f) && k < limit; k++) inner.push(read(f.content.GetElement(k), k, true));
+        return { number: f.number, width_mm: space.widthMm, height_mm: space.heightMm, free_mm: space.freeMm, elements: inner };
+      });
+    }
     return res;
   }
 
-  /** Theme, language and text width of the document (for laying out new content). */
+  /**
+   * Theme, language and text width of the document (for laying out new content). With Asc.scope.req (as for cmdBuild) the
+   * width of the frame that the content goes into, or { error } when it is not clear where it goes.
+   */
   function cmdDocInfo() {
     var doc = Api.GetDocument();
     var res = { theme: null, lang: null, textWidthMm: 170, pageHeightMm: 297, empty: false, count: 0 };
@@ -656,6 +696,14 @@
       }
       res.empty = empty;
     } catch (e) {}
+    if (Asc.scope.req) {
+      var where = Frames.target(Asc.scope.req);
+      if (where.error) res.error = where.error;
+      if (where.frame) {
+        res.frame = where.frame.number;
+        res.textWidthMm = Math.round(Frames.width(where.frame, where.isNew) * 10) / 10;
+      }
+    }
     return res;
   }
 
@@ -665,9 +713,11 @@
    * formats that were set directly, so this reads the editor's own objects; what a version does not have is left out.
    */
   function cmdSample() {
-    var MAX = 400;
     var doc = Api.GetDocument();
     var ld = doc.Document;
+    var frames = [];
+    try { frames = Frames.list(); } catch (e) {}
+    var MAX = frames.length ? 1500 : 400;
     var res = { theme: null, mine: null, header: null, footer: null, headerMedia: false, footerMedia: false, border: null, textWidthMm: 170, defaults: {}, paragraphs: [], tables: [] };
     function attempt(fn, otherwise) { try { var v = fn(); return v === undefined ? otherwise : v; } catch (e) { return otherwise; } }
     function twips(mm) { return Math.round(mm * 1440 / 25.4); }
@@ -687,8 +737,15 @@
       return {
         b: !!pr.Bold, i: !!pr.Italic, u: !!pr.Underline, size: pr.FontSize || null,
         color: attempt(function () { return hex(pr.GetSimpleTextColor(ld.GetTheme(), ld.GetColorMap())); }, hex(pr.Color)),
-        font: attempt(function () { return pr.RFonts.Ascii.Name; }, null) || attempt(function () { return pr.FontFamily.Name; }, null)
+        font: attempt(function () { return pr.RFonts.Ascii.Name; }, null) || themeFont(pr) || attempt(function () { return pr.FontFamily.Name; }, null)
       };
+    }
+    /** The font of the document's theme ("minorHAnsi"): the editor only fills in its name where there is text. */
+    function themeFont(pr) {
+      return attempt(function () {
+        var kind = /^(major|minor)/.exec(pr.RFonts.AsciiTheme);
+        return (kind && ld.GetTheme().themeElements.fontScheme[kind[1] + 'Font'].latin) || null;
+      }, null);
     }
     function runsOf(parent, out) {
       var n = attempt(function () { return parent.GetElementsCount(); }, 0);
@@ -813,19 +870,24 @@
       });
       return found;
     }
-    function walk(parent, index, inTable) {
+    /** frame: the number of the frame that parent is the content of. What is in a frame counts like text of the document. */
+    function walk(parent, index, inTable, frame) {
       var n = parent.GetElementsCount();
-      for (var i = 0; i < n && res.paragraphs.length < MAX; i++) {
-        var el = parent.GetElement(i);
-        var at = index === null ? i : index;
-        var type = el && el.GetClassType ? el.GetClassType() : '';
-        if (type === 'paragraph') { var p = paragraph(el, at, inTable); if (p) res.paragraphs.push(p); }
-        else if (type === 'table') {
-          var t = attempt(function () { return tableLook(el, at); }, null);
-          if (t && !inTable) res.tables.push(t);
-          if (!t || !t.block) eachCell(el, function (cell) { attempt(function () { walk(cell.GetContent(), at, true); }); });
-        } else if (type === 'blockLvlSdt') attempt(function () { walk(el.GetContent(), at, inTable); });
-      }
+      for (var i = 0; i < n && res.paragraphs.length < MAX; i++) visit(parent.GetElement(i), index === null ? i : index, inTable, frame);
+    }
+    function visit(el, at, inTable, frame) {
+      var type = el && el.GetClassType ? el.GetClassType() : '';
+      var held = frame || inTable ? [] : frames.filter(function (f) { return f.index === at; });
+      function add(list, item) { if (item) { if (frame) item.frame = frame; list.push(item); } }
+      if (type === 'paragraph' && !held.length) add(res.paragraphs, paragraph(el, at, inTable));
+      else if (type === 'table') {
+        var t = attempt(function () { return tableLook(el, at); }, null);
+        if (!inTable && !held.length) add(res.tables, t);
+        if (!t || !t.block) eachCell(el, function (cell, r, c) {
+          if (!held.some(function (f) { return f.row === r && f.cell === c; })) attempt(function () { walk(cell.GetContent(), at, true, frame); });
+        });
+      } else if (type === 'blockLvlSdt') attempt(function () { walk(el.GetContent(), at, inTable, frame); });
+      held.forEach(function (f) { if (f.content) attempt(function () { walk(f.content, null, false, f.number); }); });
     }
 
     attempt(function () { res.theme = doc.GetCustomProperties().Get('WorksheetTheme') || null; });
@@ -874,6 +936,10 @@
       var styles = ld.GetStyles();
       res.headings = [0, 1, 2].map(function (level) { return textFormat(styles.Get_Pr(styles.Get_Default_Heading(level), 1).TextPr); });
     });
+    if (frames.length) {
+      var line = attempt(function () { return Frames.borders(frames[0]).map(lineOf).filter(Boolean)[0]; }, null);
+      res.frame = { head: attempt(function () { return Frames.aside(frames[0]); }, ''), border: line ? { color: line.color, size: line.size } : null };
+    }
     walk(doc, null, false);
     return res;
   }
@@ -886,11 +952,12 @@
   /** One of the commands above in the editor that is open: in Euro-Office the function itself, in Word its counterpart. */
   function command(name, fn, scope, recalc) {
     var editor = window.MusicEditor;
-    return editor.run ? editor.run(name, scope) : editor.callCommand(fn, scope, recalc);
+    return editor.run ? editor.run(name, scope) : editor.callCommand(window.WorksheetFrames.inside(fn), scope, recalc);
   }
 
-  function docInfo() {
-    return command('docInfo', cmdDocInfo, {}, false).then(function (r) {
+  /** target (optional): the edit that new content is laid out for, { op, frame, after_frame, position }. */
+  function docInfo(target) {
+    return command('docInfo', cmdDocInfo, { req: target || null }, false).then(function (r) {
       return r || { theme: null, lang: null, textWidthMm: 170, empty: false };
     }, function () {
       return { theme: null, lang: null, textWidthMm: 170, empty: false };
@@ -1110,16 +1177,19 @@
 
   /**
    * Blocks from the AI -> layout elements with rasterised images.
-   * opts: { theme, lang } (requested by the AI, optional). Resolves { elements, theme, lang, warnings }.
+   * opts: { theme, lang } (requested by the AI, optional), target (see docInfo). Resolves { elements, theme, lang, warnings }
+   * or { error } when it is not clear which frame the content goes into.
    */
   function prepare(blocks, settings, opts) {
     opts = opts || {};
     blocks = copyBlocks(blocks);
     var info;
-    return loadPictures(blocks, settings).then(docInfo).then(function (i) {
+    return docInfo(opts.target).then(function (i) {
       info = i;
-      return isOurs(info.theme) ? null : design();
-    }).then(function (look) {
+      if (info.error) return { error: info.error };
+      return loadPictures(blocks, settings).then(function () { return isOurs(info.theme) ? null : design(); }).then(layOut);
+    });
+    function layOut(look) {
       var theme = resolveTheme(opts.theme, info, settings, look);
       var own = !!(look && look.own);
       var lang = opts.lang || info.lang || 'de';
@@ -1147,7 +1217,7 @@
           storeLang: opts.lang || (!info.lang && info.empty) ? lang : null
         };
       });
-    });
+    }
   }
 
   function token() {
@@ -1164,8 +1234,9 @@
     });
   }
 
-  function getElements(from, to) {
-    return command('getElements', cmdGetElements, { req: { from: from, to: to } }, false);
+  /** Elements of the document or of a frame; { error } when there is no such frame. */
+  function getElements(from, to, frame) {
+    return command('getElements', cmdGetElements, { req: { from: from, to: to, frame: frame || null } }, false);
   }
 
   /** All elements with page information and the formats of the text, for WorksheetCheck. */

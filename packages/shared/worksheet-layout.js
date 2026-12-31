@@ -359,7 +359,7 @@
   builders.name_line = function (b, c) {
     var L = c.L;
     if (c.own && c.own.nameIn === 'header') {
-      c.warnings.push('name_line left out: the header of the document has the field for the name.');
+      c.warnings.push('name_line left out: the document already has the field for the name at the top.');
       return [];
     }
     if (c.own && c.own.nameLine) return [para([run(c.own.nameLine.text, exact(c.own.nameLine.run))], c.own.nameLine.props)];

@@ -156,20 +156,19 @@
       to = from + maxElements;
     }
     // Paragraph of a selected drawing (so the AI understands "die markierte Zeile").
-    var selectedIndex = -1;
+    var selected = null;
     try {
       var sel = doc.GetSelectedDrawings ? doc.GetSelectedDrawings() : [];
       var sp = sel && sel.length && sel[0].GetParentParagraph ? sel[0].GetParentParagraph() : null;
-      if (sp && sp.GetPosInParent) selectedIndex = sp.GetPosInParent();
+      if (sp) selected = sp.Paragraph || sp;
     } catch (e) {}
 
     // Staves (images with ABC alt text) are numbered in document order:
     // "Notenzeile 1" = first staff. Counted over the whole document, also
     // outside the element window.
     var staffNo = 0;
-    for (var i = 0; i < count; i++) {
-      var el = doc.GetElement(i);
-      if (!el) continue;
+    /** An element of the document or of a frame; null when it is only counted (outside of the window). holder: a frame is in it. */
+    function read(el, i, wanted, holder) {
       var type = el.GetClassType ? el.GetClassType() : 'unknown';
       var staffAbc = null;
       var imageCount = 0;
@@ -177,7 +176,7 @@
       var graphicInfo = null;
       if (type === 'paragraph') {
         try {
-          var drawings = el.GetAllDrawingObjects ? el.GetAllDrawingObjects() : [];
+          var drawings = el.GetAllDrawingObjects && !holder ? el.GetAllDrawingObjects() : []; // with the pictures in a text box
           imageCount = drawings ? drawings.length : 0;
           for (var d = 0; d < imageCount; d++) {
             var desc = describe(drawings[d]);
@@ -188,7 +187,7 @@
         } catch (e) {}
       }
       if (staffAbc) staffNo++;
-      if (i < from || i >= to) continue;
+      if (!wanted) return null;
       var item = { index: i, type: type };
       // GetText() of a real editor paragraph ends with the paragraph mark ("\r\n").
       var text = textOf(el).replace(/[\r\n]+$/, '').replace(/[\r\n]+/g, ' ');
@@ -208,7 +207,7 @@
           item.staff_number = staffNo;
           item.abc = staffAbc.length > 2000 ? staffAbc.slice(0, 2000) + '…' : staffAbc;
         }
-        if (i === selectedIndex) item.selected = true;
+        if (selected && selected === (el.Paragraph || el)) item.selected = true;
         try { if (el.GetNumbering && el.GetNumbering()) item.list_item = true; } catch (e) {}
         if (taskInfo) item.task = taskInfo;
         if (graphicInfo) item.graphic = shortGraphic(graphicInfo);
@@ -216,8 +215,39 @@
         try { item.rows = el.GetRowsCount(); item.cols = el.GetRow(0).GetCellsCount(); } catch (e) {}
         try { var bl = marker(el.GetTableDescription ? el.GetTableDescription() : '', 'WSBLOCK '); if (bl) item.block = bl.type + (bl.variant ? ':' + bl.variant : ''); } catch (e) {}
       }
-      res.elements.push(item);
+      return item;
     }
+
+    // The frames of a template: what is in them is listed in them.
+    var frames = [];
+    try { frames = Frames.list(); } catch (e) {}
+    var room = maxElements; // for the elements in all frames together
+    for (var i = 0; i < count; i++) {
+      var el = doc.GetElement(i);
+      if (!el) continue;
+      var shown = i >= from && i < to;
+      var held = frames.filter(function (f) { return f.index === i; });
+      var item = read(el, i, shown, held.length > 0);
+      if (item) res.elements.push(item);
+      held.forEach(function (f) {
+        var space = item ? Frames.space(f) : {};
+        var inner = [];
+        var end = Frames.end(f);
+        for (var k = 0; k < end; k++) {
+          var one = read(f.content.GetElement(k), k, shown && room > 0);
+          if (one) { inner.push(one); room--; }
+        }
+        if (!item) return;
+        (item.frames = item.frames || []).push({
+          number: f.number, width_mm: space.widthMm, height_mm: space.heightMm, free_mm: space.freeMm, empty: !end, total_elements: end, elements: inner
+        });
+      });
+      if (item && item.frames) item.text = Frames.head(el).slice(0, maxText);
+    }
+    try {
+      var at = Frames.cursor(frames);
+      if (at) res.cursor_frame = { frame: at.frame.number, index: at.index };
+    } catch (e) {}
     return res;
   }
 
@@ -285,6 +315,21 @@
       var para = Api.CreateParagraph();
       para.AddDrawing(img);
 
+      var at = target === null ? Frames.cursor() : null;
+      if (at) {
+        // The cursor is in the frame of a template.
+        var end = Frames.end(at.frame);
+        var content = Frames.open(at.frame);
+        if (at.index < end) content.AddElement(at.index + 1, para);
+        else {
+          content.AddElement(end, para);
+          if (!end) content.RemoveElement(1); // an empty frame has one empty paragraph
+        }
+        res.frame = Frames.finish(at.frame);
+        res.position = 'cursor (frame ' + at.frame.number + ')';
+        res.ok = true;
+        return res;
+      }
       if (target === null) {
         // "cursor": insert as a new paragraph AFTER the paragraph containing the
         // cursor (or the selected drawing). Inserting at the exact cursor position
@@ -459,11 +504,13 @@
     }
   }
 
-  /** Staff (image with ABC alt text) in the top-level paragraph `Asc.scope.index`. */
+  /** Staff (image with ABC alt text) in the paragraph `Asc.scope.req.index` of the document or of the frame `req.frame`. */
   function cmdGetStaffAt() {
-    var index = Asc.scope.index;
+    var index = Asc.scope.req.index;
     try {
-      var doc = Api.GetDocument();
+      var frame = Asc.scope.req.frame ? Frames.list()[Asc.scope.req.frame - 1] : null;
+      if (Asc.scope.req.frame && (!frame || !frame.content)) return { found: false, error: 'there is no staff in frame ' + Asc.scope.req.frame };
+      var doc = frame ? frame.content : Api.GetDocument();
       var count = doc.GetElementsCount();
       if (!(index >= 0 && index < count)) return { found: false, error: 'index ' + index + ' is out of range (0..' + (count - 1) + ')' };
       var el = doc.GetElement(index);
@@ -489,12 +536,12 @@
     }
   }
 
-  /** Replace the staff image in paragraph `req.index` (drawing number `req.drawing`). */
+  /** Replace the staff image in paragraph `req.index` (drawing number `req.drawing`), see cmdGetStaffAt. */
   function cmdReplaceStaffAt() {
     var req = Asc.scope.req;
     try {
       var doc = Api.GetDocument();
-      var el = doc.GetElement(req.index);
+      var el = (req.frame ? Frames.list()[req.frame - 1].content : doc).GetElement(req.index);
       var ds = el && el.GetAllDrawingObjects ? el.GetAllDrawingObjects() : [];
       var old = ds[req.drawing || 0];
       if (!old) return { ok: false, fatal: true, error: 'staff not found at element ' + req.index };
@@ -514,7 +561,7 @@
       try {
         var sel = doc.GetSelectedDrawings ? doc.GetSelectedDrawings() : [];
         var sp = sel && sel.length && sel[0].GetParentParagraph ? sel[0].GetParentParagraph() : null;
-        wasSelected = !!(sp && sp.GetPosInParent && sp.GetPosInParent() === req.index);
+        wasSelected = !!(sp && (sp.Paragraph || sp) === (el.Paragraph || el));
       } catch (e) {}
       old.Delete();
       el.AddDrawing(img);
@@ -531,7 +578,7 @@
   function cmdSelectStaffAt() {
     var req = Asc.scope.req;
     try {
-      var ds = Api.GetDocument().GetElement(req.index).GetAllDrawingObjects();
+      var ds = (req.frame ? Frames.list()[req.frame - 1].content : Api.GetDocument()).GetElement(req.index).GetAllDrawingObjects();
       var d = ds[req.drawing || 0];
       return { ok: !!(d && d.Select && d.Select(true)) };
     } catch (e) {
@@ -573,6 +620,8 @@
 
   var EMU_PER_MM = 36000;
 
+  function inFrames(command) { return window.WorksheetFrames.inside(command); }
+
   function mmToCssPx(mm) { return mm / 25.4 * 96; }
 
   function escapeHtml(s) {
@@ -582,7 +631,7 @@
   }
 
   function getOutline() {
-    return callCommand(cmdOutline, { maxText: 300, maxElements: 300 }, false).then(function (r) {
+    return callCommand(inFrames(cmdOutline), { maxText: 300, maxElements: 300 }, false).then(function (r) {
       return r || { elements: [], total_elements: 0, cursor_index: null };
     });
   }
@@ -610,7 +659,7 @@
     var chain = Promise.resolve(null);
 
     if (method === 'auto' || method === 'api') {
-      chain = callCommand(cmdInsertImage, { req: req }, true).then(function (r) {
+      chain = callCommand(inFrames(cmdInsertImage), { req: req }, true).then(function (r) {
         if (r && r.ok) { r.warnings = []; return r; }
         // Invalid position etc.: report to the caller/model instead of silently falling back.
         if (r && r.fatal) { r.warnings = []; return r; }
@@ -681,29 +730,31 @@
     });
   }
 
-  function getStaffAt(index) {
-    return callCommand(cmdGetStaffAt, { index: index }, false);
+  function getStaffAt(index, frame) {
+    return callCommand(inFrames(cmdGetStaffAt), { req: { index: index, frame: frame || null } }, false);
   }
 
   /**
-   * Replace the staff at a top-level element index.
+   * Replace the staff at an element index of the document or of a frame.
    * @param {number} index
    * @param {number} drawing drawing number within the paragraph (from getStaffAt)
    * @param {{dataUrl:string, widthMm:number, heightMm:number, abc:string}} img
+   * @param {number} [frame]
    */
-  function replaceStaffAt(index, drawing, img) {
+  function replaceStaffAt(index, drawing, img, frame) {
     var req = {
       index: index,
+      frame: frame || null,
       drawing: drawing || 0,
       dataUrl: img.dataUrl,
       wEmu: Math.round(img.widthMm * EMU_PER_MM),
       hEmu: Math.round(img.heightMm * EMU_PER_MM),
       alt: img.abc
     };
-    return callCommand(cmdReplaceStaffAt, { req: req }, true).then(function (r) {
+    return callCommand(inFrames(cmdReplaceStaffAt), { req: req }, true).then(function (r) {
       if (r && (r.ok || r.fatal)) return r;
       // Fallback: select the old staff and let PutImageDataToSelection replace it.
-      return callCommand(cmdSelectStaffAt, { req: req }, false).then(function (s) {
+      return callCommand(inFrames(cmdSelectStaffAt), { req: req }, false).then(function (s) {
         if (!s || !s.ok) return { ok: false, error: (r && r.error) || 'could not select the staff' };
         return executeMethod('PutImageDataToSelection', [{
           src: req.dataUrl,

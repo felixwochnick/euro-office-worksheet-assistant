@@ -10,6 +10,8 @@
  * with the formats of the paragraphs, described in worksheet-own-design.js) and
  * returns { ok, summary, stats, tasks, issues }. Messages are English (they are read by
  * the AI model), short, actionable and name the element index.
+ * doc.frames: [{ number, width_mm, height_mm, free_mm, elements }] when the sheets have a frame for their content: every frame
+ * is a sheet of its own (tasks from 1, …), and its issues and tasks have `frame`; the index then counts inside of it.
  *
  * Severities: 'error' (must fix), 'warning' (should fix), 'hint' (optional).
  *
@@ -873,6 +875,72 @@
    */
   function check(doc, opts) {
     opts = opts && typeof opts === 'object' ? opts : {};
+    var frames = listOf(doc && doc.frames);
+    return frames.length ? checkFrames(doc, frames, opts) : checkSheet(doc, opts);
+  }
+
+  /** The part of the sample that belongs to a frame (null: to none). */
+  function sampleOf(doc, frame) {
+    var s = doc.sample;
+    if (!s || typeof s !== 'object') return null;
+    var number = frame ? frame.number : undefined;
+    function mine(x) { return (x.frame || undefined) === number; }
+    var out = Object.assign({}, s, { paragraphs: listOf(s.paragraphs).filter(mine), tables: listOf(s.tables).filter(mine) });
+    if (!frame) return out;
+    out.header = [s.header, s.frame && s.frame.head].filter(Boolean).join(' '); // the field for the name is above the frame
+    out.textWidthMm = frame.width_mm || s.textWidthMm;
+    delete out.widestMm;
+    return out;
+  }
+
+  function checkFrames(doc, frames, opts) {
+    var issues = [];
+    var tasks = [];
+    var parts = [];
+    var untitled = [];
+    var perSheet = Object.assign({}, opts, { max_pages: undefined }); // of all sheets together
+    function add(severity, code, message, index, frame) {
+      issues.push({ severity: severity, code: code, message: message, element_index: index === undefined ? null : index, frame: frame || null });
+    }
+    frames.forEach(function (f) {
+      if (!listOf(f.elements).length) {
+        add('warning', 'frame_empty', 'Frame ' + f.number + ' is empty – fill it or delete its sheet.', null, f.number);
+        return;
+      }
+      if (f.free_mm < -1) {
+        add('error', 'frame_overflow', 'Frame ' + f.number + ': the content is ' + Math.ceil(-f.free_mm) + ' mm higher than the frame – make pictures, tables or ' +
+          'writing lines a little smaller, or move the last tasks to a new sheet (frame: "new", after_frame: ' + f.number + '). Keep the font size.', null, f.number);
+      }
+      var r = checkSheet({ elements: f.elements, layout: null, sample: sampleOf(doc, f) }, perSheet);
+      parts.push(r.stats);
+      r.tasks.forEach(function (t) { tasks.push(Object.assign({ frame: f.number }, t)); });
+      r.issues.forEach(function (x) {
+        if (x.code === 'missing_title') untitled.push(f.number);
+        else add(x.severity, x.code, 'Frame ' + f.number + ': ' + x.message, x.element_index, f.number);
+      });
+    });
+    // A series of sheets without titles is a decision, one of them without a title is not.
+    if (untitled.length && (untitled.length < parts.length || parts.length === 1)) {
+      add('hint', 'missing_title', 'The sheet in frame ' + untitled.join(', ') + ' does not start with a title – add a heading with the topic.', null, untitled[0]);
+    }
+    var outside = { elements: listOf(doc.elements).filter(function (el) { return !el.frames; }), sample: sampleOf(doc, null) };
+    detectTasks(outside).forEach(function (t) {
+      add('warning', 'outside_frame', 'Task ' + t.number + ' (element ' + t.element_index + ') is outside of the frames – move it into a frame: insert it there and delete it here.', t.element_index);
+    });
+    checkMarkup(elementsOf(outside), add);
+
+    function sum(key) { return parts.reduce(function (s, p) { return s + (p[key] || 0); }, 0); }
+    function all(key) { return parts.some(function (p) { return p[key] !== null; }) ? Math.round(sum(key) * 100) / 100 : null; }
+    var words = sum('words');
+    var sentences = sum('sentences');
+    var stats = { tasks: tasks.length, points_total: all('points_total'), points_declared: all('points_declared'), pages: null, words: words, sentences: sentences,
+      avg_sentence_words: sentences ? Math.round(words / sentences * 10) / 10 : 0,
+      lix: words ? Math.round(parts.reduce(function (s, p) { return s + p.lix * p.words; }, 0) / words) : 0, sheets: frames.length };
+    checkLayout([], [], doc.layout ? { pages: doc.layout.pages } : null, opts, add, stats);
+    return result(issues, stats, tasks);
+  }
+
+  function checkSheet(doc, opts) {
     var els = elementsOf(doc);
     var layout = doc && doc.layout && typeof doc.layout === 'object' ? doc.layout : null;
     var issues = [];
@@ -955,16 +1023,18 @@
     checkLayout(els, tasks, layout, opts, add, stats);
     checkFormatting(els, sol, doc && doc.sample, add);
 
-    issues = issues.map(function (x, n) { x.n = n; return x; }).sort(function (x, y) {
-      return SEVERITY_ORDER[x.severity] - SEVERITY_ORDER[y.severity] || x.n - y.n;
-    }).map(function (x) {
-      return { severity: x.severity, code: x.code, message: x.message, element_index: x.element_index };
-    });
+    return result(issues, stats, taskOut);
+  }
+
+  function result(issues, stats, tasks) {
+    issues = issues.map(function (x, n) { return { x: x, n: n }; }).sort(function (a, b) {
+      return SEVERITY_ORDER[a.x.severity] - SEVERITY_ORDER[b.x.severity] || a.n - b.n;
+    }).map(function (o) { return o.x; });
     return {
       ok: !issues.some(function (x) { return x.severity === 'error'; }),
       summary: summarize(issues, stats),
       stats: stats,
-      tasks: taskOut,
+      tasks: tasks,
       issues: issues
     };
   }

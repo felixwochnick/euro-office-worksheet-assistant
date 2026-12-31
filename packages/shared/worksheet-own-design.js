@@ -14,10 +14,11 @@
  *   { header, footer: text or null, headerMedia, footerMedia: pictures or shapes in them, border: { color, size } or null (page
  *     border), textWidthMm, widestMm? (several sections: the widest one), mine: stored fingerprints "header footer" or null, unread? (header or footer could not be read), defaults: { font, size, line?, after? } of the document's normal text,
  *     headings: [format of "Heading 1", 2, 3 or null when the document has no such style],
- *     paragraphs: [{ index, inTable?, text, style, level (heading level or null), auto? (numbered by the editor: true or its
+ *     frame?: { head: text of the line above the frame, border: { color, size } or null } (sheets with a frame for the content),
+ *     paragraphs: [{ index, frame? (number of the frame it is in, index then counts in there), inTable?, text, style, level (heading level or null), auto? (numbered by the editor: true or its
  *         pattern, "Aufgabe %1:"), task? (header with our badge), media?, widthMm?, floating?, jc?, before?, after?, line?, indLeft?, indFirst?, shd?, borders?, tabs?,
  *         mark? (format of an empty paragraph), runs: [{ text, b, i, u, color, size, font, math? }] }],
- *     tables: [{ index, block, widthMm, border: { color, size } or null, head: { shd, b, color } or null }] }
+ *     tables: [{ index, frame?, block, widthMm, border: { color, size } or null, head: { shd, b, color } or null }] }
  * Lengths and spacing as in the layout elements (worksheet-layout.js), formats as they are shown (styles included).
  */
 (function (root, factory) {
@@ -156,9 +157,10 @@
     var words = [];
     var numbers = [];
     var longest = {};
-    paragraphs.forEach(function (p) { if (p.inTable) longest[p.index] = Math.max(longest[p.index] || 0, str(p.text).trim().length); });
+    function table(p) { return (p.frame || 0) + ':' + p.index; }
+    paragraphs.forEach(function (p) { if (p.inTable) longest[table(p)] = Math.max(longest[table(p)] || 0, str(p.text).trim().length); });
     paragraphs.forEach(function (p) {
-      if (p.task || (p.inTable && longest[p.index] < MIN_TASK_TABLE)) return;
+      if (p.task || (p.inTable && longest[table(p)] < MIN_TASK_TABLE)) return;
       var m = taskPattern(p.text) || (p.auto ? autoPattern(p) : null);
       if (!m) return;
       var start = str(p.text).length - str(p.text).replace(/^\s+/, '').length;
@@ -247,6 +249,9 @@
   function derive(sample) {
     var s = sample || {};
     var paragraphs = (s.paragraphs || []).filter(Boolean);
+    // The line above a frame is not part of the text of the sheet.
+    var above = s.frame ? paragraphs.filter(function (p) { return !p.frame; }) : [];
+    if (above.length < paragraphs.length) paragraphs = paragraphs.filter(function (p) { return above.indexOf(p) < 0; });
     var defaults = s.defaults || {};
     var header = str(s.header).trim();
     var footer = str(s.footer).trim();
@@ -256,6 +261,12 @@
 
     var text = bodyOf(paragraphs, defaults);
     var body = text.format;
+    if (!text.written && (!body.font || body.font === defaults.font)) {
+      // Nothing is written in the frame yet, and no font was chosen for it: the one of the line above. A larger size is for young children.
+      var top = bodyOf(above, defaults);
+      if (top.written && top.format.font) body.font = top.format.font;
+      if (top.written && top.format.size > (body.size || 0) && top.format.size <= 18) body.size = top.format.size;
+    }
     var tasks = findTasks(paragraphs, body);
     var headers = tasks.map(function (t) { return t.p; });
     var firstTask = headers.length ? paragraphs.indexOf(headers[0]) : -1;
@@ -287,7 +298,8 @@
     headings.forEach(function (h) { colours.push({ value: h.f.color, weight: 1 }); });
     tasks.forEach(function (t) { colours.push({ value: t.label.color, weight: 1 }); });
     var accent = mostCommon(colours.filter(function (c) { return isColourful(c.value); }));
-    if (!accent && s.border && isColourful(s.border.color)) accent = s.border.color;
+    var frame = s.frame || null;
+    [s.border, frame && frame.border].forEach(function (b) { if (!accent && b && isColourful(b.color)) accent = b.color; });
     // a template with heading styles of its own
     var styled = [0, 1, 2].map(function (i) { return !s.headings || isStyled(s.headings[i]); });
     if (!accent && s.headings) accent = s.headings.filter(function (h) { return isStyled(h) && isColourful(h.color); }).map(function (h) { return h.color; })[0] || null;
@@ -305,10 +317,10 @@
     var task = taskLook(tasks);
 
     return {
-      own: !!(letterhead || s.border || task),
-      letterhead: letterhead, unread: !!s.unread,
+      own: !!(letterhead || s.border || task || frame),
+      letterhead: letterhead, unread: !!s.unread, frame: frame ? { head: str(frame.head).trim() } : null,
       header: header, footer: footer, headerMedia: !!s.headerMedia, footerMedia: !!s.footerMedia, border: s.border || null,
-      nameIn: NAME_FIELD.test(header) || NAME_FIELD.test(footer) ? 'header' : nameParagraph ? 'body' : null,
+      nameIn: NAME_FIELD.test(header) || NAME_FIELD.test(footer) || (frame && NAME_FIELD.test(str(frame.head))) ? 'header' : nameParagraph ? 'body' : null,
       nameLine: nameParagraph && /_{3,}|\.{4,}|…/.test(nameParagraph.text)
         ? { text: nameParagraph.text, run: formatAt(nameParagraph, 0), props: look(nameParagraph).props } : null,
       font: body.font && body.font !== defaults.font ? body.font : null,
@@ -384,6 +396,7 @@
         ', footer ' + (design.footer ? quote(design.footer) : design.footerMedia ? '(picture only)' : '(empty)'));
     }
     if (design.border) there.push('a page border' + (design.border.color ? ' (' + design.border.color + ')' : ''));
+    if (design.frame) there.push('a frame for the content of each sheet' + (design.frame.head ? ', above it the line ' + quote(design.frame.head) : ''));
     if (design.body && design.body.font) there.push('text in ' + design.body.font + (design.body.size ? ' ' + design.body.size + ' pt' : ''));
     var t = design.task;
     if (t) {
@@ -391,7 +404,7 @@
       there.push('tasks as ' + quote(t.before + '1' + t.after + (t.sameLine ? t.gap + '…' : '')) + (f ? ' (' + f + ')' : '') + (t.sameLine ? '' : ' with the instruction on the next line'));
     }
     var omit = ['no theme', 'no icons or level (unless the user asks for them)'];
-    if (design.nameIn) omit.push('no name_line (' + (design.nameIn === 'header' ? 'the header has the field' : 'there is one; only when you replace it') + ')');
+    if (design.nameIn) omit.push('no name_line (' + (design.nameIn === 'header' ? 'the ' + (design.frame ? 'top of the sheet' : 'header') + ' has the field' : 'there is one; only when you replace it') + ')');
     if (design.letterhead) omit.push('no setup_page header, footer, logo or page_numbers');
     if (t && !t.sameLine) omit.push('no task title');
     return 'OWN DESIGN: this document has the look of the teacher\'s own sheets: ' + there.join('; ') + '. Blocks you insert follow it by themselves. ' +

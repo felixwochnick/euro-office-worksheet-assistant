@@ -95,16 +95,18 @@
     if (json.length <= MAX_TOOL_RESULT_CHARS) return json;
     if (result && result.outline && result.outline.elements) {
       var o = result.outline;
-      var els = o.elements.map(function (e) {
+      function shorten(e) {
         var c = {};
         Object.keys(e).forEach(function (k) { c[k] = e[k]; });
         if (c.text && c.text.length > 80) c.text = c.text.slice(0, 80) + '…';
         if (c.abc && c.abc.length > 200) c.abc = c.abc.slice(0, 200) + '…';
+        if (c.frames) c.frames = c.frames.map(function (f) { return Object.assign({}, f, { elements: f.elements.map(shorten) }); });
         return c;
-      });
+      }
+      var els = o.elements.map(shorten);
       // Drop elements farthest from the cursor until it fits.
       var cursor = o.cursor_index == null ? 0 : o.cursor_index;
-      var small = { ok: true, outline: { total_elements: o.total_elements, cursor_index: o.cursor_index, truncated: true, elements: els, design: o.design } };
+      var small = { ok: true, outline: { total_elements: o.total_elements, cursor_index: o.cursor_index, cursor_frame: o.cursor_frame, truncated: true, elements: els, design: o.design } };
       json = JSON.stringify(small);
       while (json.length > MAX_TOOL_RESULT_CHARS && els.length > 1) {
         var first = Math.abs(els[0].index - cursor);
@@ -240,7 +242,7 @@
     if (call.name === 'setup_page') return this.setupPage(call, signal);
     if (call.name === 'check_worksheet') {
       return window.WorksheetDoc.checkData().then(function (data) {
-        var r = window.WorksheetCheck.check({ elements: data.elements, layout: data.layout, sample: data.sample }, { grade: args.grade, max_pages: args.max_pages });
+        var r = window.WorksheetCheck.check(data, { grade: args.grade, max_pages: args.max_pages });
         return { ok: true, passed: r.ok, summary: r.summary, stats: r.stats, tasks: r.tasks, issues: r.issues.slice(0, 40) };
       });
     }
@@ -248,8 +250,8 @@
     if (call.name === 'insert_blocks' || call.name === 'replace_elements') return this.editBlocks(call, signal);
     if (call.name === 'delete_elements') return this.deleteElements(call, signal);
     if (call.name === 'get_elements') {
-      return window.WorksheetDoc.getElements(Number(args.from), args.to == null ? Number(args.from) : Number(args.to))
-        .then(function (r) { return { ok: true, total_elements: r.total_elements, elements: r.elements }; });
+      return window.WorksheetDoc.getElements(Number(args.from), args.to == null ? Number(args.from) : Number(args.to), args.frame)
+        .then(function (r) { return r.error ? { ok: false, error: r.error } : { ok: true, frame: args.frame, total_elements: r.total_elements, elements: r.elements }; });
     }
 
     var abc;
@@ -263,6 +265,22 @@
       return Promise.resolve({ ok: false, error: 'Unknown tool ' + call.name });
     }
 
+    // Into the frame of a template: like the other blocks. (In Word nothing can be written into frames.)
+    return window.WorksheetDoc.docInfo(insertTarget(args)).then(function (info) {
+      if (info.error) return { ok: false, inserted: false, error: info.error };
+      if (!info.frame) return self.insertStaff(call, abc, signal);
+      var block = { type: 'staff', abc: abc, width_cm: Number(args.width_cm) || settings.widthCm };
+      return self.editBlocks({ id: call.id, name: 'insert_blocks', arguments: { blocks: [block], position: args.position, frame: args.frame, after_frame: args.after_frame } }, signal);
+    });
+  };
+
+  function insertTarget(args) { return { op: 'insert', position: args.position, frame: args.frame, after_frame: args.after_frame }; }
+
+  /** insert_staff / insert_empty_staves outside of a frame. */
+  ChatAgent.prototype.insertStaff = function (call, abc, signal) {
+    var self = this;
+    var args = call.arguments || {};
+    var settings = this.hooks.getSettings();
     var widthCm = Number(args.width_cm) || settings.widthCm;
     return window.MusicRenderer.renderPng(abc, { widthCm: widthCm, dpi: settings.dpi }).then(function (rendered) {
       if (signal && signal.aborted) return { ok: false, inserted: false, error: 'aborted by user' };
@@ -315,14 +333,32 @@
     });
   }
 
+  /** What the AI is told about the frame it wrote into (Frames.finish). */
+  function frameResult(out, frame) {
+    if (!frame) return out;
+    out.frame = frame.number;
+    out.frames = frame.frames;
+    if (frame.free_mm === null) return out;
+    out.free_mm = frame.free_mm;
+    if (frame.free_mm < -1) {
+      out.overflow = 'TOO MUCH: the content is ' + Math.ceil(-frame.free_mm) + ' mm higher than frame ' + frame.number +
+        (frame.too_much_from === null ? '' : ', element ' + frame.too_much_from + ' of the frame and what follows do not fit') + '. Correct this now. Only a few mm: make ' +
+        'pictures, tables or writing lines a little smaller. More: delete the last tasks from this frame and insert them on a new sheet (frame: "new", ' +
+        'after_frame: ' + frame.number + '). Never make the font smaller.';
+    }
+    return out;
+  }
+
   /** insert_blocks / replace_elements: worksheet content (title, tasks, tables, puzzles, graphics, staves …). */
   ChatAgent.prototype.editBlocks = function (call, signal) {
     var self = this;
     var args = call.arguments || {};
     var settings = this.hooks.getSettings();
     var replacing = call.name === 'replace_elements';
-    return window.WorksheetDoc.prepare(args.blocks, settings, { theme: args.theme, lang: args.lang }).then(function (prep) {
+    var target = replacing ? { op: 'replace', from: args.from, to: args.to, frame: args.frame } : insertTarget(args);
+    return window.WorksheetDoc.prepare(args.blocks, settings, { theme: args.theme, lang: args.lang, target: target }).then(function (prep) {
       if (signal && signal.aborted) return { ok: false, error: 'aborted by user' };
+      if (prep.error) return { ok: false, error: prep.error };
       // Everything was left out (a name line below a header that has one): the old content must not go without a replacement.
       if (!prep.elements.length) return { ok: false, error: 'Nothing was changed, there is nothing to insert: ' + (prep.warnings.join(' ') || 'the blocks are empty.') };
       var confirm = settings.autoInsert
@@ -331,14 +367,12 @@
       return confirm.then(function (accepted) {
         if (signal && signal.aborted) return { ok: false, error: 'aborted by user' };
         if (!accepted) return replacing ? { ok: true, replaced: false, reason: 'The user discarded the preview.' } : { ok: true, inserted: false, reason: 'The user discarded the preview.' };
-        var req = replacing
-          ? { op: 'replace', from: args.from, to: args.to, elements: forEditor(prep.elements) }
-          : { op: 'insert', position: args.position, elements: forEditor(prep.elements) };
+        var req = Object.assign({ elements: forEditor(prep.elements) }, target);
         if (prep.storeTheme) req.theme = prep.storeTheme;
         if (prep.storeLang) req.lang = prep.storeLang;
         return window.WorksheetDoc.editBlocks(req).then(function (r) {
           if (!r.ok) return { ok: false, error: r.error };
-          var out = { ok: true, count: r.count, first_index: r.first_index, last_index: r.last_index, theme: prep.theme };
+          var out = frameResult({ ok: true, count: r.count, first_index: r.first_index, last_index: r.last_index, theme: prep.theme }, r.frame);
           if (replacing) { out.replaced = true; out.removed = r.removed; } else { out.inserted = true; }
           var warnings = (r.warnings || []).concat(prep.warnings || []);
           if (warnings.length) out.warnings = warnings.slice(0, 8);
@@ -385,21 +419,22 @@
     var from = Number(args.from);
     var to = args.to == null ? from : Number(args.to);
     // design(): new content that follows is to look like what is deleted here.
-    return window.WorksheetDoc.design().then(function () { return window.WorksheetDoc.getElements(from, to); }).then(function (info) {
+    return window.WorksheetDoc.design().then(function () { return window.WorksheetDoc.getElements(from, to, args.frame); }).then(function (info) {
+      if (info.error) return { ok: false, error: info.error };
       var list = document.createElement('ul');
       list.className = 'delete-list';
       (info.elements || []).forEach(function (e) {
         var li = document.createElement('li');
-        li.textContent = '[' + e.index + '] ' + (e.text ? e.text.slice(0, 80) : e.abc ? '♪ ' + e.abc.split('\n').pop() : e.rows ? 'Tabelle ' + e.rows.length + '×' + ((e.rows[0] || []).length) : '(leer)');
+        li.textContent = '[' + e.index + '] ' + (e.frames ? 'ganzes Blatt (Rahmen ' + e.frames.join(', ') + ')' : e.text ? e.text.slice(0, 80) : e.abc ? '♪ ' + e.abc.split('\n').pop() : e.rows ? 'Tabelle ' + e.rows.length + '×' + ((e.rows[0] || []).length) : '(leer)');
         list.appendChild(li);
       });
       var confirm = settings.autoInsert ? Promise.resolve(true) : self.hooks.confirmInsert(call, { element: list }, null, signal);
       return confirm.then(function (accepted) {
         if (signal && signal.aborted) return { ok: false, error: 'aborted by user' };
         if (!accepted) return { ok: true, deleted: false, reason: 'The user did not confirm the deletion.' };
-        return window.WorksheetDoc.editBlocks({ op: 'delete', from: from, to: to }).then(function (r) {
+        return window.WorksheetDoc.editBlocks({ op: 'delete', from: from, to: to, frame: args.frame }).then(function (r) {
           if (!r.ok) return { ok: false, error: r.error };
-          var out = { ok: true, deleted: true, removed_count: r.removed.length, removed: r.removed, note: 'Indices of later elements have shifted.' };
+          var out = frameResult({ ok: true, deleted: true, removed_count: r.removed.length, removed: r.removed, note: 'Indices of later elements have shifted.' }, r.frame);
           if (r.warnings && r.warnings.length) out.warnings = r.warnings.slice(0, 8);
           return out;
         });
@@ -416,7 +451,7 @@
     if (!v.valid) return Promise.resolve({ ok: false, error: 'Invalid ABC: ' + window.MusicAbc.formatValidationErrors(v) });
     var abc = v.normalized;
     var index = Number(args.index);
-    return window.MusicEditor.getStaffAt(index).then(function (staff) {
+    return window.MusicEditor.getStaffAt(index, args.frame).then(function (staff) {
       if (!staff || !staff.found) return { ok: false, replaced: false, error: (staff && staff.error) || 'no staff at element ' + index };
       var widthCm = Number(args.width_cm) || (staff.width_mm ? Math.round(staff.width_mm) / 10 : settings.widthCm);
       return window.MusicRenderer.renderPng(abc, { widthCm: widthCm, dpi: settings.dpi }).then(function (rendered) {
@@ -430,7 +465,7 @@
             widthMm: rendered.widthMm,
             heightMm: rendered.heightMm,
             abc: abc
-          }).then(function (r) {
+          }, args.frame).then(function (r) {
             if (!r || !r.ok) return { ok: false, replaced: false, error: (r && r.error) || 'replace failed' };
             return { ok: true, replaced: true, index: index, method: r.method, alt_text_set: !!r.alt_text, previous_abc: staff.abc };
           });
